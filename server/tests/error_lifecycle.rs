@@ -601,8 +601,8 @@ async fn parent_request_does_not_need_to_resolve_to_an_active_run() {
     assert_run_starts_without_parent_dependency(
         "finished-parent-request",
         Some(TransportParent {
-            request_id: "already-finished-parent".into(),
-            tool_call_id: "original-tool-call".into(),
+            request_id: Some("already-finished-parent".into()),
+            tool_call_id: Some("original-tool-call".into()),
         }),
         None,
     )
@@ -661,6 +661,80 @@ async fn subagent_run_without_message_id_starts_and_completes() {
     .await
     .unwrap();
     assert_eq!(row, ("root".into(), None, None));
+}
+
+#[tokio::test]
+async fn subagent_retries_without_message_id_stay_idempotent() {
+    let (_directory, store) = fixtures::temp_store().await;
+    let provider = fake_provider::FakeProvider::default();
+    let completed = || {
+        vec![
+            ModelEvent::Start {
+                model_call_id: "retry-model-call".into(),
+            },
+            ModelEvent::TextStart,
+            ModelEvent::TextDelta("done".into()),
+            ModelEvent::TextEnd,
+            ModelEvent::Done(FinishReason::Stop),
+        ]
+    };
+    provider.push(completed());
+    let assets = PromptAssets::load(
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("prompt/cursor")
+            .as_path(),
+    )
+    .unwrap();
+    let registry = TransportRegistry::new(
+        store.clone(),
+        Arc::new(provider.clone()),
+        PromptCompiler::new(assets),
+    );
+    let conversation = "synthetic-retry-conversation";
+
+    // First attempt and a client retry with fresh request ids but the same
+    // id-less message must map onto one runtime event.
+    let first = run_to_terminal(
+        &registry,
+        "synthetic-retry-a",
+        None,
+        subagent_run("same subagent task", conversation),
+    )
+    .await;
+    assert!(first.get("error").is_none(), "{first}");
+    wait_until_idle(store.pool(), conversation).await;
+    provider.push(completed());
+    let retry = run_to_terminal(
+        &registry,
+        "synthetic-retry-b",
+        None,
+        subagent_run("same subagent task", conversation),
+    )
+    .await;
+    assert!(retry.get("error").is_none(), "{retry}");
+    wait_until_idle(store.pool(), conversation).await;
+
+    // A different id-less message in the same conversation keeps its own
+    // identity instead of collapsing into the first event.
+    provider.push(completed());
+    let other = run_to_terminal(
+        &registry,
+        "synthetic-retry-c",
+        None,
+        subagent_run("a different subagent task", conversation),
+    )
+    .await;
+    assert!(other.get("error").is_none(), "{other}");
+
+    let runtime_messages: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM messages
+         WHERE conversation_id = ? AND message_id LIKE 'runtime:%'",
+    )
+    .bind(conversation)
+    .fetch_one(store.pool())
+    .await
+    .unwrap();
+    assert_eq!(runtime_messages, 2);
 }
 
 async fn run_to_terminal(
@@ -735,6 +809,23 @@ fn subagent_run(text: &str, conversation_id: &str) -> pb::AgentClientMessage {
             },
         )),
     }
+}
+
+async fn wait_until_idle(pool: &sqlx::SqlitePool, conversation_id: &str) {
+    for _ in 0..50 {
+        let active: Option<String> =
+            sqlx::query_scalar("SELECT active_run_id FROM conversations WHERE conversation_id = ?")
+                .bind(conversation_id)
+                .fetch_optional(pool)
+                .await
+                .unwrap()
+                .flatten();
+        if active.is_none() {
+            return;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+    }
+    panic!("conversation {conversation_id} never became idle");
 }
 
 async fn assert_run_starts_without_parent_dependency(

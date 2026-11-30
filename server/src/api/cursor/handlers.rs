@@ -397,20 +397,12 @@ fn parent_headers(headers: &HeaderMap) -> Result<Option<TransportParent>> {
     let tool_call_id = header_text(headers, "x-parent-agent-tool-call-id")?;
     match (request_id, tool_call_id) {
         (None, None) => Ok(None),
-        (Some(request_id), Some(tool_call_id)) => Ok(Some(TransportParent {
-            request_id: request_id.into(),
-            tool_call_id: tool_call_id.into(),
+        // Cursor emits these headers independently. A subagent can carry only
+        // its parent tool call ID (or only its parent request ID).
+        (request_id, tool_call_id) => Ok(Some(TransportParent {
+            request_id: request_id.map(str::to_owned),
+            tool_call_id: tool_call_id.map(str::to_owned),
         })),
-        (request_id, tool_call_id) => {
-            // Cursor emits these headers independently. Accept the request and
-            // run without a parent link instead of failing the whole subagent.
-            tracing::warn!(
-                parent_request_id = request_id.is_some(),
-                parent_agent_tool_call_id = tool_call_id.is_some(),
-                "Cursor subagent request is missing one of the parent headers"
-            );
-            Ok(None)
-        }
     }
 }
 
