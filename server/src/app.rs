@@ -144,6 +144,12 @@ impl App {
         self.registry.web_cache().set_service_addr(address);
         self.harness.set_backend_addr(address);
         tracing::info!(%address, "cursor server listening");
+        let auto_harness = self.harness.clone();
+        tokio::spawn(async move {
+            if let Err(error) = auto_harness.auto_restore().await {
+                tracing::warn!(%error, "automatic cursor takeover restore failed");
+            }
+        });
         let registry = self.registry;
         let harness = self.harness;
         let graceful = shutdown.clone();

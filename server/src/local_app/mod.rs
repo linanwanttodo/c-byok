@@ -100,6 +100,20 @@ impl CursorHarness {
         *self.inner.backend_addr.write() = Some(addr);
     }
 
+    /// 服务启动时恢复 Cursor 接管，镜像 status() 的自愈逻辑：
+    /// 静默自启动路径上没有 GUI 轮询状态，必须在这里主动 enable。
+    pub async fn auto_restore(&self) -> Result<()> {
+        if !self.inner.store.cursor_takeover_enabled().await? {
+            return Ok(());
+        }
+        if !matches!(self.inner.ca.state()?, CaState::Ready) {
+            tracing::info!("cursor takeover enabled but CA is not ready; skipping auto-restore");
+            return Ok(());
+        }
+        tracing::info!("restoring cursor takeover on startup");
+        self.enable().await
+    }
+
     pub async fn proxy_port(&self) -> Option<u16> {
         self.inner.proxy.lock().await.port()
     }
