@@ -48,6 +48,20 @@ pub async fn update_conversation_metadata(
     .await
 }
 
+pub async fn file_sync_enabled(
+    Extension(proxy): Extension<CursorProxy>,
+    request: Request<Body>,
+) -> Result<Response<Body>> {
+    route(&proxy, request, EmptyResponse {}).await
+}
+
+pub async fn cpp_edit_history_status(
+    Extension(proxy): Extension<CursorProxy>,
+    request: Request<Body>,
+) -> Result<Response<Body>> {
+    route(&proxy, request, EmptyResponse {}).await
+}
+
 async fn route<M: Message>(
     proxy: &CursorProxy,
     request: Request<Body>,

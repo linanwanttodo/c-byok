@@ -61,6 +61,14 @@ fn router_with_proxy(
             post(compatibility::user_privacy_mode),
         )
         .route(
+            "/aiserver.v1.FileSyncService/FSIsEnabledForUser",
+            post(compatibility::file_sync_enabled),
+        )
+        .route(
+            "/aiserver.v1.AiService/CppEditHistoryStatus",
+            post(compatibility::cpp_edit_history_status),
+        )
+        .route(
             "/agent.v1.AgentService/UpdateConversationMetadata",
             post(compatibility::update_conversation_metadata),
         )
