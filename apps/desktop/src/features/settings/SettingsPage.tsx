@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { api, type ProxySettings, type ProxySettingsInput, type StatisticsStorage, type StatisticsStorageScope, type TabSettings } from "../../shared/api";
+import { api, type CompactionSettings, type ProxySettings, type ProxySettingsInput, type StatisticsStorage, type StatisticsStorageScope, type TabSettings } from "../../shared/api";
 import { PageContent } from "../../shell/layout/PageContent";
 import { LegacyModelImport } from "../models/LegacyModelImport";
 import { AppLifecycleSettingsCard } from "./AppLifecycleSettingsCard";
@@ -40,6 +40,10 @@ export function SettingsPage() {
   const [tabDraft, setTabDraft] = useState<TabSettings>({ mode: "public", address: "" });
   const [editingTab, setEditingTab] = useState(false);
   const [savingTab, setSavingTab] = useState(false);
+  const [compactionSettings, setCompactionSettings] = useState<CompactionSettings | null>(null);
+  const [compactionReserveDraft, setCompactionReserveDraft] = useState("100000");
+  const [editingCompaction, setEditingCompaction] = useState(false);
+  const [savingCompaction, setSavingCompaction] = useState(false);
   useEffect(() => {
     const report = (cause: unknown) => message(cause instanceof Error ? cause.message : String(cause));
     void api.statisticsStorage().then(setStorage).catch(report);
@@ -50,6 +54,10 @@ export function SettingsPage() {
     void api.tabSettings().then((next) => {
       setTabSettings(next);
       setTabDraft(next);
+    }).catch(report);
+    void api.compactionSettings().then((next) => {
+      setCompactionSettings(next);
+      setCompactionReserveDraft(String(next.reserve_tokens));
     }).catch(report);
   }, [message]);
   useEffect(() => {
@@ -157,6 +165,43 @@ export function SettingsPage() {
   const clearDescription = clearScope === "all"
     ? t("所有调用汇总、详细内容和追踪记录都会被删除。模型配置、CA 和应用设置不会受到影响，此操作无法撤销。")
     : t("仅删除请求、响应和追踪附件等详细内容，保留调用汇总、统计指标和配置。");
+  const editCompaction = () => {
+    if (!compactionSettings) return;
+    setCompactionReserveDraft(String(compactionSettings.reserve_tokens));
+    setEditingCompaction(true);
+  };
+  const cancelCompactionEdit = () => {
+    if (compactionSettings) {
+      setCompactionReserveDraft(String(compactionSettings.reserve_tokens));
+    }
+    setEditingCompaction(false);
+  };
+  const saveCompaction = async () => {
+    try {
+      const reserveTokens = Number(compactionReserveDraft);
+      if (!Number.isSafeInteger(reserveTokens) || reserveTokens < 50_000 || reserveTokens > 150_000) {
+        throw new Error(t("压缩预留 tokens 必须是 50000–150000 之间的整数"));
+      }
+      setSavingCompaction(true);
+      const saved = await api.setCompactionSettings({ reserve_tokens: reserveTokens });
+      setCompactionSettings(saved);
+      setCompactionReserveDraft(String(saved.reserve_tokens));
+      setEditingCompaction(false);
+      message(t("压缩预留设置已保存"));
+    } catch (cause) {
+      message(cause instanceof Error ? cause.message : String(cause));
+    } finally {
+      setSavingCompaction(false);
+    }
+  };
+  const formatBytes = (bytes: number) => {
+    if (bytes < 1024) return `${bytes} B`;
+    const units = ["KB", "MB", "GB", "TB"];
+    let value = bytes / 1024;
+    let unit = 0;
+    while (value >= 1024 && unit < units.length - 1) { value /= 1024; unit += 1; }
+    return `${value < 10 ? value.toFixed(1) : Math.round(value)} ${units[unit]}`;
+  };
   const content = (
     <div className={styles.page}>
       <TitledCard title={t("调用观测")}>
@@ -172,6 +217,36 @@ export function SettingsPage() {
             checked={detailed}
             onChange={(checked) => void appStore.updateDetailed(checked)}
           />
+        </div>
+      </TitledCard>
+      <TitledCard title={t("上下文压缩")} action={editingCompaction ? (
+        <div className={styles.cardActions}>
+          <Button size="small" disabled={savingCompaction} onClick={cancelCompactionEdit}>{t("取消")}</Button>
+          <Button variant="primary" size="small" disabled={savingCompaction} onClick={() => void saveCompaction()}>{savingCompaction ? t("保存中…") : t("保存")}</Button>
+        </div>
+      ) : (
+        <button type="button" className={styles.textButton} disabled={!compactionSettings} onClick={editCompaction}>{t("编辑")}</button>
+      )}>
+        <div className={styles.settingRow}>
+          <div>
+            <strong>{t("压缩预留 tokens")}</strong>
+            <small>{t("在所选上下文上限前预留空间并提前压缩；可设置 50000–150000，默认 100000。")}</small>
+          </div>
+          {editingCompaction ? (
+            <div className={styles.reserveControl}>
+              <TextInput
+                aria-label={t("压缩预留 tokens")}
+                type="number"
+                min={50_000}
+                max={150_000}
+                step={1_000}
+                value={compactionReserveDraft}
+                onChange={(event) => setCompactionReserveDraft(event.target.value)}
+              />
+            </div>
+          ) : (
+            <span className={styles.settingValue}>{compactionSettings ? compactionSettings.reserve_tokens.toLocaleString() : t("加载中…")}</span>
+          )}
         </div>
       </TitledCard>
       <TitledCard title={t("端口设置")} action={editingPorts ? (

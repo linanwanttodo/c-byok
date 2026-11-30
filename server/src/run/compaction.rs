@@ -25,13 +25,22 @@ const CONTEXT_RESERVE_DIVISOR: u64 = 10;
 pub(super) const OUTPUT_TOKENS: u64 = 4_096;
 pub(super) const INSTRUCTIONS: &str = "Summarize the conversation for the next model turn. Preserve goals, constraints, decisions, files, commands, errors, results, and unfinished work. Do not call tools. Return only the concise durable summary.";
 
-/// Usable prompt budget: the window minus the proportional reserve.
-pub(super) fn context_budget(context_window: u64) -> u64 {
-    context_window.saturating_sub(context_window / CONTEXT_RESERVE_DIVISOR)
+/// Usable prompt budget: the window minus the configured or proportional reserve.
+pub(super) fn context_budget(context_window: u64, reserve_override: Option<u64>) -> u64 {
+    match reserve_override {
+        Some(reserve) => context_window.saturating_sub(reserve),
+        None => context_window.saturating_sub(context_window / CONTEXT_RESERVE_DIVISOR),
+    }
 }
 
-pub(super) fn input_budget(prepared: &PreparedRun) -> Option<u64> {
-    prepared.model.context_window_tokens.map(context_budget)
+pub(super) fn input_budget(
+    prepared: &PreparedRun,
+    reserve_override: Option<u64>,
+) -> Option<u64> {
+    prepared
+        .model
+        .context_window_tokens
+        .map(|window| context_budget(window, reserve_override))
 }
 
 /// Whether a provider failure means the prompt did not fit.
@@ -83,7 +92,7 @@ fn trim_to_context(
 ) -> Vec<ProjectedMessage> {
     let Some(budget) = context_window
         .filter(|window| *window > 0)
-        .map(context_budget)
+        .map(|window| context_budget(window, None))
         .map(|budget| budget.saturating_sub(OUTPUT_TOKENS))
         .filter(|budget| *budget > 0)
     else {
@@ -140,8 +149,9 @@ pub(super) fn compaction_estimate(
     prepared: &PreparedRun,
     projected_messages: &[ProjectedMessage],
     anchor: Option<ContextUsageAnchor>,
+    reserve_override: Option<u64>,
 ) -> Option<u64> {
-    let budget = input_budget(prepared)?;
+    let budget = input_budget(prepared, reserve_override)?;
     let estimated = estimated_tokens(prepared, projected_messages, anchor);
     (estimated > budget).then_some(estimated)
 }
@@ -152,7 +162,7 @@ pub(super) fn should_compact(
     projected_messages: &[ProjectedMessage],
     anchor: Option<ContextUsageAnchor>,
 ) -> bool {
-    compaction_estimate(prepared, projected_messages, anchor).is_some()
+    compaction_estimate(prepared, projected_messages, anchor, None).is_some()
 }
 
 pub(super) fn validate_compacted(
@@ -160,7 +170,7 @@ pub(super) fn validate_compacted(
     projected_messages: &[ProjectedMessage],
 ) -> std::result::Result<u64, String> {
     let estimated = estimate_context_tokens(&prepared.prompt, projected_messages);
-    let Some(budget) = input_budget(prepared) else {
+    let Some(budget) = input_budget(prepared, None) else {
         return Ok(estimated);
     };
     if estimated <= budget {
@@ -247,8 +257,8 @@ mod tests {
         // Smallest multiple-of-ten window whose 90% budget covers the estimate.
         let window = estimated.div_ceil(9) * 10;
         let mut prepared = prepared(window);
-        assert!(context_budget(window) >= estimated);
-        assert!(context_budget(window - 10) < estimated);
+        assert!(context_budget(window, None) >= estimated);
+        assert!(context_budget(window - 10, None) < estimated);
 
         assert!(!should_compact(&prepared, &projected, None));
         prepared.model.context_window_tokens = Some(window - 10);
@@ -286,10 +296,10 @@ mod tests {
 
     #[test]
     fn the_reserve_scales_with_the_window() {
-        assert_eq!(context_budget(200_000), 180_000);
-        assert_eq!(context_budget(1_000_000), 900_000);
-        assert_eq!(context_budget(0), 0);
-        assert_eq!(context_budget(1), 1);
+        assert_eq!(context_budget(200_000, None), 180_000);
+        assert_eq!(context_budget(1_000_000, None), 900_000);
+        assert_eq!(context_budget(0, None), 0);
+        assert_eq!(context_budget(1, None), 1);
     }
 
     #[test]
@@ -367,7 +377,7 @@ mod tests {
         let window = 200_000;
         let prepared = compaction_history(history, Some(window));
 
-        let budget = context_budget(window) - OUTPUT_TOKENS;
+        let budget = context_budget(window, None) - OUTPUT_TOKENS;
         assert!(estimate_projected_messages_tokens(&prepared) <= budget);
         assert_eq!(prepared.last().unwrap().role, Role::User);
         // The newest turn survives the trim and is never split.
@@ -494,8 +504,8 @@ mod tests {
         let projected = project_messages(&messages).unwrap();
         let estimated = estimate_context_tokens(&prepared(1).prompt, &projected);
         let window = estimated.div_ceil(9) * 10;
-        assert!(context_budget(window) >= estimated);
-        assert!(context_budget(window - 10) < estimated);
+        assert!(context_budget(window, None) >= estimated);
+        assert!(context_budget(window - 10, None) < estimated);
 
         assert_eq!(
             validate_compacted(&prepared(window), &projected),

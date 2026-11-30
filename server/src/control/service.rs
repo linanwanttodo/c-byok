@@ -28,8 +28,9 @@ use crate::{
     plugin::{PluginDescriptor, PluginRegistry, PluginRuntime, PluginRuntimeStatus},
     provider::{is_valid_response_event, ModelEvent, Provider},
     store::{
-        CommitSettings, DesktopSettings, ExternalApiSettings, PortSettings, ProxySettings,
-        ProxySettingsInput, StatisticsStorage, Store, TabSettings, TokenPricingSettings,
+        CommitSettings, CompactionSettings, DesktopSettings, ExternalApiSettings, PortSettings,
+        ProxySettings, ProxySettingsInput, StatisticsStorage, Store, TabSettings,
+        TokenPricingSettings,
     },
     Error, Result,
 };
@@ -773,6 +774,17 @@ impl ControlService {
         settings: TokenPricingSettings,
     ) -> Result<TokenPricingSettings> {
         self.store.set_pricing_settings(settings).await
+    }
+
+    pub async fn compaction_settings(&self) -> Result<CompactionSettings> {
+        self.store.compaction_settings().await
+    }
+
+    pub async fn set_compaction_settings(
+        &self,
+        settings: CompactionSettings,
+    ) -> Result<CompactionSettings> {
+        self.store.set_compaction_settings(settings).await
     }
 }
 

@@ -14,10 +14,15 @@ const COMMIT_SETTINGS_KEY: &str = "commit_settings";
 const CURSOR_TAKEOVER_ENABLED_KEY: &str = "cursor_takeover_enabled";
 const PRICING_SETTINGS_KEY: &str = "token_pricing";
 const EXTERNAL_API_SETTINGS_KEY: &str = "external_api";
+const COMPACTION_SETTINGS_KEY: &str = "conversation_compaction";
 
 /// Embedded default system prompts for commit message generation.
 pub const DEFAULT_COMMIT_PROMPT_ZH_CN: &str = include_str!("../../prompt/cursor/commit/zh-CN.md");
 pub const DEFAULT_COMMIT_PROMPT_EN_US: &str = include_str!("../../prompt/cursor/commit/en-US.md");
+
+pub const MIN_COMPACTION_RESERVE_TOKENS: u64 = 50_000;
+pub const MAX_COMPACTION_RESERVE_TOKENS: u64 = 150_000;
+pub const DEFAULT_COMPACTION_RESERVE_TOKENS: u64 = 100_000;
 
 pub const PUBLIC_TAB_SERVICE_URL: &str = "https://tab.leokun.cn";
 
@@ -100,6 +105,32 @@ impl Default for DesktopSettings {
 
 fn default_true() -> bool {
     true
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq, Serialize)]
+pub struct CompactionSettings {
+    pub reserve_tokens: u64,
+}
+
+impl Default for CompactionSettings {
+    fn default() -> Self {
+        Self {
+            reserve_tokens: DEFAULT_COMPACTION_RESERVE_TOKENS,
+        }
+    }
+}
+
+impl CompactionSettings {
+    fn validate(self) -> Result<Self> {
+        if !(MIN_COMPACTION_RESERVE_TOKENS..=MAX_COMPACTION_RESERVE_TOKENS)
+            .contains(&self.reserve_tokens)
+        {
+            return Err(crate::Error::Config(format!(
+                "compaction reserve tokens must be between {MIN_COMPACTION_RESERVE_TOKENS} and {MAX_COMPACTION_RESERVE_TOKENS}"
+            )));
+        }
+        Ok(self)
+    }
 }
 
 impl TabSettings {
@@ -530,14 +561,47 @@ impl Store {
         .await?;
         Ok(settings)
     }
+
+    pub async fn compaction_settings(&self) -> Result<CompactionSettings> {
+        let value = sqlx::query_scalar::<_, String>(
+            "SELECT value_json FROM service_settings WHERE setting_key = ?",
+        )
+        .bind(COMPACTION_SETTINGS_KEY)
+        .fetch_optional(&self.pool)
+        .await?;
+        value
+            .map(|value| {
+                serde_json::from_str::<CompactionSettings>(&value).map_err(crate::Error::from)
+            })
+            .unwrap_or_else(|| Ok(CompactionSettings::default()))?
+            .validate()
+    }
+
+    pub async fn set_compaction_settings(
+        &self,
+        settings: CompactionSettings,
+    ) -> Result<CompactionSettings> {
+        let settings = settings.validate()?;
+        let value_json = serde_json::to_string(&settings)?;
+        let _write = self.writes.lock().await;
+        sqlx::query("INSERT INTO service_settings(setting_key, value_json, updated_at_ms) VALUES (?, ?, ?) ON CONFLICT(setting_key) DO UPDATE SET value_json = excluded.value_json, updated_at_ms = excluded.updated_at_ms")
+            .bind(COMPACTION_SETTINGS_KEY)
+            .bind(value_json)
+            .bind(now_ms())
+            .execute(&self.pool)
+            .await?;
+        Ok(settings)
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::{
-        read_proxy_settings, CommitPromptLocale, CommitSettings, ExternalApiSettings, ProxyMode,
-        ProxySettingsInput, ProxySettingsSecret, Store, TokenPricingSettings,
-        DEFAULT_COMMIT_PROMPT_EN_US, DEFAULT_COMMIT_PROMPT_ZH_CN, PROXY_SETTINGS_KEY,
+        read_proxy_settings, CommitPromptLocale, CommitSettings, CompactionSettings,
+        ExternalApiSettings, ProxyMode, ProxySettingsInput, ProxySettingsSecret, Store,
+        TokenPricingSettings, DEFAULT_COMMIT_PROMPT_EN_US, DEFAULT_COMMIT_PROMPT_ZH_CN,
+        DEFAULT_COMPACTION_RESERVE_TOKENS, MAX_COMPACTION_RESERVE_TOKENS,
+        MIN_COMPACTION_RESERVE_TOKENS, PROXY_SETTINGS_KEY,
     };
 
     /// The `outbound_proxy` row exactly as builds before the `system` -> `default`
@@ -710,5 +774,35 @@ mod tests {
                 .unwrap(),
             settings
         );
+    }
+
+    #[tokio::test]
+    async fn compaction_settings_default_validate_and_round_trip() {
+        let store = Store::connect("sqlite::memory:").await.unwrap();
+
+        assert_eq!(
+            store.compaction_settings().await.unwrap(),
+            CompactionSettings::default()
+        );
+        let saved = store
+            .set_compaction_settings(CompactionSettings {
+                reserve_tokens: 125_000,
+            })
+            .await
+            .unwrap();
+        assert_eq!(saved.reserve_tokens, 125_000);
+        assert_eq!(store.compaction_settings().await.unwrap(), saved);
+        assert!(store
+            .set_compaction_settings(CompactionSettings {
+                reserve_tokens: MIN_COMPACTION_RESERVE_TOKENS - 1,
+            })
+            .await
+            .is_err());
+        assert!(store
+            .set_compaction_settings(CompactionSettings {
+                reserve_tokens: MAX_COMPACTION_RESERVE_TOKENS + 1,
+            })
+            .await
+            .is_err());
     }
 }

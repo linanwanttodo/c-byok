@@ -8,9 +8,9 @@ use axum::{
 use serde::{Deserialize, Serialize};
 
 use crate::store::{
-    CommitPromptLocale, CommitSettings, DesktopSettings, ExternalApiSettings, PortSettings,
-    ProxySettings, ProxySettingsInput, StatisticsStorage, StatisticsStorageScope, TabSettings,
-    TokenPricingSettings,
+    CommitPromptLocale, CommitSettings, CompactionSettings, DesktopSettings, ExternalApiSettings,
+    PortSettings, ProxySettings, ProxySettingsInput, StatisticsStorage, StatisticsStorageScope,
+    TabSettings, TokenPricingSettings,
 };
 
 use super::{ControlService, ObservabilitySettings};
@@ -185,4 +185,17 @@ mod tests {
         headers.insert(header::ACCEPT_LANGUAGE, "pt-BR".parse().unwrap());
         assert_eq!(requested_commit_locale(&headers), CommitPromptLocale::EnUs);
     }
+}
+
+pub async fn get_compaction(
+    State(service): State<ControlService>,
+) -> Result<Json<CompactionSettings>> {
+    Ok(Json(service.compaction_settings().await?))
+}
+
+pub async fn update_compaction(
+    State(service): State<ControlService>,
+    Json(settings): Json<CompactionSettings>,
+) -> Result<Json<CompactionSettings>> {
+    Ok(Json(service.set_compaction_settings(settings).await?))
 }

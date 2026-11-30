@@ -181,6 +181,11 @@ impl RunEngine {
         // per run. A second refusal after compacting means the current input
         // itself does not fit, and compacting again would only destroy history.
         let mut overflow_compacted = false;
+        let compaction_reserve_tokens = match self.store.compaction_settings().await {
+            Ok(settings) => settings.reserve_tokens,
+            Err(error) => return (RunOutcome::Failed(error.into()), usage),
+        };
+        let compaction_reserve = Some(compaction_reserve_tokens);
         'model: loop {
             if cancellation.is_cancelled() {
                 return (RunOutcome::Cancelled, usage);
@@ -195,7 +200,12 @@ impl RunEngine {
             };
             let compaction_estimate = (prepared.action != RunAction::Compact)
                 .then(|| {
-                    super::compaction::compaction_estimate(prepared, &history, context_usage_anchor)
+                    super::compaction::compaction_estimate(
+                        prepared,
+                        &history,
+                        context_usage_anchor,
+                        compaction_reserve,
+                    )
                 })
                 .flatten();
             if let Some(estimated_tokens) = compaction_estimate {
