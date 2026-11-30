@@ -6,7 +6,7 @@ use chrono_tz::Tz;
 
 use crate::{
     cursor::{
-        prompting::{Mode, PromptCompiler},
+        prompting::{neutralize_prompt_body, Mode, PromptCompiler},
         protocol::proto::agent::v1 as pb,
         services::blob_sync::BlobSynchronizer,
     },
@@ -298,7 +298,7 @@ pub async fn compile_background(
     let text = format!(
         "<timestamp>{timestamp}</timestamp>\n{}\n<user_query>{}</user_query>",
         action_context.trim(),
-        user.text
+        neutralize_prompt_body(&user.text)
     );
     let message = message(event_id, user, text.clone(), blobs).await?;
     Ok((message, text))

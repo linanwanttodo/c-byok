@@ -9,6 +9,7 @@ use serde_json::Value;
 
 use crate::{
     cursor::{
+        prompting::neutralize_prompt_body,
         protocol::proto::agent::v1 as pb, services::context_sync::RequestContextSynchronizer,
         tools::runtime::McpRoute,
     },
@@ -242,13 +243,13 @@ pub fn compile_context(context: &pb::RequestContext, today: &str) -> String {
                 && !is_skill_rule(rule)
                 && !skill_contents.contains(rule.content.as_str())
         })
-        .map(|rule| format!("<user_rule>\n{}\n</user_rule>", rule.content))
+        .map(|rule| format!("<user_rule>\n{}\n</user_rule>", neutralize_prompt_body(&rule.content)))
         .collect::<Vec<_>>();
     rules.extend(
         context
             .cloud_rule
             .iter()
-            .map(|rule| format!("<user_rule>\n{rule}\n</user_rule>")),
+            .map(|rule| format!("<user_rule>\n{}\n</user_rule>", neutralize_prompt_body(rule))),
     );
     if !rules.is_empty() {
         sections.push(format!("<rules>\n{}\n</rules>", rules.join("\n")));
@@ -414,7 +415,7 @@ pub fn selected_context(user: &pb::UserMessage) -> Option<String> {
         selected
             .files
             .iter()
-            .map(|file| format!("<file path=\"{}\">\n{}\n</file>", file.path, file.content)),
+            .map(|file| format!("<file path=\"{}\">\n{}\n</file>", file.path, neutralize_prompt_body(&file.content))),
     );
     sections.extend(
         selected
