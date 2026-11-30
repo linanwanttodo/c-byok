@@ -645,28 +645,43 @@ mod tests {
     }
 
     #[test]
-    fn subagent_message_without_id_uses_stable_client_run_id() {
+    fn subagent_message_without_id_falls_back_to_content_digest() {
         let request = user_message_request(Some("explore"), Some("child-run-1"), "");
         for _ in 0..2 {
             let projection = action(&request).expect("subagent request should start");
-            assert_eq!(projection.turn_user.unwrap().message_id, "child-run-1");
+            let message_id = projection.turn_user.unwrap().message_id;
+            assert!(message_id.starts_with("derived:"));
             assert_eq!(
                 projection.input_id.as_deref(),
-                Some("cursor:user:child-run-1")
+                Some(format!("cursor:user:{message_id}").as_str())
             );
         }
     }
 
     #[test]
-    fn missing_root_message_id_is_still_rejected() {
+    fn missing_root_message_id_falls_back_to_content_digest() {
         let request = user_message_request(None, Some("root-run-1"), "");
-        assert!(action(&request).is_err());
+        let projection = action(&request).expect("content digest should anchor the message");
+        assert!(
+            projection
+                .turn_user
+                .unwrap()
+                .message_id
+                .starts_with("derived:")
+        );
     }
 
     #[test]
-    fn subagent_without_message_or_run_id_is_rejected() {
+    fn subagent_without_message_or_run_id_still_starts() {
         let request = user_message_request(Some("explore"), None, "");
-        assert!(action(&request).is_err());
+        let projection = action(&request).expect("content digest should anchor the message");
+        assert!(
+            projection
+                .turn_user
+                .unwrap()
+                .message_id
+                .starts_with("derived:")
+        );
     }
 
     #[test]
