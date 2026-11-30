@@ -62,6 +62,49 @@ pub async fn cpp_edit_history_status(
     route(&proxy, request, EmptyResponse {}).await
 }
 
+pub async fn warm_up(
+    Extension(proxy): Extension<CursorProxy>,
+    request: Request<Body>,
+) -> Result<Response<Body>> {
+    route(&proxy, request, EmptyResponse {}).await
+}
+
+pub async fn list_local_subscription_tools(
+    Extension(proxy): Extension<CursorProxy>,
+    request: Request<Body>,
+) -> Result<Response<Body>> {
+    route(&proxy, request, EmptyResponse {}).await
+}
+
+pub async fn call_local_subscription_tool(
+    Extension(proxy): Extension<CursorProxy>,
+    request: Request<Body>,
+) -> Result<Response<Body>> {
+    route(&proxy, request, EmptyResponse {}).await
+}
+
+pub async fn stream_local_agent_mailbox(
+    Extension(proxy): Extension<CursorProxy>,
+    request: Request<Body>,
+) -> Result<Response<Body>> {
+    let local = local_app::request_uses_local_cursor_token(request.headers());
+    if local {
+        consume_body(request).await?;
+        return Ok(empty_stream());
+    }
+    proxy::forward(Extension(proxy.clone()), request).await
+}
+
+/// Connect 流式 RPC 的空响应：零消息的 `application/connect+proto` 流。
+fn empty_stream() -> Response<Body> {
+    let mut response = Response::new(Body::empty());
+    response.headers_mut().insert(
+        header::CONTENT_TYPE,
+        HeaderValue::from_static("application/connect+proto"),
+    );
+    response
+}
+
 async fn route<M: Message>(
     proxy: &CursorProxy,
     request: Request<Body>,

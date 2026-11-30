@@ -69,6 +69,22 @@ fn router_with_proxy(
             post(compatibility::cpp_edit_history_status),
         )
         .route(
+            "/agent.v1.AgentService/WarmUp",
+            post(compatibility::warm_up),
+        )
+        .route(
+            "/agent.v1.AgentService/ListLocalSubscriptionTools",
+            post(compatibility::list_local_subscription_tools),
+        )
+        .route(
+            "/agent.v1.AgentService/CallLocalSubscriptionTool",
+            post(compatibility::call_local_subscription_tool),
+        )
+        .route(
+            "/agent.v1.AgentService/StreamLocalAgentMailbox",
+            post(compatibility::stream_local_agent_mailbox),
+        )
+        .route(
             "/agent.v1.AgentService/UpdateConversationMetadata",
             post(compatibility::update_conversation_metadata),
         )
