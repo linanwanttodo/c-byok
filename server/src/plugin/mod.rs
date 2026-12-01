@@ -1,6 +1,5 @@
 //! Owns filesystem plugin discovery, sandboxed workers, and plugin providers.
 mod asset;
-mod builtin;
 mod catalog;
 mod data;
 mod definition;
