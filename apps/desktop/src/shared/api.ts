@@ -351,6 +351,14 @@ export interface CompactionSettings {
   reserve_tokens: number;
 }
 
+export interface AutoRoutingSettings {
+  auto_uses_custom: boolean;
+}
+
+export interface SystemPromptView {
+  prompt: string;
+}
+
 export interface OverviewMetrics {
   llm_calls: number;
   successful_calls: number;
@@ -566,4 +574,10 @@ export const api = {
   setPricingSettings: (settings: TokenPricingSettings) => request<TokenPricingSettings>("/settings/pricing", { method: "PUT", body: JSON.stringify(settings) }),
   compactionSettings: () => request<CompactionSettings>("/settings/compaction"),
   setCompactionSettings: (settings: CompactionSettings) => request<CompactionSettings>("/settings/compaction", { method: "PUT", body: JSON.stringify(settings) }),
+  autoRoutingSettings: () => request<AutoRoutingSettings>("/models/auto-routing"),
+  setAutoRoutingSettings: (settings: AutoRoutingSettings) => request<AutoRoutingSettings>("/models/auto-routing", { method: "PUT", body: JSON.stringify(settings) }),
+  defaultModel: () => request<string | null>("/models/default"),
+  setDefaultModel: (modelId: string | null) => request<string | null>("/models/default", { method: "PUT", body: JSON.stringify({ model_id: modelId }) }),
+  systemPrompt: () => request<SystemPromptView>("/settings/system-prompt"),
+  setSystemPrompt: (input: { prompt: string }) => request<SystemPromptView>("/settings/system-prompt", { method: "PUT", body: JSON.stringify(input) }),
 };

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { api, configuredPluginModels, type Model, type ModelInput } from "../../shared/api";
+import { api, configuredPluginModels, type AutoRoutingSettings, type Model, type ModelInput } from "../../shared/api";
 import { CursorCaGate, CursorCaProvider, CursorModelGate, CursorModelProvider } from "./CursorGates";
 import { CursorModelCards, cursorModelGroups, type CursorModelGroup, type CursorModelGrouping } from "./CursorModelCards";
 import { CursorModelEditor, emptyCursorModelDraft, type CursorModelDraft } from "./CursorModelEditor";
@@ -14,7 +14,9 @@ import { FormField, SecretTextInput, TextInput } from "../../shared/ui/FormContr
 import controls from "../../shared/ui/Controls.module.scss";
 import { Icon } from "../../shared/ui/Icon";
 import { Modal } from "../../shared/ui/Modal";
+import { Select } from "../../shared/ui/Select";
 import { Switch } from "../../shared/ui/Switch";
+import { TitledCard } from "../../shared/ui/TitledCard";
 import { TooltipTrigger } from "../../shared/ui/TooltipTrigger";
 import { addIcon } from "../../shared/ui/icons";
 import { useMessage } from "../../shared/ui/message";
@@ -44,6 +46,9 @@ export function CursorSettingsPage() {
   const [groupBaseUrlDraft, setGroupBaseUrlDraft] = useState("");
   const [groupApiKeyDraft, setGroupApiKeyDraft] = useState("");
   const [groupSettingsBusy, setGroupSettingsBusy] = useState(false);
+  const [autoRouting, setAutoRouting] = useState<AutoRoutingSettings | null>(null);
+  const [defaultModel, setDefaultModel] = useState<string | null>(null);
+  const [autoSaving, setAutoSaving] = useState(false);
   const activeModelTests = useRef(new Map<string, { testId: string; controller: AbortController; cancelling: boolean }>());
   const caReady = cursorHarness?.ca === "ready";
   const cursorTakenOver = cursorHarness?.settings_applied ?? false;
@@ -67,6 +72,34 @@ export function CursorSettingsPage() {
   useEffect(() => {
     if (caCommand) void api.copyCursorText(caCommand);
   }, [caCommand]);
+
+  useEffect(() => {
+    const report = (cause: unknown) => message(cause instanceof Error ? cause.message : String(cause));
+    void api.autoRoutingSettings().then(setAutoRouting).catch(report);
+    void api.defaultModel().then(setDefaultModel).catch(report);
+  }, [message]);
+
+  const saveAutoRouting = async (settings: AutoRoutingSettings) => {
+    setAutoSaving(true);
+    try {
+      setAutoRouting(await api.setAutoRoutingSettings(settings));
+    } catch (cause) {
+      message(errorText(cause));
+    } finally {
+      setAutoSaving(false);
+    }
+  };
+
+  const saveDefaultModel = async (modelId: string) => {
+    setAutoSaving(true);
+    try {
+      setDefaultModel(await api.setDefaultModel(modelId || null));
+    } catch (cause) {
+      message(errorText(cause));
+    } finally {
+      setAutoSaving(false);
+    }
+  };
 
   const initializeCa = async () => {
     const status = await appStore.initializeCursorCa();
@@ -286,8 +319,41 @@ export function CursorSettingsPage() {
     setCaCommand(null);
     setWaitingForCaRefresh(true);
   };
+  const autoModelOptions = [
+    ...models.map((model) => ({ value: model.model_hash, label: model.display_name })),
+    ...pluginModels.map((model) => ({ value: model.id, label: model.displayName })),
+  ];
   const content = <CursorCaProvider><CursorCaGate busy={cursorBusy} waitingForRefresh={waitingForCaRefresh} onInitialize={() => void initializeCa()} onRefresh={() => void refreshCa()}>
     <div className={styles.page}>
+      <TitledCard title={t("Auto 路由")}>
+        <div className={styles.autoRow}>
+          <div>
+            <strong>{t("Auto 使用自定义模型")}</strong>
+            <small>{t("开启后 Cursor 的 Auto 入口按默认模型路由到你的 BYOK 模型；关闭则保持服务器默认行为。")}</small>
+          </div>
+          <Switch
+            checked={autoRouting?.auto_uses_custom ?? false}
+            disabled={autoSaving || autoRouting === null}
+            label={t("Auto 使用自定义模型")}
+            onChange={(enabled) => void saveAutoRouting({ auto_uses_custom: enabled })}
+          />
+        </div>
+        <div className={styles.autoRow}>
+          <div>
+            <strong>{t("默认模型")}</strong>
+            <small>{t("Auto 与默认模型入口使用的模型。")}</small>
+          </div>
+          <div className={styles.autoSelect}>
+            <Select
+              value={defaultModel ?? ""}
+              ariaLabel={t("默认模型")}
+              disabled={autoSaving || autoModelOptions.length === 0}
+              options={autoModelOptions.length > 0 ? autoModelOptions : [{ value: "", label: t("加载中…") }]}
+              onChange={(modelId) => void saveDefaultModel(modelId)}
+            />
+          </div>
+        </div>
+      </TitledCard>
       <LegacyModelImport>{({ busy: importingLegacyModels, previewing, open }) =>
         <CursorModelProvider><CursorModelGate busy={cursorBusy || importingLegacyModels} previewingImport={previewing} onAdd={openNew} onImport={open}>{list}</CursorModelGate></CursorModelProvider>
       }</LegacyModelImport>
