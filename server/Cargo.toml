@@ -58,12 +58,13 @@ url = "2"
 uuid = { version = "1", features = ["v4"] }
 x509-parser = "0.18"
 zip = { version = "4", default-features = false, features = ["deflate"] }
+flate2 = "1"
+globset = "0.4"
 [build-dependencies]
 prost-build = "0.13"
 protoc-bin-vendored = "3"
 
 [dev-dependencies]
-flate2 = "1"
 tempfile = "3"
 tower = { version = "0.5", features = ["util"] }
 
