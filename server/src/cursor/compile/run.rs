@@ -1,7 +1,6 @@
 //! Compiles an AgentRunRequest into a PreparedRun.
 use std::collections::BTreeMap;
 
-use prost::Message as _;
 use uuid::Uuid;
 
 use crate::{

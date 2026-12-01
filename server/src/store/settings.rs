@@ -600,8 +600,7 @@ mod tests {
         read_proxy_settings, CommitPromptLocale, CommitSettings, CompactionSettings,
         ExternalApiSettings, ProxyMode, ProxySettingsInput, ProxySettingsSecret, Store,
         TokenPricingSettings, DEFAULT_COMMIT_PROMPT_EN_US, DEFAULT_COMMIT_PROMPT_ZH_CN,
-        DEFAULT_COMPACTION_RESERVE_TOKENS, MAX_COMPACTION_RESERVE_TOKENS,
-        MIN_COMPACTION_RESERVE_TOKENS, PROXY_SETTINGS_KEY,
+        MAX_COMPACTION_RESERVE_TOKENS, MIN_COMPACTION_RESERVE_TOKENS, PROXY_SETTINGS_KEY,
     };
 
     /// The `outbound_proxy` row exactly as builds before the `system` -> `default`
