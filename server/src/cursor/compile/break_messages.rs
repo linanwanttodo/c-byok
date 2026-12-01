@@ -15,7 +15,7 @@ use crate::{
     Error, Result,
 };
 
-use super::{context, images};
+use super::{context, images, turn};
 
 pub(crate) enum RuntimeAction {
     Inject(pb::InjectContextAction),
@@ -214,6 +214,9 @@ async fn compile_with_timestamp(
     compiler: &PromptCompiler,
     blobs: &BlobSynchronizer,
 ) -> Result<CanonicalMessage> {
+    let attached_rules =
+        turn::attached_context(request_context, &turn::turn_files(request_context, user))
+            .unwrap_or_default();
     let mut values = BTreeMap::from([
         ("OPEN_FILES", section(open_files(user))),
         (
@@ -225,6 +228,7 @@ async fn compile_with_timestamp(
                     .unwrap_or_default(),
             ),
         ),
+        ("ATTACHED_RULES", section(attached_rules)),
         ("ACTION_CONTEXT", section(action_context.to_string())),
         ("TIMESTAMP", timestamp),
         ("USER_QUERY", user.text.clone()),
@@ -250,6 +254,7 @@ pub(super) fn compile_request_context(
     event_id: &str,
     request_context: &pb::RequestContext,
     history: &[CanonicalMessage],
+    context_window_tokens: Option<u64>,
 ) -> Result<Option<CanonicalMessage>> {
     let time = Time::now(
         request_context
@@ -257,7 +262,7 @@ pub(super) fn compile_request_context(
             .as_ref()
             .map(|env| env.time_zone.as_str()),
     )?;
-    let text = context::compile_context(request_context, &time.today);
+    let text = context::compile_context(request_context, &time.today, context_window_tokens);
     if text.is_empty() {
         return Ok(None);
     }

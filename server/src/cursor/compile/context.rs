@@ -9,14 +9,39 @@ use serde_json::Value;
 
 use crate::{
     cursor::{
-        prompting::neutralize_prompt_body,
-        protocol::proto::agent::v1 as pb, services::context_sync::RequestContextSynchronizer,
-        tools::runtime::McpRoute,
+        prompting::neutralize_prompt_body, protocol::proto::agent::v1 as pb,
+        services::context_sync::RequestContextSynchronizer, tools::runtime::McpRoute,
     },
     model::{normalize_tool_name, ToolDefinition},
     store::BlobId,
     Error, Result,
 };
+
+use super::{rules, skills};
+
+const AGENT_RULES_INSTRUCTION: &str = "Rules below are not loaded. When a rule description matches the current task, read the file at its fullPath before continuing.";
+
+const DYNAMIC_TOOLS_INSTRUCTION: &str = r#"You have access to tools through dynamic namespaces, e.g. MCP servers, using `GetMcpTools` and `CallMcpTool`.
+
+## Dynamic Tool Discovery and Invocation
+
+Use `GetMcpTools` to discover tool schemas, then `CallMcpTool` to invoke one tool. Aim to minimize round-trips: ideally one discovery call followed by one invocation.
+
+If the user mentions a product or service represented by an available namespace, and the request likely depends on it, proactively inspect that namespace before answering. If you are unsure which namespace matches, search with a relevant pattern.
+
+`GetMcpTools` supports these modes:
+
+1. `{"server":"<id>"}`: returns schemas and full descriptions for every tool in that namespace.
+2. `{"server":"<id>","toolName":"<name>"}`: returns one tool schema with its full description.
+3. `{"pattern":"<regex>"}`: searches namespace names, tool names and tool descriptions. Matching ignores case.
+4. `{"server":"<id>","pattern":"<regex>"}`: searches tool names and descriptions within one namespace. Matching ignores case.
+5. No arguments: returns the full catalog.
+
+Pattern-search and catalog results shorten long descriptions, with "... [truncated]" at each cut; namespace and single-tool lookups always return the complete description.
+
+Always inspect a tool's schema before invoking it with `CallMcpTool`.
+
+If the available dynamic tools do not fully support what the user asked you to do, complete the work you can with the current tool set. In your work summary, include what you were unable to do and why. Do not use browser automation to work around missing tools unless the user explicitly asks you to use the browser."#;
 
 pub async fn hydrate(
     request: &pb::AgentRunRequest,
@@ -195,7 +220,11 @@ pub fn request_context(request: &pb::AgentRunRequest) -> Option<&pb::RequestCont
         })
 }
 
-pub fn compile_context(context: &pb::RequestContext, today: &str) -> String {
+pub fn compile_context(
+    context: &pb::RequestContext,
+    today: &str,
+    context_window_tokens: Option<u64>,
+) -> String {
     let mut sections = Vec::new();
     let mut transcripts = None;
     if let Some(env) = &context.env {
@@ -229,49 +258,50 @@ pub fn compile_context(context: &pb::RequestContext, today: &str) -> String {
         )
     }));
     sections.extend(transcripts);
-    let skill_contents = context
-        .agent_skills
-        .iter()
-        .map(|skill| skill.content.as_str())
-        .filter(|content| !content.is_empty())
-        .collect::<HashSet<_>>();
-    let mut rules = context
-        .rules
-        .iter()
-        .chain(context.non_file_rules.iter())
-        .filter(|rule| {
-            !rule.content.trim().is_empty()
-                && !is_skill_rule(rule)
-                && !skill_contents.contains(rule.content.as_str())
-        })
-        .map(|rule| format!("<user_rule>\n{}\n</user_rule>", neutralize_prompt_body(&rule.content)))
-        .collect::<Vec<_>>();
-    rules.extend(
-        context
-            .cloud_rule
-            .iter()
-            .map(|rule| format!("<user_rule>\n{}\n</user_rule>", neutralize_prompt_body(rule))),
-    );
-    if !rules.is_empty() {
-        sections.push(format!("<rules>\n{}\n</rules>", rules.join("\n")));
+    let skill_index = rules::SkillIndex::new(context);
+    let mut rule_bodies = Vec::new();
+    let mut catalogs = Vec::new();
+    let mut catalogued = HashSet::new();
+    for rule in context.rules.iter().chain(context.non_file_rules.iter()) {
+        if skill_index.covers(rule) {
+            continue;
+        }
+        match rules::rule_kind(rule) {
+            rules::RuleKind::Always => rules::push_rule_content(&mut rule_bodies, rule),
+            rules::RuleKind::AgentFetched { description } => {
+                if description.trim().is_empty() || rule.full_path.trim().is_empty() {
+                    rules::push_rule_content(&mut rule_bodies, rule);
+                    continue;
+                }
+                if catalogued.insert(rule.full_path.as_str()) {
+                    catalogs.push(format!(
+                        "<agent_rule fullPath=\"{}\" description=\"{}\"/>",
+                        xml(&rule.full_path),
+                        xml(description.trim()),
+                    ));
+                }
+            }
+            rules::RuleKind::Globbed { .. } | rules::RuleKind::Manual => {}
+        }
     }
-    let skills = context
-        .agent_skills
-        .iter()
-        .filter(|skill| !skill.disable_model_invocation)
-        .map(|skill| {
-            format!(
-                "<agent_skill fullPath=\"{}\">{}</agent_skill>",
-                xml(&skill.full_path),
-                xml(&skill.description),
-            )
-        })
-        .collect::<Vec<_>>();
-    if !skills.is_empty() {
+    rule_bodies.extend(context.cloud_rule.iter().map(|rule| {
+        format!(
+            "<user_rule>\n{}\n</user_rule>",
+            neutralize_prompt_body(rule)
+        )
+    }));
+    if !rule_bodies.is_empty() {
+        sections.push(format!("<rules>\n{}\n</rules>", rule_bodies.join("\n")));
+    }
+    if !catalogs.is_empty() {
         sections.push(format!(
-            "<agent_skills>\n<available_skills>\n{}\n</available_skills>\n</agent_skills>",
-            skills.join("\n")
+            "<agent_rules>\n{}\n{}\n</agent_rules>",
+            AGENT_RULES_INSTRUCTION,
+            catalogs.join("\n")
         ));
+    }
+    if let Some(section) = skills::section(context, context_window_tokens) {
+        sections.push(section);
     }
     let subagents = context
         .custom_subagents
@@ -290,7 +320,19 @@ pub fn compile_context(context: &pb::RequestContext, today: &str) -> String {
             subagents.join("\n")
         ));
     }
-    {
+    if let Some(options) = active_meta_tool_options(context) {
+        let namespaces = options
+            .mcp_descriptors
+            .iter()
+            .filter_map(|server| compile_dynamic_namespace(server, context))
+            .collect::<Vec<_>>();
+        if !namespaces.is_empty() {
+            sections.push(format!(
+                "<dynamic_tools>\n{DYNAMIC_TOOLS_INSTRUCTION}\n\nAvailable dynamic tool namespaces:\n\n<dynamic_tool_namespaces>\n{}\n</dynamic_tool_namespaces>\n\n\nIf an MCP-backed namespace requires authentication, call `mcp_auth` through `CallMcpTool` for that namespace, then inspect it again and retry if appropriate. Do not authenticate namespaces preemptively or repeatedly.\n</dynamic_tools>",
+                namespaces.join("\n")
+            ));
+        }
+    } else {
         let servers = context
             .mcp_meta_tool_options
             .as_ref()
@@ -306,6 +348,65 @@ pub fn compile_context(context: &pb::RequestContext, today: &str) -> String {
         }
     }
     sections.join("\n\n")
+}
+
+fn active_meta_tool_options(context: &pb::RequestContext) -> Option<&pb::McpMetaToolOptions> {
+    context
+        .mcp_meta_tool_options
+        .as_ref()
+        .filter(|options| options.enabled)
+}
+
+pub fn meta_tools_enabled(context: &pb::RequestContext) -> bool {
+    active_meta_tool_options(context).is_some()
+}
+
+fn compile_dynamic_namespace(
+    server: &pb::McpDescriptor,
+    context: &pb::RequestContext,
+) -> Option<String> {
+    let identifier = server.server_identifier.trim();
+    if identifier.is_empty() {
+        return None;
+    }
+    let mut seen = HashSet::new();
+    let tools = server
+        .tools
+        .iter()
+        .filter_map(|tool| {
+            let name = tool.tool_name.trim();
+            (!name.is_empty() && seen.insert(name)).then(|| xml(name))
+        })
+        .collect::<Vec<_>>();
+    let instructions = server
+        .server_use_instructions
+        .as_deref()
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .or_else(|| {
+            context
+                .mcp_instructions
+                .iter()
+                .find(|entry| entry.server_identifier.trim() == identifier)
+                .map(|entry| entry.instructions.trim())
+                .filter(|value| !value.is_empty())
+        });
+    if tools.is_empty() && instructions.is_none() {
+        return None;
+    }
+    let mut output = format!(
+        "<namespace name=\"{}\" tools=\"{}\"",
+        xml(identifier),
+        tools.join(", ")
+    );
+    if let Some(instructions) = instructions {
+        output.push_str(&format!(
+            " namespaceUseInstructions=\"{}\"",
+            xml(instructions)
+        ));
+    }
+    output.push_str(" source=\"mcp\" />");
+    Some(output)
 }
 
 fn compile_mcp_descriptor(server: &pb::McpDescriptor) -> Option<String> {
@@ -400,13 +501,6 @@ pub fn meta_mcp_routes(context: &pb::RequestContext) -> HashMap<(String, String)
             })
         })
         .collect()
-}
-
-fn is_skill_rule(rule: &pb::CursorRule) -> bool {
-    Path::new(&rule.full_path)
-        .file_name()
-        .and_then(|name| name.to_str())
-        .is_some_and(|name| name.eq_ignore_ascii_case("SKILL.md"))
 }
 
 pub fn selected_context(user: &pb::UserMessage) -> Option<String> {
@@ -583,7 +677,7 @@ fn prost_value(value: &prost_types::Value) -> Value {
     }
 }
 
-fn xml(value: &str) -> String {
+pub(super) fn xml(value: &str) -> String {
     value
         .replace('&', "&amp;")
         .replace('"', "&quot;")
@@ -664,5 +758,44 @@ mod tests {
         let mut context = pb::RequestContext::default();
         merge_local_rules(&mut context, &directory.path().join("nested/rules"));
         assert!(context.non_file_rules.is_empty());
+    }
+}
+
+#[cfg(test)]
+mod dynamic_tools_tests {
+    use super::*;
+
+    fn context(enabled: bool) -> pb::RequestContext {
+        pb::RequestContext {
+            mcp_meta_tool_options: Some(pb::McpMetaToolOptions {
+                enabled,
+                mcp_descriptors: vec![pb::McpDescriptor {
+                    server_identifier: "repo".into(),
+                    server_name: "Repo".into(),
+                    tools: vec![pb::McpToolDescriptor {
+                        tool_name: "lookup".into(),
+                        ..Default::default()
+                    }],
+                    ..Default::default()
+                }],
+                ..Default::default()
+            }),
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn meta_tools_gate_switches_the_catalog_shape() {
+        assert!(!meta_tools_enabled(&context(false)));
+        assert!(meta_tools_enabled(&context(true)));
+
+        let legacy = compile_context(&context(false), "2026-12-01", None);
+        assert!(legacy.contains("<mcp_meta_tools>"));
+        assert!(!legacy.contains("<dynamic_tools>"));
+
+        let dynamic = compile_context(&context(true), "2026-12-01", None);
+        assert!(dynamic.contains("<dynamic_tools>"));
+        assert!(dynamic.contains("<namespace name=\"repo\" tools=\"lookup\""));
+        assert!(!dynamic.contains("<mcp_meta_tools>"));
     }
 }

@@ -3,10 +3,16 @@
 mod action;
 mod break_messages;
 mod context;
+mod globs;
 mod images;
 mod insert_messages;
 mod model;
+mod rules;
 mod run;
+mod skills;
+#[cfg(test)]
+mod testing;
+mod turn;
 
 pub use action::*;
 pub(crate) use break_messages::{
