@@ -9,9 +9,14 @@ use std::{
 
 use tokio::sync::Mutex;
 
-use crate::{cursor::protocol::proto::agent::v1 as pb, model::ToolCall, Error, Result};
+use crate::{
+    cursor::goal::GoalHandle,
+    cursor::protocol::proto::agent::v1 as pb,
+    model::{SubagentKind, ToolCall},
+    Error, Result,
+};
 
-use super::edit::EditWrite;
+use super::{arguments, edit::EditWrite, subagent_models::SubagentModelRegistry};
 
 #[derive(Clone, Default)]
 pub struct CursorToolRuntime {
@@ -50,12 +55,16 @@ pub struct ExecContext {
     pub conversation_id: String,
     pub root_conversation_id: String,
     pub default_subagent_model: String,
-    pub subagent_model: Option<SubagentModel>,
+    pub subagent_overrides: Vec<(SubagentKind, SubagentModel)>,
+    pub subagent_models: SubagentModelRegistry,
     pub allow_subagents: bool,
     pub subagents_disabled: bool,
     pub terminals_folder: String,
     pub admin_command_denylist: Vec<String>,
     pub mcp_routes: HashMap<(String, String), McpRoute>,
+    pub tool_schemas: HashMap<String, serde_json::Value>,
+    pub agent_session_id: Option<String>,
+    pub goal: GoalHandle,
 }
 
 #[derive(Clone, Debug)]
@@ -68,19 +77,36 @@ pub struct McpRoute {
 
 #[derive(Clone, Debug)]
 pub enum SubagentModel {
-    Model(String),
+    Model(crate::model::ModelSpec),
     Disabled,
 }
 
 impl ExecContext {
+    fn subagent_override(&self, kind: &SubagentKind) -> Option<&SubagentModel> {
+        self.subagent_overrides
+            .iter()
+            .find_map(|(candidate, selection)| (candidate == kind).then_some(selection))
+    }
+
     pub fn task_disabled(&self, call: &ToolCall) -> bool {
         if !call.name.eq_ignore_ascii_case("Task") {
             return false;
         }
-        self.subagents_disabled || matches!(self.subagent_model, Some(SubagentModel::Disabled))
+        if self.subagents_disabled {
+            return true;
+        }
+        let kind = task_subagent_kind(call);
+        matches!(self.subagent_override(&kind), Some(SubagentModel::Disabled))
     }
 
     pub fn prepare_call(&self, call: &ToolCall) -> Result<ToolCall> {
+        let mut normalized = call.clone();
+        if normalized.argument_error.is_none() {
+            if let Some(schema) = self.tool_schemas.get(&normalized.name) {
+                arguments::normalize(&mut normalized.arguments, schema);
+            }
+        }
+        let call = &normalized;
         if !call.name.eq_ignore_ascii_case("Task") {
             return Ok(call.clone());
         }
@@ -95,8 +121,9 @@ impl ExecContext {
         if self.task_disabled(call) {
             return Ok(call.clone());
         }
-        let model = match &self.subagent_model {
-            Some(SubagentModel::Model(model)) => model.clone(),
+        let selection = self.subagent_override(&task_subagent_kind(call)).cloned();
+        let model = match &selection {
+            Some(SubagentModel::Model(model)) => model.model_id.clone(),
             Some(SubagentModel::Disabled) => unreachable!("disabled Task returned above"),
             None => arguments
                 .get("model")
@@ -116,8 +143,24 @@ impl ExecContext {
             .as_object_mut()
             .expect("Task arguments were validated")
             .insert("model".into(), serde_json::Value::String(model));
+        if let Some(SubagentModel::Model(selection)) = selection {
+            // The client only receives the model string; keep the selected
+            // context/effort/fast variant for the child run keyed by this Task
+            // call id. Without this the child falls back to saved defaults.
+            self.subagent_models.remember(&call.call_id, selection);
+        }
         Ok(prepared)
     }
+}
+
+fn task_subagent_kind(call: &ToolCall) -> SubagentKind {
+    let subagent_type = call
+        .arguments
+        .as_object()
+        .and_then(|arguments| arguments.get("subagent_type"))
+        .and_then(serde_json::Value::as_str)
+        .unwrap_or("generalPurpose");
+    SubagentKind::from_task_type(subagent_type)
 }
 
 pub(crate) struct PendingInteraction {
@@ -396,4 +439,102 @@ pub(crate) fn now_ms() -> u64 {
         .duration_since(std::time::UNIX_EPOCH)
         .unwrap_or_default()
         .as_millis() as u64
+}
+
+#[cfg(test)]
+mod subagent_override_tests {
+    use super::*;
+
+    fn context(overrides: Vec<(SubagentKind, SubagentModel)>) -> ExecContext {
+        ExecContext {
+            default_subagent_model: "parent-model".into(),
+            subagent_overrides: overrides,
+            ..Default::default()
+        }
+    }
+
+    fn task_call(subagent_type: &str) -> ToolCall {
+        ToolCall {
+            index: 0,
+            call_id: "call-1".into(),
+            model_call_id: "model-call-1".into(),
+            name: "Task".into(),
+            arguments_text: String::new(),
+            arguments: serde_json::json!({
+                "prompt": "do work",
+                "description": "work",
+                "subagent_type": subagent_type,
+            }),
+            argument_error: None,
+        }
+    }
+
+    #[test]
+    fn task_call_uses_the_matching_override() {
+        let context = context(vec![
+            (
+                SubagentKind::Named("explore".into()),
+                SubagentModel::Model(crate::model::ModelSpec::new("explore-model")),
+            ),
+            (
+                SubagentKind::Named("shell".into()),
+                SubagentModel::Model(crate::model::ModelSpec::new("shell-model")),
+            ),
+        ]);
+
+        let prepared = context.prepare_call(&task_call("shell")).unwrap();
+        assert_eq!(prepared.arguments["model"], "shell-model");
+        let remembered = context
+            .subagent_models
+            .get("call-1")
+            .expect("variant registered for the child");
+        assert_eq!(remembered.model_id, "shell-model");
+    }
+
+    #[test]
+    fn an_unmatched_type_does_not_borrow_another_override() {
+        let context = context(vec![(
+            SubagentKind::Named("explore".into()),
+            SubagentModel::Model(crate::model::ModelSpec::new("explore-model")),
+        )]);
+
+        let prepared = context.prepare_call(&task_call("shell")).unwrap();
+        assert_eq!(prepared.arguments["model"], "parent-model");
+    }
+
+    #[test]
+    fn general_purpose_matches_the_general_purpose_override() {
+        let context = context(vec![(
+            SubagentKind::GeneralPurpose,
+            SubagentModel::Model(crate::model::ModelSpec::new("general-model")),
+        )]);
+
+        let prepared = context.prepare_call(&task_call("generalPurpose")).unwrap();
+        assert_eq!(prepared.arguments["model"], "general-model");
+    }
+
+    #[test]
+    fn a_disabled_override_only_blocks_its_own_type() {
+        let context = context(vec![(
+            SubagentKind::Named("explore".into()),
+            SubagentModel::Disabled,
+        )]);
+
+        assert!(context.task_disabled(&task_call("explore")));
+        assert!(!context.task_disabled(&task_call("shell")));
+    }
+
+    #[test]
+    fn every_override_disabled_removes_the_task_tool() {
+        let context = context(vec![
+            (
+                SubagentKind::Named("explore".into()),
+                SubagentModel::Disabled,
+            ),
+            (SubagentKind::Named("shell".into()), SubagentModel::Disabled),
+        ]);
+
+        assert!(context.task_disabled(&task_call("explore")));
+        assert!(context.task_disabled(&task_call("shell")));
+    }
 }

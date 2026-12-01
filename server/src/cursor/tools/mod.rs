@@ -6,6 +6,7 @@ use std::{
 
 use tokio::sync::Mutex;
 
+mod arguments;
 pub mod codec;
 pub(crate) mod compat;
 pub(crate) mod edit;
@@ -13,6 +14,7 @@ pub(crate) mod registry;
 pub mod runtime;
 mod schedule;
 pub(crate) mod stream;
+pub(crate) mod subagent_models;
 mod tool_call_dispatch;
 pub(crate) mod tool_call_result;
 

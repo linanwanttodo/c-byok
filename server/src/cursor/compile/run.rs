@@ -4,6 +4,7 @@ use std::collections::BTreeMap;
 use uuid::Uuid;
 
 use crate::{
+    cursor::goal::{self, Continuation, GoalHandle},
     cursor::prompting::{Mode, PromptCompiler},
     cursor::{
         checkpoint::messages,
@@ -11,11 +12,14 @@ use crate::{
         protocol::proto::agent::v1 as pb,
         services::blob_sync::BlobSynchronizer,
         services::context_sync::RequestContextSynchronizer,
-        tools::runtime::{ExecContext, SubagentModel},
+        tools::{
+            runtime::{ExecContext, SubagentModel},
+            subagent_models::SubagentModelRegistry,
+        },
     },
     model::{
-        CanonicalMessage, ContentPart, ConversationId, MessageContent, Origin, PreparedRun,
-        PromptSpec, Role, RunAction, RunId, RunKind,
+        CanonicalMessage, ContentPart, ConversationId, MessageContent, ModelLatency, ModelSpec,
+        Origin, PreparedRun, PromptSpec, Role, RunAction, RunId, RunKind,
     },
     store::{BlobId, Store},
     Error, Result,
@@ -43,6 +47,7 @@ pub struct CursorRunContext {
     pub checkpoint_prompt: PromptSpec,
     pub compacting: bool,
     pub background_completion: bool,
+    pub skip_model: bool,
 }
 
 pub(crate) struct PrepareDependencies<'a> {
@@ -52,6 +57,9 @@ pub(crate) struct PrepareDependencies<'a> {
     pub blob_sync: &'a BlobSynchronizer,
     pub context_sync: &'a RequestContextSynchronizer,
     pub local_rules_dir: Option<&'a std::path::Path>,
+    pub subagent_models: &'a SubagentModelRegistry,
+    /// Parent-selected variant for this run, looked up by parent tool call id.
+    pub subagent_model: Option<&'a ModelSpec>,
 }
 
 pub(crate) async fn prepare(
@@ -66,6 +74,8 @@ pub(crate) async fn prepare(
         blob_sync,
         context_sync,
         local_rules_dir,
+        subagent_models,
+        subagent_model,
     } = dependencies;
     checkpoint
         .import_prefetched(&request.pre_fetched_blobs)
@@ -130,7 +140,7 @@ pub(crate) async fn prepare(
         action_context,
         mut event_id,
         input_id,
-        starts_turn,
+        mut starts_turn,
         compacting,
         background_completion,
     } = action(request)?;
@@ -143,11 +153,15 @@ pub(crate) async fn prepare(
     if let Some(configured_model) = store.model(&model.model_id).await? {
         configured_model.configure(&mut model);
     }
+    if let Some(selection) = subagent_model {
+        // `configure` filled saved defaults; the parent's Task selection is
+        // more specific and must win for the child run.
+        apply_subagent_model(&mut model, selection);
+    }
     let dynamic = context::dynamic_mcp(request, &request_context)?;
     let subagent_model_overrides = model::overrides(request)?;
-    let subagents_disabled = subagent_model_overrides
-        .first()
-        .is_some_and(|(_, selection)| {
+    let subagents_disabled = !subagent_model_overrides.is_empty()
+        && subagent_model_overrides.iter().all(|(_, selection)| {
             matches!(selection, crate::model::SubagentModelOverride::Disabled)
         });
     let mut checkpoint_prompt = compiler.prompt_spec(
@@ -159,14 +173,55 @@ pub(crate) async fn prepare(
             .collect::<Vec<_>>(),
         request.suppress_subagent_progress_update_tool == Some(true),
     )?;
+    if checkpoint_mode != Mode::Compaction && context::meta_tools_enabled(&request_context) {
+        compiler.ensure_mcp_discovery_tool(&mut checkpoint_prompt);
+    }
     if subagents_disabled {
         checkpoint_prompt.tools.retain(|tool| tool.name != "Task");
+    }
+    if checkpoint_mode != Mode::Compaction {
+        let global_prompt = store.global_system_prompt().await?;
+        apply_global_system_prompt(&mut checkpoint_prompt, &global_prompt);
     }
     let prompt = if compacting {
         compiler.prompt_spec(Mode::Compaction, &model, &[], false)?
     } else {
         checkpoint_prompt.clone()
     };
+    let mut skip_model = false;
+    if is_goal_continuation(request) {
+        let todo_tool = checkpoint_prompt
+            .tools
+            .iter()
+            .find(|tool| tool.name == "TodoWrite")
+            .map(|tool| tool.name.as_str());
+        let update_tool = checkpoint_prompt
+            .tools
+            .iter()
+            .find(|tool| tool.name == "UpdateGoal")
+            .map(|tool| tool.name.as_str());
+        match checkpoint.goal().begin_continuation(
+            conversation_id.as_str(),
+            request.agent_session_id.as_deref(),
+            crate::cursor::tools::runtime::now_ms(),
+        ) {
+            Continuation::Continue(state) => {
+                let message_id = Uuid::new_v4().to_string();
+                let text = goal::continuation::prompt(&state, todo_tool, update_tool);
+                turn_user = Some(pb::UserMessage {
+                    text,
+                    message_id: message_id.clone(),
+                    mode: mode_number,
+                    is_simulated_msg: Some(true),
+                    simulated_msg_reason: Some(pb::SimulatedMsgReason::GoalContinuation as i32),
+                    ..Default::default()
+                });
+                event_id = Some(message_id);
+                starts_turn = true;
+            }
+            Continuation::Paused | Continuation::Unavailable => skip_model = true,
+        }
+    }
     let proposed_base_checkpoint_id = match base_messages.as_mut() {
         Some(messages) if !messages.is_empty() => {
             validate_prompt_root(messages)?;
@@ -191,6 +246,7 @@ pub(crate) async fn prepare(
             "identity",
             &request_context,
             base_messages.as_deref().unwrap_or_default(),
+            model.context_window_tokens,
         )?
     } else {
         None
@@ -235,6 +291,7 @@ pub(crate) async fn prepare(
                     event_id,
                     &request_context,
                     base_messages.as_deref().unwrap_or_default(),
+                    model.context_window_tokens,
                 )?,
             }
         }
@@ -324,9 +381,12 @@ pub(crate) async fn prepare(
         request,
         &request_context,
         &conversation_id,
-        &model.model_id,
+        &model,
+        subagent_models.clone(),
         subagents_disabled,
         &subagent_model_overrides,
+        &checkpoint_prompt.tools,
+        checkpoint.goal().clone(),
     );
     Ok((
         PreparedRun {
@@ -352,8 +412,28 @@ pub(crate) async fn prepare(
             checkpoint_prompt,
             compacting,
             background_completion,
+            skip_model,
         },
     ))
+}
+
+/// 把用户的全局附加系统提示词追加到编译出的系统指令末尾,空提示词原样返回。
+/// 用独立的标签块隔开,避免与 Cursor 自身的提示词混淆。
+fn apply_global_system_prompt(prompt: &mut PromptSpec, global_prompt: &str) {
+    let global_prompt = global_prompt.trim();
+    if global_prompt.is_empty() {
+        return;
+    }
+    if prompt.instructions.is_empty() {
+        prompt.instructions =
+            format!("<user_system_prompt>\n{global_prompt}\n</user_system_prompt>");
+        return;
+    }
+    prompt.instructions = format!(
+        "{}\n\n<user_system_prompt>\n{}\n</user_system_prompt>",
+        prompt.instructions.trim_end(),
+        global_prompt
+    );
 }
 
 fn runtime_message_text(message: &CanonicalMessage) -> Result<String> {
@@ -575,32 +655,43 @@ pub(super) fn mode_from_proto(mode: i32) -> Result<Mode> {
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn exec_context(
     request: &pb::AgentRunRequest,
     request_context: &pb::RequestContext,
     conversation_id: &ConversationId,
-    model_id: &str,
+    model: &ModelSpec,
+    subagent_models: SubagentModelRegistry,
     subagents_disabled: bool,
     overrides: &[(
         crate::model::SubagentKind,
         crate::model::SubagentModelOverride,
     )],
+    tools: &[crate::model::ToolDefinition],
+    goal: GoalHandle,
 ) -> ExecContext {
-    let subagent_model = overrides.first().map(|(_, value)| match value {
-        crate::model::SubagentModelOverride::Explicit(model) => {
-            SubagentModel::Model(model.model_id.clone())
-        }
-        crate::model::SubagentModelOverride::Inherit => SubagentModel::Model(model_id.into()),
-        crate::model::SubagentModelOverride::Disabled => SubagentModel::Disabled,
-    });
+    let subagent_overrides = overrides
+        .iter()
+        .map(|(kind, value)| {
+            let selection = match value {
+                crate::model::SubagentModelOverride::Explicit(model) => {
+                    SubagentModel::Model(model.clone())
+                }
+                crate::model::SubagentModelOverride::Inherit => SubagentModel::Model(model.clone()),
+                crate::model::SubagentModelOverride::Disabled => SubagentModel::Disabled,
+            };
+            (kind.clone(), selection)
+        })
+        .collect();
     ExecContext {
         conversation_id: conversation_id.to_string(),
         root_conversation_id: request
             .conversation_group_id
             .clone()
             .unwrap_or_else(|| conversation_id.to_string()),
-        default_subagent_model: model_id.into(),
-        subagent_model,
+        default_subagent_model: model.model_id.clone(),
+        subagent_overrides,
+        subagent_models,
         allow_subagents: request.subagent_type_name.is_none() && !subagents_disabled,
         subagents_disabled,
         terminals_folder: request_context
@@ -610,12 +701,91 @@ fn exec_context(
             .unwrap_or_default(),
         admin_command_denylist: request_context.admin_command_denylist.clone(),
         mcp_routes: context::meta_mcp_routes(request_context),
+        tool_schemas: tools
+            .iter()
+            .map(|tool| (tool.name.clone(), tool.parameters.clone()))
+            .collect(),
+        agent_session_id: request.agent_session_id.clone(),
+        goal,
+    }
+}
+
+fn is_goal_continuation(request: &pb::AgentRunRequest) -> bool {
+    matches!(
+        request
+            .action
+            .as_ref()
+            .and_then(|action| action.action.as_ref()),
+        Some(pb::conversation_action::Action::GoalContinuationAction(_))
+    )
+}
+
+fn apply_subagent_model(model: &mut ModelSpec, selection: &ModelSpec) {
+    if selection.model_id != model.model_id {
+        tracing::debug!(
+            child_model = %model.model_id,
+            parent_model = %selection.model_id,
+            "subagent variant targets a different model; not applying it"
+        );
+        return;
+    }
+    tracing::info!(
+        model_id = %model.model_id,
+        context_window_tokens = ?selection.context_window_tokens,
+        reasoning_effort = ?selection.reasoning.effort,
+        fast = selection.latency == ModelLatency::Fast,
+        "applied parent subagent model variant"
+    );
+    if selection.context_window_tokens.is_some() {
+        model.context_window_tokens = selection.context_window_tokens;
+    }
+    if selection.reasoning.effort.is_some() {
+        model.reasoning.effort = selection.reasoning.effort.clone();
+        model.reasoning.enabled = true;
+    } else if selection.reasoning.enabled {
+        model.reasoning.enabled = true;
+    }
+    if selection.latency == ModelLatency::Fast {
+        model.latency = ModelLatency::Fast;
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn global_system_prompt_appends_and_separates() {
+        let mut prompt = PromptSpec {
+            instructions: "base instructions".into(),
+            tools: Vec::new(),
+        };
+        apply_global_system_prompt(&mut prompt, "  始终使用中文回答。  ");
+        assert_eq!(
+            prompt.instructions,
+            "base instructions\n\n<user_system_prompt>\n始终使用中文回答。\n</user_system_prompt>"
+        );
+
+        let mut empty = PromptSpec {
+            instructions: String::new(),
+            tools: Vec::new(),
+        };
+        apply_global_system_prompt(&mut empty, "custom rule");
+        assert_eq!(
+            empty.instructions,
+            "<user_system_prompt>\ncustom rule\n</user_system_prompt>"
+        );
+    }
+
+    #[test]
+    fn blank_global_system_prompt_leaves_instructions_untouched() {
+        let mut prompt = PromptSpec {
+            instructions: "base instructions".into(),
+            tools: Vec::new(),
+        };
+        apply_global_system_prompt(&mut prompt, "   \n  ");
+        assert_eq!(prompt.instructions, "base instructions");
+    }
 
     fn user_message_request(
         subagent_type_name: Option<&str>,
@@ -661,26 +831,22 @@ mod tests {
     fn missing_root_message_id_falls_back_to_content_digest() {
         let request = user_message_request(None, Some("root-run-1"), "");
         let projection = action(&request).expect("content digest should anchor the message");
-        assert!(
-            projection
-                .turn_user
-                .unwrap()
-                .message_id
-                .starts_with("derived:")
-        );
+        assert!(projection
+            .turn_user
+            .unwrap()
+            .message_id
+            .starts_with("derived:"));
     }
 
     #[test]
     fn subagent_without_message_or_run_id_still_starts() {
         let request = user_message_request(Some("explore"), None, "");
         let projection = action(&request).expect("content digest should anchor the message");
-        assert!(
-            projection
-                .turn_user
-                .unwrap()
-                .message_id
-                .starts_with("derived:")
-        );
+        assert!(projection
+            .turn_user
+            .unwrap()
+            .message_id
+            .starts_with("derived:"));
     }
 
     #[test]
@@ -690,5 +856,90 @@ mod tests {
             action(&request).unwrap().turn_user.unwrap().message_id,
             "message-1"
         );
+    }
+}
+
+#[cfg(test)]
+mod subagent_variant_tests {
+    use super::*;
+    use crate::model::ReasoningSpec;
+
+    fn selection(
+        model_id: &str,
+        context_window_tokens: Option<u64>,
+        effort: Option<&str>,
+        latency: ModelLatency,
+    ) -> ModelSpec {
+        ModelSpec {
+            model_id: model_id.into(),
+            display_name: None,
+            reasoning: ReasoningSpec {
+                enabled: effort.is_some(),
+                effort: effort.map(str::to_string),
+            },
+            latency,
+            max_output_tokens: None,
+            context_window_tokens,
+            supports_image_generation: false,
+            extra_params: serde_json::json!({}),
+        }
+    }
+
+    #[test]
+    fn parent_selection_overrides_configured_child_defaults() {
+        let mut child = selection(
+            "model-hash",
+            Some(256_000),
+            Some("high"),
+            ModelLatency::Standard,
+        );
+        let parent = selection(
+            "model-hash",
+            Some(1_000_000),
+            Some("max"),
+            ModelLatency::Fast,
+        );
+
+        apply_subagent_model(&mut child, &parent);
+
+        assert_eq!(child.context_window_tokens, Some(1_000_000));
+        assert_eq!(child.reasoning.effort.as_deref(), Some("max"));
+        assert!(child.reasoning.enabled);
+        assert_eq!(child.latency, ModelLatency::Fast);
+    }
+
+    #[test]
+    fn selection_for_a_different_model_is_ignored() {
+        let mut child = selection(
+            "model-a",
+            Some(256_000),
+            Some("high"),
+            ModelLatency::Standard,
+        );
+        let parent = selection("model-b", Some(1_000_000), Some("max"), ModelLatency::Fast);
+
+        apply_subagent_model(&mut child, &parent);
+
+        assert_eq!(child.model_id, "model-a");
+        assert_eq!(child.context_window_tokens, Some(256_000));
+        assert_eq!(child.reasoning.effort.as_deref(), Some("high"));
+        assert_eq!(child.latency, ModelLatency::Standard);
+    }
+
+    #[test]
+    fn unspecified_parent_fields_do_not_clear_child_defaults() {
+        let mut child = selection(
+            "model-hash",
+            Some(256_000),
+            Some("high"),
+            ModelLatency::Fast,
+        );
+        let parent = selection("model-hash", None, None, ModelLatency::Standard);
+
+        apply_subagent_model(&mut child, &parent);
+
+        assert_eq!(child.context_window_tokens, Some(256_000));
+        assert_eq!(child.reasoning.effort.as_deref(), Some("high"));
+        assert_eq!(child.latency, ModelLatency::Fast);
     }
 }
