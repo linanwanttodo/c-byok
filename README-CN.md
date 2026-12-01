@@ -1,32 +1,32 @@
-## 👋 受够了Cursor的性能？ ✨ **同作者新作** → [Baocode](https://github.com/baocode-dev/baocode) —— 为 Claude Code 打造的精致的桌面 GUI，超小尺寸，超低占用
-
 <div align="center">
 
-# cursor-byok
+# grok-build-byok
 
-cursor-byok 是一个运行在本机的 Cursor 模型网关，帮助你在 Cursor 中使用自己配置的模型服务。
+grok-build-byok 是一个运行在本机的 Cursor 模型网关，帮助你在 Cursor 中使用自己配置的模型服务。
 
-[English README](./README.md) · [使用指南](https://docs.leokun.cn) · [下载](https://github.com/leookun/cursor-byok/releases/latest) · [提交问题](https://github.com/leookun/cursor-byok/issues)
+[English README](./README.md) · [使用指南](https://docs.leokun.cn) · [下载](https://github.com/linanwanttodo/grok-build-byok/releases/latest) · [提交问题](https://github.com/linanwanttodo/grok-build-byok/issues)
 
-[![Release](https://img.shields.io/github/v/release/leookun/cursor-byok?style=flat-square)](https://github.com/leookun/cursor-byok/releases/latest)
-[![Downloads](https://img.shields.io/github/downloads/leookun/cursor-byok/total?style=flat-square)](https://github.com/leookun/cursor-byok/releases)
-[![License](https://img.shields.io/github/license/leookun/cursor-byok?style=flat-square)](./LICENSE)
-[![Platforms](https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-lightgrey?style=flat-square)](https://github.com/leookun/cursor-byok/releases/latest)
+[![Release](https://img.shields.io/github/v/release/linanwanttodo/grok-build-byok?style=flat-square)](https://github.com/linanwanttodo/grok-build-byok/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/linanwanttodo/grok-build-byok/total?style=flat-square)](https://github.com/linanwanttodo/grok-build-byok/releases)
+[![License](https://img.shields.io/github/license/linanwanttodo/grok-build-byok?style=flat-square)](./LICENSE)
+[![Platforms](https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-lightgrey?style=flat-square)](https://github.com/linanwanttodo/grok-build-byok/releases/latest)
 
 </div>
 
-![将 cursor-byok 连接到多种模型 API](./images/en-brand-1.png)
+![将 grok-build-byok 连接到多种模型 API](./images/en-brand-1.png)
 
-![cursor-byok 控制面板](./images/en-home-1.png)
+![grok-build-byok 控制面板](./images/en-home-1.png)
 
 ## 项目简介
 
-cursor-byok 是一个开源的本地模型网关。它在你的设备上运行服务，接收 Cursor 发出的 Agent 请求，将请求转发到你配置的模型服务，并尽可能保留 Cursor Agent 的工具调用、Skills、MCP 和多轮对话能力。
+grok-build-byok 是一个开源的本地模型网关。它在你的设备上运行服务，接收 Cursor 发出的 Agent 请求，将请求转发到你配置的模型服务，并尽可能保留 Cursor Agent 的工具调用、Skills、MCP 和多轮对话能力。
+
+grok-build-byok 是 [leookun/cursor-byok](https://github.com/leookun/cursor-byok) 的 fork，独立维护。
 
 你可以连接兼容 OpenAI 或 Anthropic 协议的服务，自定义服务地址、模型 ID、API Key 和请求参数，也可以使用 Cursor 平台默认选项之外的模型通道。
 
 > [!IMPORTANT]
-> cursor-byok 免费且开源，但你连接的模型服务商可能会按用量收费。本项目是独立项目，与 Cursor 或其开发者没有关联，也未获得其认可。
+> grok-build-byok 免费且开源，但你连接的模型服务商可能会按用量收费。本项目是独立项目，与 Cursor 或其开发者没有关联，也未获得其认可。
 
 ## 主要功能
 
@@ -41,10 +41,10 @@ cursor-byok 是一个开源的本地模型网关。它在你的设备上运行�
 
 ## 快速开始
 
-1. 从 [GitHub Releases](https://github.com/leookun/cursor-byok/releases/latest) 下载适合你操作系统的最新版本。
-2. 启动 cursor-byok，打开 **Cursor 配置**，按提示初始化本地 CA（证书颁发机构）。
+1. 从 [GitHub Releases](https://github.com/linanwanttodo/grok-build-byok/releases/latest) 下载适合你操作系统的最新版本。
+2. 启动 grok-build-byok，打开 **Cursor 配置**，按提示初始化本地 CA（证书颁发机构）。
 3. 在模型设置中添加模型，填写服务地址、API Key 和模型名称，然后保存并运行 **测试**。
-4. 确认测试通过后，保持 cursor-byok 运行。
+4. 确认测试通过后，保持 grok-build-byok 运行。
 5. **首次升级 Cursor 或首次配置模型后，完全退出并重新启动 Cursor，然后新开一个对话**。在模型列表中选择已配置的模型，开始使用 Agent。
 
 完整的安装步骤、配置说明和常见问题，请参阅[中文使用指南](https://docs.leokun.cn/zh/docs)。
@@ -54,7 +54,7 @@ cursor-byok 是一个开源的本地模型网关。它在你的设备上运行�
 
 ## Remote SSH
 
-请使用 **Cursor 3.21.16 或更高版本**。保持本机 cursor-byok 运行，并完成本地 CA、代理接管和模型配置。cursor-byok 的 **Cursor → Remote SSH 指南** 提供相同的步骤和可复制的设置。
+请使用 **Cursor 3.21.16 或更高版本**。保持本机 grok-build-byok 运行，并完成本地 CA、代理接管和模型配置。grok-build-byok 的 **Cursor → Remote SSH 指南** 提供相同的步骤和可复制的设置。
 
 1. 在 Cursor 中连接 SSH 主机。
 2. 在 Cursor 设置中选择 **Remote [SSH: 主机]**，打开该主机的远程设置 JSON。每个 SSH 主机需单独配置，不能只修改本地 User 或工作区设置。合并以下属性，保留其他已有设置：
@@ -71,7 +71,7 @@ cursor-byok 是一个开源的本地模型网关。它在你的设备上运行�
 ```text
 SSH 工作区 / 远程 Agent
     → Cursor 原生推理路由 → 本机 Cursor 客户端
-    → 本机 cursor-byok → 已配置的模型服务商
+    → 本机 grok-build-byok → 已配置的模型服务商
 工具仍在 SSH 工作区执行。
 ```
 
@@ -124,13 +124,13 @@ Cursor 的 Tab 补全由独立的 TAB 服务处理，不经过模型通道。你
 
 - **使用公益服务（默认）**：使用项目作者部署的公共服务，无需额外配置。
 - **直连**：直接连接当前 Cursor 账号对应的官方 TAB 服务，适合账号拥有官方额度的情况。
-- **自定义**：自行部署 [`cursor-tab-server`](https://github.com/leookun/cursor-byok/tree/archive/v0.0.49/cursor-tab-server)，然后填写 TAB 服务地址。
+- **自定义**：自行部署 [`cursor-tab-server`](https://github.com/linanwanttodo/grok-build-byok/tree/archive/v0.0.49/cursor-tab-server)，然后填写 TAB 服务地址。
 
 修改 TAB 设置后，建议重启 Cursor 并新开一个对话，确保新的连接方式生效。
 
 ## 与官方账号并存
 
-新版设计支持 cursor-byok 与 Cursor 官方服务并存：
+新版设计支持 grok-build-byok 与 Cursor 官方服务并存：
 
 - 直接在 Cursor 中登录自己的账号。如果之前使用旧版生成的 fake 账户，请先退出该账户，再登录自己的账号。
 - 账号拥有官方额度时，官方模型和本地模型可以随时切换混用。
@@ -144,7 +144,7 @@ Cursor 客户端
     │
     │ Agent 请求与工具结果
     ▼
-cursor-byok 本地服务
+grok-build-byok 本地服务
     │
     │ OpenAI / Anthropic 兼容请求
     ▼
@@ -156,7 +156,7 @@ API Key、模型配置和应用设置保存在本机。模型请求仍会发送�
 ## 项目结构
 
 ```text
-cursor-byok/
+grok-build-byok/
 ├── apps/
 │   ├── desktop/
 │   │   ├── src/
@@ -183,7 +183,7 @@ cursor-byok/
 ├── protocols/
 │   └── cursor/        # Cursor 协议定义的唯一来源
 ├── support/                     # 仓库辅助设施
-│   ├── cursor-protocol-extractor/ # Cursor 协议提取与 Go 代码生成工具
+│   ├── cursor-protocol-extractor/ # Cursor 协议提取与代码生成工具
 │   ├── cursor-capture/            # Cursor 协议抓取和调试工具
 │   └── benchmarks/                # 代码搜索和索引基准测试
 ├── images/            # README 展示图片
@@ -241,16 +241,16 @@ make build-docker    # 构建 Docker 镜像
 
 项目将继续改进模型兼容性、Agent 工具、本地运行稳定性和自托管体验，并探索支持更多 IDE、聊天和 Agent 工作流。
 
-计划与进展请参阅[发布路线图](https://github.com/leookun/cursor-byok/discussions/32)。
+计划与进展请参阅[发布路线图](https://github.com/linanwanttodo/grok-build-byok/discussions/32)。
 
 ## 社区与反馈
 
 - [中文使用指南](https://docs.leokun.cn/zh/docs)
-- [GitHub Issues](https://github.com/leookun/cursor-byok/issues)
+- [GitHub Issues](https://github.com/linanwanttodo/grok-build-byok/issues)
 - [Telegram 社区](https://t.me/cursor_byok)
 - QQ 群：`1095916242`、`1094411438`、`1095918002`、`1094419321`
 
-提交问题时，请附上操作系统、cursor-byok 版本、模型类型、请求协议、已脱敏的服务地址、错误信息和复现步骤。请勿公开 API Key 或其他凭据。
+提交问题时，请附上操作系统、grok-build-byok 版本、模型类型、请求协议、已脱敏的服务地址、错误信息和复现步骤。请勿公开 API Key 或其他凭据。
 
 ## 参与贡献
 
