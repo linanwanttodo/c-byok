@@ -9,13 +9,12 @@ use axum::{
 
 use crate::{api::cursor::proxy, cursor::transport::TransportRegistry, Result};
 
-pub const TAB_PATHS: [&str; 16] = [
+pub const TAB_PATHS: [&str; 14] = [
     "/aiserver.v1.AiService/StreamCpp",
     "/aiserver.v1.AiService/StreamNextCursorPrediction",
     "/aiserver.v1.AiService/GetCppEditClassification",
     "/aiserver.v1.AiService/RefreshTabContext",
     "/aiserver.v1.AiService/CppConfig",
-    "/aiserver.v1.AiService/CppEditHistoryStatus",
     "/aiserver.v1.AiService/CppAppend",
     "/aiserver.v1.AiService/CppEditHistoryAppend",
     "/aiserver.v1.AiService/ReportAiCodeChangeMetrics",
@@ -23,7 +22,6 @@ pub const TAB_PATHS: [&str; 16] = [
     "/aiserver.v1.CppService/AvailableModels",
     "/aiserver.v1.CppService/RecordCppFate",
     "/aiserver.v1.FileSyncService/FSSyncFile",
-    "/aiserver.v1.FileSyncService/FSIsEnabledForUser",
     "/aiserver.v1.FileSyncService/FSConfig",
     "/aiserver.v1.FileSyncService/FSUploadFile",
 ];

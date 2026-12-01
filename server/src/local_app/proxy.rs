@@ -234,8 +234,13 @@ fn is_local_path(path: &str) -> bool {
     matches!(
         path,
         "/agent.v1.AgentService/RunSSE"
+            | "/agent.v1.AgentService/WarmUp"
+            | "/agent.v1.AgentService/ListLocalSubscriptionTools"
+            | "/agent.v1.AgentService/CallLocalSubscriptionTool"
+            | "/agent.v1.AgentService/StreamLocalAgentMailbox"
             | "/aiserver.v1.BidiService/BidiAppend"
             | "/aiserver.v1.AiService/AvailableDocs"
+            | "/aiserver.v1.AiService/NameTab"
             | "/aiserver.v1.DashboardService/GetEffectiveUserPlugins"
             | "/aiserver.v1.DashboardService/GetUserPrivacyMode"
             | "/aiserver.v1.DashboardService/GetTeamReposOrEmptyIfNotInTeam"
@@ -262,6 +267,8 @@ fn is_local_path(path: &str) -> bool {
             | "/aiserver.v1.AiService/KnowledgeBaseUpdate"
             | "/aiserver.v1.AiService/KnowledgeBaseRemove"
             | "/aiserver.v1.AiService/WriteGitCommitMessage"
+            | "/aiserver.v1.AiService/CppEditHistoryStatus"
+            | "/aiserver.v1.FileSyncService/FSIsEnabledForUser"
             | "/aiserver.v1.NetworkService/IsConnected"
             | "/aiserver.v1.AnalyticsService/BootstrapStatsig"
             | "/auth/full_stripe_profile"
@@ -286,6 +293,13 @@ mod tests {
                 "/agent.v1.AgentService/GetUsableModels",
                 "/aiserver.v1.AiService/AvailableModels",
                 "/aiserver.v1.AiService/WriteGitCommitMessage",
+                "/aiserver.v1.AiService/NameTab",
+                "/aiserver.v1.AiService/CppEditHistoryStatus",
+                "/aiserver.v1.FileSyncService/FSIsEnabledForUser",
+                "/agent.v1.AgentService/WarmUp",
+                "/agent.v1.AgentService/ListLocalSubscriptionTools",
+                "/agent.v1.AgentService/CallLocalSubscriptionTool",
+                "/agent.v1.AgentService/StreamLocalAgentMailbox",
                 "/aiserver.v1.NetworkService/IsConnected",
             ] {
                 assert!(should_route_locally(path, mode), "{path}: {mode:?}");
