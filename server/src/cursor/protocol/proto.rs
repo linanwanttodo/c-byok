@@ -53,6 +53,29 @@ pub mod aiserver {
             pub commit_message: String,
         }
 
+        /// Conversation title generation request. Only the fields the local
+        /// generator consumes are decoded; credentials are left to prost's
+        /// unknown-field skipping.
+        #[derive(Clone, PartialEq, ::prost::Message)]
+        pub struct NameTabRequest {
+            #[prost(message, repeated, tag = "1")]
+            pub messages: Vec<NameTabConversationMessage>,
+            #[prost(string, tag = "6")]
+            pub conversation_id: String,
+        }
+
+        #[derive(Clone, PartialEq, ::prost::Message)]
+        pub struct NameTabConversationMessage {
+            #[prost(string, tag = "1")]
+            pub text: String,
+        }
+
+        #[derive(Clone, PartialEq, ::prost::Message)]
+        pub struct NameTabResponse {
+            #[prost(string, tag = "1")]
+            pub name: String,
+        }
+
         #[derive(Clone, Copy, PartialEq, ::prost::Message)]
         pub struct BidiAppendResponse {}
 

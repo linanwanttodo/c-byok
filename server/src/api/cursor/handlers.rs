@@ -20,8 +20,8 @@ use crate::{
             proto::{agent::v1 as agent, aiserver::v1 as ai},
         },
         services::{
-            account, analytics, commit_message, compatibility, entitlement::FreeEntitlementCache,
-            knowledge, model_catalog, server_config, tab,
+            account, analytics, commit_message, compatibility, conversation_title,
+            entitlement::FreeEntitlementCache, knowledge, model_catalog, server_config, tab,
         },
         transport::{TransportParent, TransportRegistry},
     },
@@ -118,6 +118,10 @@ fn router_with_proxy(
         .route(
             "/aiserver.v1.AiService/WriteGitCommitMessage",
             post(commit_message::write_git_commit_message),
+        )
+        .route(
+            "/aiserver.v1.AiService/NameTab",
+            post(conversation_title::name_tab),
         )
         .route(
             "/aiserver.v1.NetworkService/IsConnected",
