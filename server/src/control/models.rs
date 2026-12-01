@@ -8,6 +8,7 @@ use serde::Deserialize;
 
 use crate::{
     model::{ModelConfig, ModelConfigInput},
+    store::AutoRoutingSettings,
     Result,
 };
 
@@ -24,6 +25,37 @@ pub struct SaveModels {
 #[derive(Deserialize)]
 pub struct ModelOrder {
     pub model_hashes: Vec<String>,
+}
+
+#[derive(Deserialize)]
+pub struct DefaultModelInput {
+    pub model_id: Option<String>,
+}
+
+pub async fn get_default(State(service): State<ControlService>) -> Result<Json<Option<String>>> {
+    Ok(Json(service.default_model().await?))
+}
+
+pub async fn set_default(
+    State(service): State<ControlService>,
+    Json(input): Json<DefaultModelInput>,
+) -> Result<Json<Option<String>>> {
+    Ok(Json(
+        service.set_default_model(input.model_id.as_deref()).await?,
+    ))
+}
+
+pub async fn get_auto_routing(
+    State(service): State<ControlService>,
+) -> Result<Json<AutoRoutingSettings>> {
+    Ok(Json(service.auto_routing_settings().await?))
+}
+
+pub async fn set_auto_routing(
+    State(service): State<ControlService>,
+    Json(settings): Json<AutoRoutingSettings>,
+) -> Result<Json<AutoRoutingSettings>> {
+    Ok(Json(service.set_auto_routing_settings(settings).await?))
 }
 
 pub async fn list(State(service): State<ControlService>) -> Result<Json<Vec<ModelConfig>>> {

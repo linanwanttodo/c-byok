@@ -6,6 +6,14 @@ pub mod agent {
     }
 }
 
+pub mod inference {
+    #[allow(clippy::large_enum_variant)]
+    pub mod v1 {
+        include!(concat!(env!("OUT_DIR"), "/aiserver.v1.rs"));
+    }
+    pub use v1::*;
+}
+
 pub mod aiserver {
     pub mod v1 {
         #[derive(Clone, PartialEq, ::prost::Message)]
@@ -125,6 +133,196 @@ pub mod aiserver {
                 ProviderError = 57,
                 Internal = 59,
             }
+        }
+
+        /// Agent Review (BugBot) wire subset. Field numbers follow the client
+        /// schema; unknown fields are left to prost's unknown-field skipping.
+        #[derive(Clone, PartialEq, ::prost::Message)]
+        pub struct StreamBugBotAgenticClientMessage {
+            #[prost(
+                oneof = "stream_bug_bot_agentic_client_message::Message",
+                tags = "1, 2, 3"
+            )]
+            pub message: Option<stream_bug_bot_agentic_client_message::Message>,
+        }
+
+        pub mod stream_bug_bot_agentic_client_message {
+            #[derive(Clone, PartialEq, ::prost::Oneof)]
+            pub enum Message {
+                #[prost(message, tag = "1")]
+                Start(super::StreamBugBotRequest),
+                #[prost(message, tag = "2")]
+                ExecClientMessage(super::super::super::agent::v1::ExecClientMessage),
+                #[prost(message, tag = "3")]
+                ExecClientControlMessage(
+                    super::super::super::agent::v1::ExecClientControlMessage,
+                ),
+            }
+        }
+
+        #[derive(Clone, PartialEq, ::prost::Message)]
+        pub struct StreamBugBotAgenticServerMessage {
+            #[prost(
+                oneof = "stream_bug_bot_agentic_server_message::Message",
+                tags = "1, 2, 3"
+            )]
+            pub message: Option<stream_bug_bot_agentic_server_message::Message>,
+        }
+
+        pub mod stream_bug_bot_agentic_server_message {
+            #[derive(Clone, PartialEq, ::prost::Oneof)]
+            pub enum Message {
+                #[prost(message, tag = "1")]
+                BugbotResponse(super::StreamBugBotResponse),
+                #[prost(message, tag = "2")]
+                ExecServerMessage(super::super::super::agent::v1::ExecServerMessage),
+                #[prost(message, tag = "3")]
+                ExecServerControlMessage(
+                    super::super::super::agent::v1::ExecServerControlMessage,
+                ),
+            }
+        }
+
+        #[derive(Clone, PartialEq, ::prost::Message)]
+        pub struct StreamBugBotRequest {
+            #[prost(message, optional, tag = "1")]
+            pub git_diff: Option<GitDiff>,
+            #[prost(message, repeated, tag = "13")]
+            pub context_files: Vec<CodeBlock>,
+            #[prost(message, optional, tag = "2")]
+            pub model_details: Option<ModelDetails>,
+            #[prost(string, optional, tag = "3")]
+            pub user_instructions: Option<String>,
+            #[prost(string, optional, tag = "4")]
+            pub bug_detection_guidelines: Option<String>,
+            #[prost(int32, optional, tag = "5")]
+            pub iterations: Option<i32>,
+            #[prost(bool, tag = "6")]
+            pub in_background_subsidized: bool,
+            #[prost(string, optional, tag = "7")]
+            pub session_id: Option<String>,
+            #[prost(bool, tag = "9")]
+            pub has_telemetry: bool,
+        }
+
+        /// Only the fields the local review generator consumes are decoded.
+        #[derive(Clone, PartialEq, ::prost::Message)]
+        pub struct ModelDetails {
+            #[prost(string, optional, tag = "1")]
+            pub model_name: Option<String>,
+        }
+
+        /// Only the fields the local review prompt renders are decoded.
+        #[derive(Clone, PartialEq, ::prost::Message)]
+        pub struct GitDiff {
+            #[prost(message, repeated, tag = "1")]
+            pub diffs: Vec<ReviewFileDiff>,
+        }
+
+        #[derive(Clone, PartialEq, ::prost::Message)]
+        pub struct ReviewFileDiff {
+            #[prost(string, tag = "1")]
+            pub from: String,
+            #[prost(string, tag = "2")]
+            pub to: String,
+            #[prost(message, repeated, tag = "3")]
+            pub chunks: Vec<ReviewDiffChunk>,
+        }
+
+        #[derive(Clone, PartialEq, ::prost::Message)]
+        pub struct ReviewDiffChunk {
+            #[prost(string, tag = "1")]
+            pub content: String,
+        }
+
+        #[derive(Clone, PartialEq, ::prost::Message)]
+        pub struct CodeBlock {
+            #[prost(string, tag = "1")]
+            pub relative_workspace_path: String,
+            #[prost(string, tag = "4")]
+            pub contents: String,
+        }
+
+        #[derive(Clone, PartialEq, ::prost::Message)]
+        pub struct BidiPollRequest {
+            #[prost(message, optional, tag = "1")]
+            pub request_id: Option<BidiRequestId>,
+        }
+
+        #[derive(Clone, PartialEq, ::prost::Message)]
+        pub struct StreamBugBotResponse {
+            #[prost(message, optional, tag = "1")]
+            pub bug_reports: Option<BugReports>,
+            #[prost(message, optional, tag = "2")]
+            pub status: Option<BugBotStatus>,
+            #[prost(string, optional, tag = "3")]
+            pub summary: Option<String>,
+            #[prost(int32, optional, tag = "5")]
+            pub num_turns: Option<i32>,
+        }
+
+        #[derive(Clone, PartialEq, ::prost::Message)]
+        pub struct BugBotStatus {
+            #[prost(enumeration = "bug_bot_status::Status", tag = "1")]
+            pub status: i32,
+            #[prost(string, tag = "2")]
+            pub message: String,
+            #[prost(int32, optional, tag = "3")]
+            pub iterations_completed: Option<i32>,
+            #[prost(int32, optional, tag = "4")]
+            pub total_iterations: Option<i32>,
+        }
+
+        pub mod bug_bot_status {
+            #[derive(
+                Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, ::prost::Enumeration,
+            )]
+            #[repr(i32)]
+            pub enum Status {
+                Unspecified = 0,
+                InProgress = 1,
+                InProgressIterations = 2,
+                Done = 3,
+                Error = 4,
+            }
+        }
+
+        #[derive(Clone, PartialEq, ::prost::Message)]
+        pub struct BugReports {
+            #[prost(message, repeated, tag = "1")]
+            pub bug_reports: Vec<BugReport>,
+        }
+
+        #[derive(Clone, PartialEq, ::prost::Message)]
+        pub struct BugReport {
+            #[prost(message, repeated, tag = "1")]
+            pub locations: Vec<BugLocation>,
+            #[prost(string, tag = "2")]
+            pub id: String,
+            #[prost(string, tag = "3")]
+            pub description: String,
+            #[prost(float, optional, tag = "4")]
+            pub confidence: Option<f32>,
+            #[prost(string, optional, tag = "5")]
+            pub category: Option<String>,
+            #[prost(string, optional, tag = "6")]
+            pub severity: Option<String>,
+            #[prost(string, optional, tag = "7")]
+            pub title: Option<String>,
+            #[prost(string, optional, tag = "9")]
+            pub rationale: Option<String>,
+        }
+
+        #[derive(Clone, PartialEq, ::prost::Message)]
+        pub struct BugLocation {
+            #[prost(string, tag = "1")]
+            pub file: String,
+            #[prost(int32, tag = "2")]
+            pub start_line: i32,
+            #[prost(int32, tag = "3")]
+            pub end_line: i32,
+            #[prost(string, repeated, tag = "4")]
+            pub code_lines: Vec<String>,
         }
     }
 }

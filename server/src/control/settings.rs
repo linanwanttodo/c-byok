@@ -9,8 +9,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::store::{
     CommitPromptLocale, CommitSettings, CompactionSettings, DesktopSettings, ExternalApiSettings,
-    PortSettings, ProxySettings, ProxySettingsInput, StatisticsStorage, StatisticsStorageScope,
-    TabSettings, TokenPricingSettings,
+    PortSettings, ProxySettings, ProxySettingsInput, ReviewBilling, ReviewSettings,
+    StatisticsStorage, StatisticsStorageScope, TabSettings, TokenPricingSettings,
 };
 
 use super::{ControlService, ObservabilitySettings};
@@ -198,4 +198,32 @@ pub async fn update_compaction(
     Json(settings): Json<CompactionSettings>,
 ) -> Result<Json<CompactionSettings>> {
     Ok(Json(service.set_compaction_settings(settings).await?))
+}
+
+pub async fn get_system_prompt(
+    State(service): State<ControlService>,
+) -> Result<Json<SystemPromptView>> {
+    Ok(Json(SystemPromptView {
+        prompt: service.global_system_prompt().await?,
+    }))
+}
+
+pub async fn update_system_prompt(
+    State(service): State<ControlService>,
+    Json(input): Json<SystemPromptInput>,
+) -> Result<Json<SystemPromptView>> {
+    Ok(Json(SystemPromptView {
+        prompt: service.set_global_system_prompt(&input.prompt).await?,
+    }))
+}
+
+#[derive(Serialize)]
+pub struct SystemPromptView {
+    pub prompt: String,
+}
+
+#[derive(Deserialize)]
+pub struct SystemPromptInput {
+    #[serde(default)]
+    pub prompt: String,
 }

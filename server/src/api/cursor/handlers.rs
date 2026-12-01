@@ -1,4 +1,6 @@
 //! Implements Cursor HTTP endpoints outside the Agent Run stream.
+use std::sync::Arc;
+
 use axum::{
     body::{to_bytes, Body, Bytes},
     extract::{DefaultBodyLimit, Extension, State},
@@ -6,6 +8,8 @@ use axum::{
     routing::{get, post},
     Router,
 };
+use bytes::Bytes as BytesBuffer;
+use futures_util::StreamExt;
 use tower_http::decompression::RequestDecompressionLayer;
 
 use crate::{
@@ -15,18 +19,27 @@ use crate::{
         run_sse,
     },
     cursor::{
+        inference::{
+            decode_append,
+            upstream_sse::{prepare_upstream_headers, UpstreamRewrite},
+            upstream_wire, InferenceRoute, InferenceService,
+        },
         protocol::{
             connect,
-            proto::{agent::v1 as agent, aiserver::v1 as ai},
+            proto::{agent::v1 as agent, aiserver::v1 as ai, inference},
         },
         services::{
             account, analytics, commit_message, compatibility, conversation_title,
-            entitlement::FreeEntitlementCache, knowledge, model_catalog, server_config, tab,
+            entitlement::FreeEntitlementCache, knowledge, model_catalog,
+            official_catalog::OfficialCatalog, review, server_config, tab,
         },
         transport::{TransportParent, TransportRegistry},
     },
     Result,
 };
+
+const CURSOR_RENDERER_ORIGIN: &str = "vscode-file://vscode-app";
+const MAX_REQUEST_BODY_BYTES: usize = 64 << 20;
 
 pub fn router(
     registry: TransportRegistry,
@@ -34,19 +47,38 @@ pub fn router(
 ) -> Result<Router> {
     let proxy = CursorProxy::cursor(clients);
     let knowledge = knowledge::KnowledgeService::managed()?;
-    Ok(router_with_proxy(registry, proxy, knowledge))
+    Ok(router_with_proxy(registry, proxy, knowledge).0)
 }
 
 fn router_with_proxy(
     registry: TransportRegistry,
     proxy: CursorProxy,
     knowledge_service: knowledge::KnowledgeService,
-) -> Router {
+) -> (Router, Arc<InferenceService>) {
     let free_entitlements = FreeEntitlementCache::default();
-    Router::new()
+    let official_catalog = OfficialCatalog::new();
+    let inference_service =
+        InferenceService::new(registry.clone(), official_catalog.clone(), proxy.clone());
+    let router = Router::new()
         .route("/__byok-api__/healthz", get(health))
         .route("/agent.v1.AgentService/RunSSE", post(run_sse_handler))
+        .route(
+            "/aiserver.v1.InferenceService/RunInferenceSSE",
+            post(run_inference_sse_handler),
+        )
         .route("/aiserver.v1.BidiService/BidiAppend", post(bidi_handler))
+        .route(
+            "/aiserver.v1.AiService/StreamBugBotAgentic",
+            post(review::stream_bug_bot_agentic_handler),
+        )
+        .route(
+            "/aiserver.v1.AiService/StreamBugBotAgenticSSE",
+            post(review::stream_bug_bot_agentic_sse_handler),
+        )
+        .route(
+            "/aiserver.v1.AiService/StreamBugBotAgenticPoll",
+            post(review::stream_bug_bot_agentic_poll_handler),
+        )
         .route(
             "/aiserver.v1.AiService/AvailableDocs",
             post(compatibility::available_docs),
@@ -144,6 +176,10 @@ fn router_with_proxy(
             post(model_catalog::default_model_nudge),
         )
         .route(
+            "/agent.v1.AgentService/GetAllowedModelIntents",
+            post(model_catalog::get_allowed_model_intents),
+        )
+        .route(
             "/aiserver.v1.AuthService/GetEmail",
             post(account::get_email),
         )
@@ -191,14 +227,48 @@ fn router_with_proxy(
         .route("/auth/full_stripe_profile", get(account::stripe_profile))
         .route("/auth/stripe_profile", get(account::stripe_profile))
         .merge(tab::router())
-        .route_layer(DefaultBodyLimit::disable())
+        .route_layer(DefaultBodyLimit::max(MAX_REQUEST_BODY_BYTES))
         .route_layer(RequestDecompressionLayer::new())
         .fallback(proxy::forward)
         .method_not_allowed_fallback(proxy::forward)
+        .layer(axum::middleware::from_fn(native_origin_gate))
         .layer(Extension(proxy))
         .layer(Extension(knowledge_service))
         .layer(Extension(free_entitlements))
-        .with_state(registry)
+        .layer(Extension(inference_service.clone()))
+        .layer(Extension(official_catalog))
+        .with_state(registry);
+    (router, Arc::new(inference_service))
+}
+
+async fn native_origin_gate(
+    request: Request<Body>,
+    next: axum::middleware::Next,
+) -> Response<Body> {
+    if allowed_native_origin(request.headers()) {
+        return next.run(request).await;
+    }
+    let mut response = Response::new(Body::from(
+        r#"{"code":"permission_denied","message":"BYOK requests must originate from the Cursor desktop application"}"#,
+    ));
+    *response.status_mut() = StatusCode::FORBIDDEN;
+    response.headers_mut().insert(
+        header::CONTENT_TYPE,
+        HeaderValue::from_static("application/json"),
+    );
+    response
+}
+
+fn allowed_native_origin(headers: &HeaderMap) -> bool {
+    let origins = headers.get_all(header::ORIGIN).iter().collect::<Vec<_>>();
+    if origins.is_empty() {
+        // 浏览器不能自行设置 Sec-Fetch-Site;没有 Origin 时用它拦截跨站请求。
+        return !headers
+            .get("sec-fetch-site")
+            .and_then(|value| value.to_str().ok())
+            .is_some_and(|value| value.eq_ignore_ascii_case("cross-site"));
+    }
+    origins.len() == 1 && origins[0].to_str().ok() == Some(CURSOR_RENDERER_ORIGIN)
 }
 
 async fn health() -> StatusCode {
@@ -222,24 +292,59 @@ async fn is_connected() -> Result<Response<Body>> {
     Ok(response)
 }
 
+fn extract_sse_request_id(body: &[u8]) -> Result<String> {
+    match connect::decode_unary::<agent::BidiRequestId>(body) {
+        Ok(request) if !request.request_id.is_empty() => Ok(request.request_id),
+        Ok(_) => upstream_wire::sniff_bidi_request_id(body)
+            .ok_or_else(|| crate::Error::Protocol("SSE request_id is required".into())),
+        Err(error) => upstream_wire::sniff_bidi_request_id(body).ok_or(error),
+    }
+}
+
+async fn fail_open_upstream(
+    inference_service: &InferenceService,
+    registry: &TransportRegistry,
+    request_id: &str,
+) {
+    inference_service.mark_upstream(request_id);
+    registry.mark_upstream(request_id).await;
+}
+
 async fn run_sse_handler(
     State(registry): State<TransportRegistry>,
     Extension(proxy): Extension<CursorProxy>,
     request: Request<Body>,
 ) -> Result<Response<Body>> {
     let (parts, body) = buffered(request).await?;
-    let request: agent::BidiRequestId = connect::decode_unary(&body)?;
-    let route = registry.wait_route(&request.request_id).await;
-    let trace = registry.trace(&request.request_id);
+    let request_id = match extract_sse_request_id(&body) {
+        Ok(request_id) => request_id,
+        Err(error)
+            if !body.is_empty()
+                && !crate::local_app::request_uses_local_cursor_token(&parts.headers) =>
+        {
+            tracing::warn!(
+                %error,
+                "RunSSE request_id decode failed; failing open to Cursor upstream"
+            );
+            return proxy::forward(
+                Extension(proxy),
+                Request::from_parts(parts, Body::from(body)),
+            )
+            .await;
+        }
+        Err(error) => return Err(error),
+    };
+    let route = registry.wait_route(&request_id).await;
+    let trace = registry.trace(&request_id);
     trace.resume();
     trace.request(
         "run_sse_request",
         body.clone(),
-        serde_json::json!({"request_id": request.request_id}),
+        serde_json::json!({"request_id": request_id}),
     );
     match route {
         crate::cursor::transport::TransportRoute::Local => {
-            run_sse::stream(&registry, &request.request_id).await
+            run_sse::stream(&registry, &request_id).await
         }
         crate::cursor::transport::TransportRoute::Upstream(generation) => {
             let response = proxy::forward(
@@ -247,81 +352,320 @@ async fn run_sse_handler(
                 Request::from_parts(parts, Body::from(body)),
             )
             .await?;
-            Ok(run_sse::upstream(
-                registry,
-                request.request_id,
-                generation,
-                response,
-                Some(trace),
-            )
-            .await)
+            Ok(run_sse::upstream(registry, request_id, generation, response, Some(trace)).await)
         }
     }
+}
+
+async fn run_inference_sse_handler(
+    State(registry): State<TransportRegistry>,
+    Extension(inference_service): Extension<InferenceService>,
+    Extension(proxy): Extension<CursorProxy>,
+    request: Request<Body>,
+) -> Result<Response<Body>> {
+    let (parts, body) = buffered(request).await?;
+    let request_id = match extract_sse_request_id(&body) {
+        Ok(request_id) => request_id,
+        Err(error)
+            if !body.is_empty()
+                && !crate::local_app::request_uses_local_cursor_token(&parts.headers) =>
+        {
+            tracing::warn!(
+                %error,
+                "RunInferenceSSE request_id decode failed; failing open to Cursor upstream"
+            );
+            return proxy::forward(
+                Extension(proxy),
+                Request::from_parts(parts, Body::from(body)),
+            )
+            .await;
+        }
+        Err(error) => return Err(error),
+    };
+    match inference_service.wait_route(&request_id).await {
+        InferenceRoute::Upstream => {
+            let models = registry.store().models().await.unwrap_or_default();
+            let token = OfficialCatalog::token_key(&parts.headers);
+            let reserved = inference_service.catalog().slug_set(token);
+            let byok = crate::cursor::tools::subagent_models::byok_policies(&models, &reserved);
+            let mut request = Request::from_parts(parts, Body::from(body));
+            prepare_upstream_headers(request.headers_mut());
+            let upstream = proxy::forward(Extension(proxy.clone()), request).await?;
+            let status = upstream.status();
+            let headers = upstream.headers().clone();
+            let mut rewrite =
+                UpstreamRewrite::new(byok, inference_service.catalog().clone(), token);
+            let stream = async_stream::stream! {
+                let mut upstream = upstream.into_body().into_data_stream();
+                while let Some(chunk) = upstream.next().await {
+                    match chunk {
+                        Ok(bytes) => {
+                            match rewrite.ingest(bytes.clone()) {
+                                Ok(frames) => {
+                                    for frame in frames {
+                                        yield Ok::<BytesBuffer, std::convert::Infallible>(frame);
+                                    }
+                                }
+                                Err(error) => {
+                                    tracing::warn!(%error, "upstream RunInference rewrite failed");
+                                    yield Ok(bytes);
+                                }
+                            }
+                        }
+                        Err(error) => {
+                            tracing::warn!(?error, "upstream RunInference stream ended with error");
+                            return;
+                        }
+                    }
+                }
+            };
+            let mut response = Response::new(Body::from_stream(stream));
+            *response.status_mut() = status;
+            *response.headers_mut() = headers;
+            Ok(response)
+        }
+        InferenceRoute::Local(run) => {
+            let (mut receiver, subscription) = inference_service.subscribe(request_id, &run);
+            let stream = async_stream::stream! {
+                let _subscription = subscription;
+                while let Some(frame) = receiver.recv().await {
+                    let complete = frame.first().is_some_and(|flag| flag & connect::END_STREAM_FLAG != 0);
+                    yield Ok::<BytesBuffer, std::convert::Infallible>(frame);
+                    if complete {
+                        return;
+                    }
+                }
+            };
+            let mut response = Response::new(Body::from_stream(stream));
+            response.headers_mut().insert(
+                header::CONTENT_TYPE,
+                HeaderValue::from_static("text/event-stream"),
+            );
+            response
+                .headers_mut()
+                .insert(header::CACHE_CONTROL, HeaderValue::from_static("no-cache"));
+            response
+                .headers_mut()
+                .insert("connect-protocol-version", HeaderValue::from_static("1"));
+            Ok(response)
+        }
+    }
+}
+
+struct ParsedBidiEnvelope {
+    request_id: String,
+    append_seqno: i64,
+    payload: Vec<u8>,
+}
+
+enum EnvelopeParse {
+    Parsed(ParsedBidiEnvelope),
+    FailOpenUpstream(crate::Error),
+}
+
+fn parse_bidi_envelope(body: &[u8], can_fail_open: bool) -> Result<EnvelopeParse> {
+    match connect::decode_unary::<ai::BidiAppendRequest>(body) {
+        Ok(request) => {
+            let request_id = request
+                .request_id
+                .as_ref()
+                .map(|id| id.request_id.as_str())
+                .filter(|id| !id.is_empty());
+            let Some(request_id) = request_id else {
+                if can_fail_open
+                    && !body.is_empty()
+                    && request.data.is_empty()
+                    && request.data_binary.is_empty()
+                    && request.append_seqno == 0
+                {
+                    return Ok(EnvelopeParse::FailOpenUpstream(crate::Error::Protocol(
+                        "BidiAppend request_id missing on unrecognized envelope".into(),
+                    )));
+                }
+                return Err(crate::Error::Protocol(
+                    "BidiAppend request_id is required".into(),
+                ));
+            };
+            let payload = match (request.data.is_empty(), request.data_binary.is_empty()) {
+                (true, false) => request.data_binary,
+                (false, true) => hex::decode(&request.data).map_err(|error| {
+                    crate::Error::Protocol(format!("invalid BidiAppend hex: {error}"))
+                })?,
+                (true, true) => {
+                    return Err(crate::Error::Protocol(
+                        "BidiAppend contains no AgentClientMessage".into(),
+                    ));
+                }
+                (false, false) => {
+                    return Err(crate::Error::Protocol(
+                        "BidiAppend contains both data and data_binary".into(),
+                    ));
+                }
+            };
+            Ok(EnvelopeParse::Parsed(ParsedBidiEnvelope {
+                request_id: request_id.to_owned(),
+                append_seqno: request.append_seqno,
+                payload,
+            }))
+        }
+        Err(error) => {
+            if let Some(sniffed) = upstream_wire::sniff_bidi_append_envelope(body) {
+                return Ok(EnvelopeParse::Parsed(ParsedBidiEnvelope {
+                    request_id: sniffed.request_id,
+                    append_seqno: 0,
+                    payload: sniffed.payload,
+                }));
+            }
+            if can_fail_open && !body.is_empty() {
+                Ok(EnvelopeParse::FailOpenUpstream(error))
+            } else {
+                Err(error)
+            }
+        }
+    }
+}
+
+fn decode_agent_append(
+    request_id: &str,
+    append_seqno: i64,
+    payload: &[u8],
+) -> Result<bidi::DecodedAppend> {
+    use prost::Message;
+    let message = agent::AgentClientMessage::decode(payload)?;
+    Ok(bidi::DecodedAppend {
+        request_id: request_id.to_owned(),
+        seqno: append_seqno,
+        message,
+    })
 }
 
 async fn bidi_handler(
     State(registry): State<TransportRegistry>,
     Extension(proxy): Extension<CursorProxy>,
+    Extension(inference_service): Extension<InferenceService>,
     request: Request<Body>,
 ) -> Result<Response<Body>> {
     let (parts, body) = buffered(request).await?;
-    let request: ai::BidiAppendRequest = connect::decode_unary(&body)?;
-    let decoded = bidi::decode(&request)?;
-    let first_model = decoded.model_id().map(str::to_owned);
-    let conversation_id = decoded.conversation_id().map(str::to_owned);
-    let trace_metadata = decoded.trace_metadata();
-    let trace = registry.trace(&decoded.request_id);
-    let local = if let Some(model_id) = decoded.model_id() {
-        // 插件模型 ID 只在本地有意义,永远不转发到 Cursor 官方上游。
-        if model_id.starts_with(crate::plugin::ADAPTER_ID_PREFIX)
-            || registry.store().model(model_id).await?.is_some()
-        {
-            tracing::info!(
-                request_id = decoded.request_id,
-                model_id,
-                "routing Cursor Run to BYOK provider"
-            );
-            true
-        } else {
-            tracing::info!(
-                request_id = decoded.request_id,
-                model_id,
-                "routing Cursor Run to Cursor upstream"
-            );
-            false
+    let can_fail_open = !crate::local_app::request_uses_local_cursor_token(&parts.headers);
+    let ParsedBidiEnvelope {
+        request_id,
+        append_seqno,
+        payload,
+    } = match parse_bidi_envelope(&body, can_fail_open)? {
+        EnvelopeParse::Parsed(parsed) => parsed,
+        EnvelopeParse::FailOpenUpstream(error) => {
+            tracing::warn!(%error, "BidiAppend outer decode failed; failing open to Cursor upstream");
+            return proxy::forward(
+                Extension(proxy),
+                Request::from_parts(parts, Body::from(body)),
+            )
+            .await;
         }
-    } else if registry.local(&decoded.request_id).await.is_some() {
-        true
-    } else if registry.upstream(&decoded.request_id).await {
-        false
-    } else {
-        trace.resume();
-        trace.request(
-            "bidi_request",
-            body.clone(),
-            trace_outcome(trace_metadata, false, "missing_transport", None),
-        );
-        return Err(crate::Error::Protocol(
-            "first BidiAppend message must select a model".into(),
-        ));
     };
-    if first_model.is_some() {
-        trace.begin(
-            conversation_id.as_deref(),
-            if local {
-                "local_byok"
-            } else {
-                "cursor_official"
-            },
-            first_model.as_deref(),
+
+    // Fast-path 0: the review protocol claimed this request ID (review start
+    // or client exec result). Claimed review requests keep their route even
+    // when review settings change mid-stream.
+    if review::review_bidi_append(&request_id, append_seqno, &payload).await? {
+        let mut response = Response::new(Body::empty());
+        response.headers_mut().insert(
+            header::CONTENT_TYPE,
+            HeaderValue::from_static("application/proto"),
         );
-    } else {
-        trace.resume();
+        return Ok(response);
     }
-    if !local {
-        if first_model.is_some() {
-            registry.mark_upstream(&decoded.request_id).await;
+
+    // Fast-path 1: already routed on InferenceService.
+    match inference_service.route(&request_id) {
+        Some(InferenceRoute::Local(run)) => {
+            let message = decode_append(&payload)?;
+            run.append(append_seqno, message).await?;
+            let mut response = Response::new(Body::empty());
+            response.headers_mut().insert(
+                header::CONTENT_TYPE,
+                HeaderValue::from_static("application/proto"),
+            );
+            return Ok(response);
         }
+        Some(InferenceRoute::Upstream) => {
+            inference_service.mark_upstream(&request_id);
+            let finished = upstream_wire::sniff_client_finish_run(&payload);
+            let response = proxy::forward(
+                Extension(proxy),
+                Request::from_parts(parts, Body::from(body)),
+            )
+            .await;
+            if finished {
+                inference_service.finish(&request_id);
+            }
+            return response;
+        }
+        None => {}
+    }
+
+    // Fast-path 2: already routed on the legacy TransportRegistry.
+    if registry.local(&request_id).await.is_some() {
+        let decoded = decode_agent_append(&request_id, append_seqno, &payload)?;
+        let trace_metadata = decoded.trace_metadata();
+        let trace = registry.trace(&decoded.request_id);
+        trace.resume();
+        let parent = match parent_headers(&parts.headers) {
+            Ok(parent) => parent,
+            Err(error) => {
+                trace.request(
+                    "bidi_request",
+                    body,
+                    trace_outcome(
+                        trace_metadata,
+                        false,
+                        "invalid_parent",
+                        Some(error.to_string()),
+                    ),
+                );
+                return Err(error);
+            }
+        };
+        match bidi::append(&registry, decoded, parent).await {
+            Ok(_) => trace.request(
+                "bidi_request",
+                body,
+                trace_outcome(trace_metadata, true, "local", None),
+            ),
+            Err(error) => {
+                trace.request(
+                    "bidi_request",
+                    body,
+                    trace_outcome(
+                        trace_metadata,
+                        false,
+                        "command_rejected",
+                        Some(error.to_string()),
+                    ),
+                );
+                return Err(error);
+            }
+        }
+        let mut response = Response::new(Body::empty());
+        *response.status_mut() = StatusCode::OK;
+        response.headers_mut().insert(
+            header::CONTENT_TYPE,
+            HeaderValue::from_static("application/proto"),
+        );
+        return Ok(response);
+    }
+
+    if registry.upstream(&request_id).await {
+        registry.mark_upstream(&request_id).await;
+        let trace = registry.trace(&request_id);
+        trace.resume();
+        let trace_metadata = decode_agent_append(&request_id, append_seqno, &payload)
+            .map(|decoded| decoded.trace_metadata())
+            .unwrap_or_else(|_| {
+                serde_json::json!({
+                    "append_seqno": append_seqno,
+                    "message_type": "raw_upstream_passthrough",
+                })
+            });
         trace.request(
             "bidi_request",
             body.clone(),
@@ -333,49 +677,196 @@ async fn bidi_handler(
         )
         .await;
     }
-    let parent = match parent_headers(&parts.headers) {
-        Ok(parent) => parent,
-        Err(error) => {
-            trace.request(
-                "bidi_request",
-                body,
-                trace_outcome(
-                    trace_metadata,
-                    false,
-                    "invalid_parent",
-                    Some(error.to_string()),
-                ),
-            );
-            return Err(error);
-        }
-    };
-    match bidi::append(&registry, decoded, parent).await {
-        Ok(_) => trace.request(
-            "bidi_request",
-            body,
-            trace_outcome(trace_metadata, true, "local", None),
-        ),
-        Err(error) => {
-            trace.request(
-                "bidi_request",
-                body,
-                trace_outcome(
-                    trace_metadata,
-                    false,
-                    "command_rejected",
-                    Some(error.to_string()),
-                ),
-            );
-            return Err(error);
+
+    // Route discovery for a new request_id.
+    let inference_decode = decode_append(&payload);
+    if let Ok(message) = &inference_decode {
+        let starts_inference = matches!(
+            message.message.as_ref(),
+            Some(inference::run_inference_client_message::Message::RunRequest(run))
+                if !run.conversation_id.is_empty()
+                    && run.requested_model.as_ref().is_some_and(|model| !model.model_id.is_empty())
+        );
+        if starts_inference {
+            let route = inference_service
+                .begin(&request_id, message, &parts.headers)
+                .await?;
+            match route {
+                InferenceRoute::Local(run) => {
+                    run.append(append_seqno, message.clone()).await?;
+                    let mut response = Response::new(Body::empty());
+                    response.headers_mut().insert(
+                        header::CONTENT_TYPE,
+                        HeaderValue::from_static("application/proto"),
+                    );
+                    return Ok(response);
+                }
+                InferenceRoute::Upstream => {
+                    return proxy::forward(
+                        Extension(proxy),
+                        Request::from_parts(parts, Body::from(body)),
+                    )
+                    .await;
+                }
+            }
         }
     }
-    let mut response = Response::new(axum::body::Body::empty());
-    *response.status_mut() = StatusCode::OK;
-    response.headers_mut().insert(
-        header::CONTENT_TYPE,
-        HeaderValue::from_static("application/proto"),
+
+    if let Ok(decoded) = decode_agent_append(&request_id, append_seqno, &payload) {
+        if let Some(model_id) = decoded.model_id().map(str::to_owned) {
+            let conversation_id = decoded.conversation_id().map(str::to_owned);
+            let trace_metadata = decoded.trace_metadata();
+            let trace = registry.trace(&decoded.request_id);
+            // 插件模型 ID 只在本地有意义,永远不转发到 Cursor 官方上游。
+            let local = if model_id.starts_with(crate::plugin::ADAPTER_ID_PREFIX)
+                || registry.store().model(&model_id).await?.is_some()
+            {
+                tracing::info!(
+                    request_id = decoded.request_id,
+                    model_id,
+                    "routing Cursor Run to BYOK provider"
+                );
+                true
+            } else {
+                tracing::info!(
+                    request_id = decoded.request_id,
+                    model_id,
+                    "routing Cursor Run to Cursor upstream"
+                );
+                false
+            };
+            trace.begin(
+                conversation_id.as_deref(),
+                if local {
+                    "local_byok"
+                } else {
+                    "cursor_official"
+                },
+                Some(model_id.as_str()),
+            );
+            if !local {
+                registry.mark_upstream(&decoded.request_id).await;
+                trace.request(
+                    "bidi_request",
+                    body.clone(),
+                    trace_outcome(trace_metadata, true, "upstream", None),
+                );
+                return proxy::forward(
+                    Extension(proxy),
+                    Request::from_parts(parts, Body::from(body)),
+                )
+                .await;
+            }
+            let parent = match parent_headers(&parts.headers) {
+                Ok(parent) => parent,
+                Err(error) => {
+                    trace.request(
+                        "bidi_request",
+                        body,
+                        trace_outcome(
+                            trace_metadata,
+                            false,
+                            "invalid_parent",
+                            Some(error.to_string()),
+                        ),
+                    );
+                    return Err(error);
+                }
+            };
+            match bidi::append(&registry, decoded, parent).await {
+                Ok(_) => trace.request(
+                    "bidi_request",
+                    body,
+                    trace_outcome(trace_metadata, true, "local", None),
+                ),
+                Err(error) => {
+                    trace.request(
+                        "bidi_request",
+                        body,
+                        trace_outcome(
+                            trace_metadata,
+                            false,
+                            "command_rejected",
+                            Some(error.to_string()),
+                        ),
+                    );
+                    return Err(error);
+                }
+            }
+            let mut response = Response::new(Body::empty());
+            *response.status_mut() = StatusCode::OK;
+            response.headers_mut().insert(
+                header::CONTENT_TYPE,
+                HeaderValue::from_static("application/proto"),
+            );
+            return Ok(response);
+        }
+    }
+
+    // Tier 2: prost failed to decode a modified RunRequest, inspect model_id via raw TLV scan.
+    if let Some(sniffed) = upstream_wire::sniff_client_run_start(&payload) {
+        let is_local = inference_service
+            .is_local_model(&sniffed.model_id, &parts.headers)
+            .await
+            .unwrap_or(false);
+        if is_local {
+            let reason = inference_decode
+                .err()
+                .map(|err| err.to_string())
+                .unwrap_or_else(|| "incomplete RunRequest".into());
+            return Err(crate::Error::Protocol(format!(
+                "RunRequest for local BYOK model '{}' failed protobuf decode: {reason}",
+                sniffed.model_id
+            )));
+        }
+        if can_fail_open {
+            tracing::warn!(
+                request_id,
+                model_id = %sniffed.model_id,
+                "client RunRequest prost decode failed; TLV sniffer failing open to Cursor upstream"
+            );
+            fail_open_upstream(&inference_service, &registry, &request_id).await;
+            return proxy::forward(
+                Extension(proxy),
+                Request::from_parts(parts, Body::from(body)),
+            )
+            .await;
+        }
+    }
+
+    // Tier 3: ultimate fail-open for unrecognized or pre-start upstream BidiAppend payloads.
+    if can_fail_open {
+        tracing::warn!(
+            request_id,
+            payload_len = payload.len(),
+            "unrecognized or non-start BidiAppend on new request_id; failing open to Cursor upstream"
+        );
+        fail_open_upstream(&inference_service, &registry, &request_id).await;
+        return proxy::forward(
+            Extension(proxy),
+            Request::from_parts(parts, Body::from(body)),
+        )
+        .await;
+    }
+
+    let trace = registry.trace(&request_id);
+    trace.resume();
+    trace.request(
+        "bidi_request",
+        body,
+        trace_outcome(
+            serde_json::json!({
+                "append_seqno": append_seqno,
+                "message_type": "unrecognized",
+            }),
+            false,
+            "missing_transport",
+            None,
+        ),
     );
-    Ok(response)
+    Err(crate::Error::Protocol(
+        "first BidiAppend message must select a model".into(),
+    ))
 }
 
 fn trace_outcome(
@@ -396,11 +887,15 @@ fn trace_outcome(
 
 async fn buffered(request: Request<Body>) -> Result<(axum::http::request::Parts, Bytes)> {
     let (parts, body) = request.into_parts();
-    let body = to_bytes(body, usize::MAX)
+    let body = to_bytes(body, MAX_REQUEST_BODY_BYTES)
         .await
         .map_err(|error| crate::Error::Protocol(format!("cannot read request body: {error}")))?;
     Ok((parts, body))
 }
+
+#[cfg(test)]
+#[path = "handlers/run_inference_tests.rs"]
+mod run_inference_tests;
 
 fn parent_headers(headers: &HeaderMap) -> Result<Option<TransportParent>> {
     let request_id = header_text(headers, "x-parent-request-id")?;
@@ -422,4 +917,50 @@ fn header_text<'a>(headers: &'a HeaderMap, name: &str) -> Result<Option<&'a str>
         .map(|value| value.to_str())
         .transpose()
         .map_err(|error| crate::Error::Protocol(format!("invalid {name} header: {error}")))
+}
+
+#[cfg(test)]
+mod origin_tests {
+    use super::*;
+
+    fn headers(origin: Option<&str>, sec_fetch_site: Option<&str>) -> HeaderMap {
+        let mut headers = HeaderMap::new();
+        if let Some(origin) = origin {
+            headers.insert(header::ORIGIN, HeaderValue::from_str(origin).unwrap());
+        }
+        if let Some(site) = sec_fetch_site {
+            headers.insert("sec-fetch-site", HeaderValue::from_str(site).unwrap());
+        }
+        headers
+    }
+
+    #[test]
+    fn requests_without_origin_are_allowed_unless_cross_site() {
+        assert!(allowed_native_origin(&headers(None, None)));
+        assert!(allowed_native_origin(&headers(None, Some("same-origin"))));
+        assert!(!allowed_native_origin(&headers(None, Some("cross-site"))));
+    }
+
+    #[test]
+    fn only_the_cursor_renderer_origin_is_allowed() {
+        assert!(allowed_native_origin(&headers(
+            Some(CURSOR_RENDERER_ORIGIN),
+            Some("cross-site")
+        )));
+        assert!(!allowed_native_origin(&headers(
+            Some("https://attacker.example"),
+            None
+        )));
+        assert!(!allowed_native_origin(&headers(Some("null"), None)));
+    }
+
+    #[test]
+    fn duplicate_origins_are_rejected() {
+        let mut headers = headers(Some(CURSOR_RENDERER_ORIGIN), None);
+        headers.append(
+            header::ORIGIN,
+            HeaderValue::from_static("https://attacker.example"),
+        );
+        assert!(!allowed_native_origin(&headers));
+    }
 }

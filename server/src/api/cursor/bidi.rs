@@ -244,8 +244,14 @@ mod tests {
         let binary = message.encode_to_vec();
         let hex_payload = hex::encode(&binary);
 
-        assert_eq!(decode(&request("", binary.clone())).unwrap().message, message);
-        assert_eq!(decode(&request(&hex_payload, Vec::new())).unwrap().message, message);
+        assert_eq!(
+            decode(&request("", binary.clone())).unwrap().message,
+            message
+        );
+        assert_eq!(
+            decode(&request(&hex_payload, Vec::new())).unwrap().message,
+            message
+        );
     }
 
     #[test]

@@ -45,7 +45,9 @@ pub async fn name_tab(
     let request: ai::NameTabRequest = connect::decode_unary(&body)?;
     let user_message = conversation_title_source(&request);
     if user_message.is_empty() {
-        return Err(Error::Protocol("conversation message text is required".into()));
+        return Err(Error::Protocol(
+            "conversation message text is required".into(),
+        ));
     }
 
     let fallback = fallback_conversation_title(&user_message);
@@ -59,7 +61,9 @@ pub async fn name_tab(
         fallback
     } else {
         let generated = clean_title(
-            &generate_title(&registry, &model_id, &user_message).await.unwrap_or_default(),
+            &generate_title(&registry, &model_id, &user_message)
+                .await
+                .unwrap_or_default(),
         );
         if generated.is_empty() || is_likely_conversation_reply(&generated) {
             fallback

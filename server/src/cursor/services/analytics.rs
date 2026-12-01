@@ -1,6 +1,6 @@
 //! Implements Cursor analytics endpoints and event handling.
 use axum::{
-    body::{Body, Bytes},
+    body::{to_bytes, Body, Bytes},
     extract::Extension,
     http::{header, HeaderValue, Request, Response, StatusCode},
 };
@@ -10,10 +10,24 @@ use prost::Message;
 use serde_json::{json, Map, Value};
 use sha2::{Digest, Sha256};
 
-use crate::{api::cursor::proxy, Error, Result};
+use crate::{api::cursor::proxy, local_app, Error, Result};
 
 pub const BOOTSTRAP_STATSIG_PATH: &str = "/aiserver.v1.AnalyticsService/BootstrapStatsig";
 const AGENT_RETRIES_GATE: &str = "nal_agent_retries";
+/// Inject MCP tools as a compact namespace catalog instead of sending every
+/// tool schema in the model request.
+const META_MCP_TOOL_GATE: &str = "meta_mcp_tool";
+/// Keep only tool names (and server instructions) in the meta descriptors.
+const MCP_META_SLIM_GATE: &str = "mcp_meta_tool_slim_descriptors";
+/// Goal continuation is scheduled by the workbench itself, so its gate must be
+/// on for the client to dispatch `GoalContinuationAction` while idle.
+const AGENT_GOAL_CONTINUATION_GATE: &str = "agent_goal_continuation";
+/// The local agent Tool generator only exposes CreateGoal/UpdateGoal when this
+/// feature flag is on.
+const ENABLE_GOAL_TOOLS_GATE: &str = "enableGoalTools";
+/// The client-owned agent loop sends RunInference rather than AgentRunRequest
+/// over BidiAppend.
+const AGENT_HOST_LOCAL_LOOP_GATE: &str = "agent_host_local_loop";
 const LOCAL_RULE: &str = "local_enabled";
 
 #[derive(Clone, PartialEq, Message)]
@@ -28,23 +42,35 @@ pub async fn bootstrap_statsig(
     Extension(upstream): Extension<proxy::CursorProxy>,
     request: Request<Body>,
 ) -> Result<Response<Body>> {
+    let user_id = local_app::request_cursor_subject(request.headers());
+    if local_app::request_uses_local_cursor_token(request.headers()) {
+        consume_body(request).await?;
+        return local_response(user_id.as_deref());
+    }
     match proxy::forward_buffered(&upstream, request).await {
         Ok(response) if response.status.is_success() => match patch_upstream(response) {
             Ok(response) => Ok(response),
             Err(error) => {
                 tracing::warn!(%error, "Cursor Statsig bootstrap was invalid; using local bootstrap");
-                local_response()
+                local_response(user_id.as_deref())
             }
         },
         Ok(response) => {
             tracing::warn!(status = %response.status, "Cursor Statsig bootstrap was rejected; using local bootstrap");
-            local_response()
+            local_response(user_id.as_deref())
         }
         Err(error) => {
             tracing::warn!(%error, "Cursor Statsig bootstrap was unavailable; using local bootstrap");
-            local_response()
+            local_response(user_id.as_deref())
         }
     }
+}
+
+async fn consume_body(request: Request<Body>) -> Result<()> {
+    to_bytes(request.into_body(), 64 << 20)
+        .await
+        .map_err(|error| Error::Protocol(format!("cannot read Statsig request body: {error}")))?;
+    Ok(())
 }
 
 fn patch_upstream(response: proxy::BufferedResponse) -> Result<Response<Body>> {
@@ -56,20 +82,24 @@ fn patch_upstream(response: proxy::BufferedResponse) -> Result<Response<Body>> {
     Ok(response.with_body(encode_unary(&message, framed)))
 }
 
-fn local_response() -> Result<Response<Body>> {
+fn local_response(user_id: Option<&str>) -> Result<Response<Body>> {
     let generated_at_ms = chrono::Utc::now().timestamp_millis() as u64;
+    let user_id = user_id
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .unwrap_or("local_ultra");
     let mut config = json!({
         "feature_gates": {},
         "dynamic_configs": {},
         "layer_configs": {},
         "user": {
-            "userID": "local_ultra",
-            "customIDs": { "localUserID": "local_ultra" }
+            "userID": user_id,
+            "customIDs": { "localUserID": user_id }
         },
         "has_updates": true,
         "hash_used": "none",
         "sdkParams": {
-            "stableID": "local_ultra",
+            "stableID": user_id,
             "disableDiagnosticsLogging": true
         },
         "time": generated_at_ms
@@ -97,7 +127,15 @@ fn local_response() -> Result<Response<Body>> {
 }
 
 fn enable_agent_retries(config: &mut Value) -> Result<()> {
-    let gate_key = statsig_key(config, AGENT_RETRIES_GATE);
+    let gate_keys = [
+        AGENT_RETRIES_GATE,
+        META_MCP_TOOL_GATE,
+        MCP_META_SLIM_GATE,
+        AGENT_GOAL_CONTINUATION_GATE,
+        ENABLE_GOAL_TOOLS_GATE,
+        AGENT_HOST_LOCAL_LOOP_GATE,
+    ]
+    .map(|name| statsig_key(config, name));
     let root = config
         .as_object_mut()
         .ok_or_else(|| Error::Protocol("Statsig bootstrap config must be an object".into()))?;
@@ -106,7 +144,9 @@ fn enable_agent_retries(config: &mut Value) -> Result<()> {
         .or_insert_with(|| Value::Object(Map::new()))
         .as_object_mut()
         .ok_or_else(|| Error::Protocol("Statsig feature_gates must be an object".into()))?;
-    gates.insert(gate_key.clone(), enabled_gate(&gate_key));
+    for gate_key in gate_keys {
+        gates.insert(gate_key.clone(), enabled_gate(&gate_key));
+    }
     Ok(())
 }
 

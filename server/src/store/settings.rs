@@ -11,10 +11,14 @@ const TAB_SETTINGS_KEY: &str = "cursor_tab";
 const INSTALLATION_ID_KEY: &str = "installation_id";
 const DESKTOP_SETTINGS_KEY: &str = "desktop_lifecycle";
 const COMMIT_SETTINGS_KEY: &str = "commit_settings";
+const REVIEW_SETTINGS_KEY: &str = "review_settings";
 const CURSOR_TAKEOVER_ENABLED_KEY: &str = "cursor_takeover_enabled";
 const PRICING_SETTINGS_KEY: &str = "token_pricing";
 const EXTERNAL_API_SETTINGS_KEY: &str = "external_api";
 const COMPACTION_SETTINGS_KEY: &str = "conversation_compaction";
+const DEFAULT_MODEL_KEY: &str = "default_model";
+const AUTO_ROUTING_KEY: &str = "auto_routing";
+const SYSTEM_PROMPT_KEY: &str = "global_system_prompt";
 
 /// Embedded default system prompts for commit message generation.
 pub const DEFAULT_COMMIT_PROMPT_ZH_CN: &str = include_str!("../../prompt/cursor/commit/zh-CN.md");
@@ -112,6 +116,14 @@ pub struct CompactionSettings {
     pub reserve_tokens: u64,
 }
 
+/// Cursor Auto 入口的路由开关。开启后 Auto 解析为已配置的默认模型;
+/// 关闭时保持服务器默认行为。
+#[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq, Serialize)]
+pub struct AutoRoutingSettings {
+    #[serde(default)]
+    pub auto_uses_custom: bool,
+}
+
 impl Default for CompactionSettings {
     fn default() -> Self {
         Self {
@@ -206,6 +218,39 @@ impl CommitSettings {
     }
 }
 
+/// User preferences for Agent Review (BugBot) generation.
+///
+/// `billing` selects where review requests run: `Byok` generates locally
+/// through the configured model, `Native` forwards the RPC to Cursor (native
+/// Bugbot billing). A dangling `model_id` is intentionally kept instead of
+/// cleared: deleting the selected model must make the next review fail
+/// visibly rather than silently billing another configured model.
+#[derive(Clone, Debug, Default, Deserialize, PartialEq, Eq, Serialize)]
+pub struct ReviewSettings {
+    #[serde(default)]
+    pub billing: ReviewBilling,
+    #[serde(default)]
+    pub model_id: String,
+}
+
+#[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ReviewBilling {
+    #[default]
+    Byok,
+    Native,
+}
+
+impl ReviewSettings {
+    pub fn is_native(&self) -> bool {
+        self.billing == ReviewBilling::Native
+    }
+
+    pub fn is_byok(&self) -> bool {
+        self.billing == ReviewBilling::Byok
+    }
+}
+
 #[derive(Clone, Debug, Default, Deserialize, PartialEq, Eq, Serialize)]
 pub struct ProxySettingsInput {
     pub mode: ProxyMode,
@@ -250,6 +295,83 @@ fn read_proxy_settings(value: &str) -> ProxySettingsSecret {
 }
 
 impl Store {
+    pub async fn default_model_id(&self) -> Result<Option<String>> {
+        let value = sqlx::query_scalar::<_, String>(
+            "SELECT value_json FROM service_settings WHERE setting_key = ?",
+        )
+        .bind(DEFAULT_MODEL_KEY)
+        .fetch_optional(&self.pool)
+        .await?;
+        value
+            .map(|value| serde_json::from_str::<Option<String>>(&value).map_err(Into::into))
+            .unwrap_or(Ok(None))
+    }
+
+    pub async fn set_default_model_id(&self, model_id: Option<&str>) -> Result<()> {
+        let model_id = model_id.map(str::to_owned);
+        let value_json = serde_json::to_string(&model_id)?;
+        let _write = self.writes.lock().await;
+        sqlx::query("INSERT INTO service_settings(setting_key, value_json, updated_at_ms) VALUES (?, ?, ?) ON CONFLICT(setting_key) DO UPDATE SET value_json = excluded.value_json, updated_at_ms = excluded.updated_at_ms")
+            .bind(DEFAULT_MODEL_KEY)
+            .bind(value_json)
+            .bind(now_ms())
+            .execute(&self.pool)
+            .await?;
+        Ok(())
+    }
+
+    pub async fn auto_routing_settings(&self) -> Result<AutoRoutingSettings> {
+        let value = sqlx::query_scalar::<_, String>(
+            "SELECT value_json FROM service_settings WHERE setting_key = ?",
+        )
+        .bind(AUTO_ROUTING_KEY)
+        .fetch_optional(&self.pool)
+        .await?;
+        value
+            .map(|value| serde_json::from_str(&value).map_err(Into::into))
+            .unwrap_or_else(|| Ok(AutoRoutingSettings::default()))
+    }
+
+    pub async fn set_auto_routing_settings(
+        &self,
+        settings: AutoRoutingSettings,
+    ) -> Result<AutoRoutingSettings> {
+        let value_json = serde_json::to_string(&settings)?;
+        let _write = self.writes.lock().await;
+        sqlx::query("INSERT INTO service_settings(setting_key, value_json, updated_at_ms) VALUES (?, ?, ?) ON CONFLICT(setting_key) DO UPDATE SET value_json = excluded.value_json, updated_at_ms = excluded.updated_at_ms")
+            .bind(AUTO_ROUTING_KEY)
+            .bind(value_json)
+            .bind(now_ms())
+            .execute(&self.pool)
+            .await?;
+        Ok(settings)
+    }
+
+    pub async fn global_system_prompt(&self) -> Result<String> {
+        let value = sqlx::query_scalar::<_, String>(
+            "SELECT value_json FROM service_settings WHERE setting_key = ?",
+        )
+        .bind(SYSTEM_PROMPT_KEY)
+        .fetch_optional(&self.pool)
+        .await?;
+        value
+            .map(|value| serde_json::from_str::<String>(&value).map_err(Into::into))
+            .unwrap_or(Ok(String::new()))
+    }
+
+    pub async fn set_global_system_prompt(&self, prompt: &str) -> Result<String> {
+        let prompt = prompt.trim().to_owned();
+        let value_json = serde_json::to_string(&prompt)?;
+        let _write = self.writes.lock().await;
+        sqlx::query("INSERT INTO service_settings(setting_key, value_json, updated_at_ms) VALUES (?, ?, ?) ON CONFLICT(setting_key) DO UPDATE SET value_json = excluded.value_json, updated_at_ms = excluded.updated_at_ms")
+            .bind(SYSTEM_PROMPT_KEY)
+            .bind(value_json)
+            .bind(now_ms())
+            .execute(&self.pool)
+            .await?;
+        Ok(prompt)
+    }
+
     pub async fn external_api_settings(&self) -> Result<ExternalApiSettings> {
         let value = sqlx::query_scalar::<_, String>(
             "SELECT value_json FROM service_settings WHERE setting_key = ?",
@@ -533,8 +655,57 @@ impl Store {
         Ok(settings)
     }
 
-    pub async fn pricing_settings(&self) -> Result<TokenPricingSettings> {
+    pub async fn review_settings(&self) -> Result<ReviewSettings> {
         let value = sqlx::query_scalar::<_, String>(
+            "SELECT value_json FROM service_settings WHERE setting_key = ?",
+        )
+        .bind(REVIEW_SETTINGS_KEY)
+        .fetch_optional(&self.pool)
+        .await?;
+        value
+            .map(|value| serde_json::from_str(&value).map_err(Into::into))
+            .unwrap_or_else(|| Ok(ReviewSettings::default()))
+    }
+
+    pub async fn set_review_settings(&self, settings: ReviewSettings) -> Result<ReviewSettings> {
+        let settings = ReviewSettings {
+            billing: settings.billing,
+            model_id: settings.model_id.trim().to_owned(),
+        };
+        let value_json = serde_json::to_string(&settings)?;
+        let _write = self.writes.lock().await;
+        sqlx::query(
+            "INSERT INTO service_settings(setting_key, value_json, updated_at_ms) VALUES (?, ?, ?) ON CONFLICT(setting_key) DO UPDATE SET value_json = excluded.value_json, updated_at_ms = excluded.updated_at_ms",
+        )
+        .bind(REVIEW_SETTINGS_KEY)
+        .bind(value_json)
+        .bind(now_ms())
+        .execute(&self.pool)
+        .await?;
+        Ok(settings)
+    }
+
+    /// Drops a review model reference that points at a just-deleted model.
+    ///
+    /// Fork ad2b597 keeps a *manually deselected* review choice dangling so a
+    /// stale selection fails visibly instead of billing another adapter. When
+    /// the server itself deletes the model, there is no visible selection left
+    /// to preserve, so the reference is cleared and review falls back to
+    /// native billing.
+    pub(crate) async fn clear_review_model_if_deleted(&self, model_hash: &str) -> Result<()> {
+        let settings = self.review_settings().await?;
+        if settings.model_id != model_hash {
+            return Ok(());
+        }
+        self.set_review_settings(ReviewSettings {
+            model_id: String::new(),
+            ..settings
+        })
+        .await?;
+        Ok(())
+    }
+
+    pub async fn pricing_settings(&self) -> Result<TokenPricingSettings> {        let value = sqlx::query_scalar::<_, String>(
             "SELECT value_json FROM service_settings WHERE setting_key = ?",
         )
         .bind(PRICING_SETTINGS_KEY)
@@ -803,5 +974,95 @@ mod tests {
             })
             .await
             .is_err());
+    }
+}
+
+#[cfg(test)]
+mod default_model_tests {
+    use super::{AutoRoutingSettings, Store};
+
+    #[tokio::test]
+    async fn default_model_id_round_trips_and_clears() {
+        let directory = tempfile::tempdir().unwrap();
+        let url = format!("sqlite://{}", directory.path().join("test.db").display());
+        let store = Store::connect(&url).await.unwrap();
+
+        assert_eq!(store.default_model_id().await.unwrap(), None);
+        store
+            .set_default_model_id(Some("model-hash"))
+            .await
+            .unwrap();
+        assert_eq!(
+            store.default_model_id().await.unwrap().as_deref(),
+            Some("model-hash")
+        );
+        store.set_default_model_id(None).await.unwrap();
+        assert_eq!(store.default_model_id().await.unwrap(), None);
+    }
+
+    #[tokio::test]
+    async fn auto_routing_settings_round_trips() {
+        let directory = tempfile::tempdir().unwrap();
+        let url = format!("sqlite://{}", directory.path().join("test.db").display());
+        let store = Store::connect(&url).await.unwrap();
+
+        assert_eq!(
+            store.auto_routing_settings().await.unwrap(),
+            AutoRoutingSettings::default()
+        );
+        let saved = store
+            .set_auto_routing_settings(AutoRoutingSettings {
+                auto_uses_custom: true,
+            })
+            .await
+            .unwrap();
+        assert!(saved.auto_uses_custom);
+        assert_eq!(
+            Store::connect(&url)
+                .await
+                .unwrap()
+                .auto_routing_settings()
+                .await
+                .unwrap(),
+            saved
+        );
+    }
+
+    #[test]
+    fn auto_routing_settings_ignore_unknown_fields() {
+        assert_eq!(
+            serde_json::from_str::<AutoRoutingSettings>(
+                r#"{"auto_uses_custom":true,"obsolete":"value"}"#
+            )
+            .unwrap(),
+            AutoRoutingSettings {
+                auto_uses_custom: true
+            }
+        );
+    }
+
+    #[tokio::test]
+    async fn global_system_prompt_round_trips_and_trims() {
+        let directory = tempfile::tempdir().unwrap();
+        let url = format!("sqlite://{}", directory.path().join("test.db").display());
+        let store = Store::connect(&url).await.unwrap();
+
+        assert_eq!(store.global_system_prompt().await.unwrap(), "");
+        let saved = store
+            .set_global_system_prompt("  始终使用中文回答。  ")
+            .await
+            .unwrap();
+        assert_eq!(saved, "始终使用中文回答。");
+        assert_eq!(
+            Store::connect(&url)
+                .await
+                .unwrap()
+                .global_system_prompt()
+                .await
+                .unwrap(),
+            "始终使用中文回答。"
+        );
+        store.set_global_system_prompt("   ").await.unwrap();
+        assert_eq!(store.global_system_prompt().await.unwrap(), "");
     }
 }

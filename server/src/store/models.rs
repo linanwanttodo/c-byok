@@ -188,6 +188,7 @@ impl Store {
         }
         transaction.commit().await?;
         session.committed();
+        self.clear_review_model_if_deleted(hash).await?;
         Ok(())
     }
 

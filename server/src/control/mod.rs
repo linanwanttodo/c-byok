@@ -130,6 +130,14 @@ pub fn api_router(service: ControlService) -> Router {
             get(models::preview_v0049).post(models::import_v0049),
         )
         .route("/__byok-api__/api/models/order", put(models::reorder))
+        .route(
+            "/__byok-api__/api/models/default",
+            get(models::get_default).put(models::set_default),
+        )
+        .route(
+            "/__byok-api__/api/models/auto-routing",
+            get(models::get_auto_routing).put(models::set_auto_routing),
+        )
         .route("/__byok-api__/api/overview", get(overview::get))
         .route(
             "/__byok-api__/api/models/{model_hash}",
@@ -227,6 +235,10 @@ pub fn api_router(service: ControlService) -> Router {
         .route(
             "/__byok-api__/api/settings/compaction",
             get(settings::get_compaction).put(settings::update_compaction),
+        )
+        .route(
+            "/__byok-api__/api/settings/system-prompt",
+            get(settings::get_system_prompt).put(settings::update_system_prompt),
         )
         .route(
             "/__byok-api__/api/harness/cursor/status",

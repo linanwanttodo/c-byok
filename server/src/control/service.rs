@@ -28,9 +28,9 @@ use crate::{
     plugin::{PluginDescriptor, PluginRegistry, PluginRuntime, PluginRuntimeStatus},
     provider::{is_valid_response_event, ModelEvent, Provider},
     store::{
-        CommitSettings, CompactionSettings, DesktopSettings, ExternalApiSettings, PortSettings,
-        ProxySettings, ProxySettingsInput, StatisticsStorage, Store, TabSettings,
-        TokenPricingSettings,
+        AutoRoutingSettings, CommitSettings, CompactionSettings, DesktopSettings,
+        ExternalApiSettings, PortSettings, ProxySettings, ProxySettingsInput, StatisticsStorage,
+        Store, TabSettings, TokenPricingSettings,
     },
     Error, Result,
 };
@@ -348,6 +348,34 @@ impl ControlService {
 
     pub async fn models(&self) -> Result<Vec<ModelConfig>> {
         self.store.models().await
+    }
+
+    pub async fn default_model(&self) -> Result<Option<String>> {
+        self.store.default_model_id().await
+    }
+
+    pub async fn set_default_model(&self, model_id: Option<&str>) -> Result<Option<String>> {
+        self.store.set_default_model_id(model_id).await?;
+        Ok(model_id.map(str::to_owned))
+    }
+
+    pub async fn auto_routing_settings(&self) -> Result<AutoRoutingSettings> {
+        self.store.auto_routing_settings().await
+    }
+
+    pub async fn set_auto_routing_settings(
+        &self,
+        settings: AutoRoutingSettings,
+    ) -> Result<AutoRoutingSettings> {
+        self.store.set_auto_routing_settings(settings).await
+    }
+
+    pub async fn global_system_prompt(&self) -> Result<String> {
+        self.store.global_system_prompt().await
+    }
+
+    pub async fn set_global_system_prompt(&self, prompt: &str) -> Result<String> {
+        self.store.set_global_system_prompt(prompt).await
     }
 
     pub async fn overview(

@@ -1,6 +1,7 @@
 //! Exposes the local desktop application integration.
 mod account;
 mod ca;
+pub(crate) mod composer_state;
 mod process;
 mod proxy;
 mod settings;
@@ -27,6 +28,13 @@ pub(crate) fn request_uses_local_cursor_token(headers: &axum::http::HeaderMap) -
         .get(axum::http::header::AUTHORIZATION)
         .and_then(|value| value.to_str().ok())
         .is_some_and(account::is_local_cursor_authorization)
+}
+
+pub(crate) fn request_cursor_subject(headers: &axum::http::HeaderMap) -> Option<String> {
+    headers
+        .get(axum::http::header::AUTHORIZATION)
+        .and_then(|value| value.to_str().ok())
+        .and_then(account::cursor_subject)
 }
 
 #[cfg(test)]

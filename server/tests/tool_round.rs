@@ -48,12 +48,16 @@ fn exec_context() -> ExecContext {
         conversation_id: "conversation".into(),
         root_conversation_id: "conversation".into(),
         default_subagent_model: "model".into(),
-        subagent_model: None,
+        subagent_overrides: Vec::new(),
+        subagent_models: Default::default(),
+        tool_schemas: Default::default(),
         terminals_folder: "/tmp/terminals".into(),
         admin_command_denylist: Vec::new(),
         allow_subagents: true,
         subagents_disabled: false,
         mcp_routes: std::collections::HashMap::new(),
+        agent_session_id: None,
+        goal: Default::default(),
     }
 }
 

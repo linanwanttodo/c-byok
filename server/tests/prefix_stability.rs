@@ -140,7 +140,7 @@ fn every_prompt_mode_loads_the_captured_tool_set() {
             .as_path(),
     )
     .unwrap();
-    assert_eq!(assets.mode(Mode::Agent).tools.len(), 21);
+    assert_eq!(assets.mode(Mode::Agent).tools.len(), 23);
     assert_eq!(
         assets
             .mode(Mode::Agent)
@@ -170,6 +170,8 @@ fn every_prompt_mode_loads_the_captured_tool_set() {
             "CallMcpTool",
             "SembleSearch",
             "SembleFindRelated",
+            "CreateGoal",
+            "UpdateGoal",
         ]
     );
     assert_mode(
@@ -193,8 +195,10 @@ fn every_prompt_mode_loads_the_captured_tool_set() {
             "Write",
             "SembleSearch",
             "SembleFindRelated",
+            "CreateGoal",
+            "UpdateGoal",
         ],
-        "666bd9da7525a2b18c42b962548ef9ef2eef437fab1229f6e245573b54702cf0",
+        "492601c3f51d8329ca78f7e13ef60397c43a2e382435730e9860568a18694b5f",
     );
     assert_mode(
         &assets,
@@ -215,8 +219,10 @@ fn every_prompt_mode_loads_the_captured_tool_set() {
             "CallMcpTool",
             "SembleSearch",
             "SembleFindRelated",
+            "CreateGoal",
+            "UpdateGoal",
         ],
-        "a208b13c874696d0f4ef0a01a51e66e0c4f76f6761bc88300bcd44bc2385b98c",
+        "73a242c0a1d4987dfd43f20d19fe3a91fdd5913773b02b9f40cc350d5ffd3009",
     );
     assert_mode(
         &assets,
@@ -239,8 +245,10 @@ fn every_prompt_mode_loads_the_captured_tool_set() {
             "Write",
             "SembleSearch",
             "SembleFindRelated",
+            "CreateGoal",
+            "UpdateGoal",
         ],
-        "666bd9da7525a2b18c42b962548ef9ef2eef437fab1229f6e245573b54702cf0",
+        "492601c3f51d8329ca78f7e13ef60397c43a2e382435730e9860568a18694b5f",
     );
     assert_mode(
         &assets,
@@ -265,8 +273,10 @@ fn every_prompt_mode_loads_the_captured_tool_set() {
             "GenerateImage",
             "SembleSearch",
             "SembleFindRelated",
+            "CreateGoal",
+            "UpdateGoal",
         ],
-        "cea8ad5c887b678c76e296ca9acc75fc2e1516a7b152ffad606fc5e101e113ee",
+        "13774ead2df62df3b565aebf865babbba7da479fe2303a8f78a598e83cf8ff8c",
     );
     assert_mode(
         &assets,
@@ -293,7 +303,7 @@ fn every_prompt_mode_loads_the_captured_tool_set() {
             "SembleSearch",
             "SembleFindRelated",
         ],
-        "d0dd629d375265f7a8ea7041865e5e67374638668246001d9ab10f4084b6923e",
+        "f20efd5939e625ef40d459dac68bab5996a8c7b3c7c4279981f7ad6e855ab215",
     );
     assert_mode(
         &assets,
@@ -303,7 +313,7 @@ fn every_prompt_mode_loads_the_captured_tool_set() {
     );
     assert_eq!(
         schema_digest(&assets.mode(Mode::Agent).tools),
-        "8ea2b93339f6e1b9e3fe37e09f4ee87b9183603ec36d209198952a5c2d5f1140"
+        "442bcd65aab394a9604ab9bc6eabc00fd06f4fc77574b225060745a4b9729929"
     );
     let task = assets
         .mode(Mode::Agent)
@@ -362,6 +372,7 @@ fn every_captured_mode_owns_and_renders_its_runtime_template() {
     let values = BTreeMap::from([
         ("OPEN_FILES", String::new()),
         ("SELECTED_CONTEXT", String::new()),
+        ("ATTACHED_RULES", String::new()),
         ("ACTION_CONTEXT", String::new()),
         ("TIMESTAMP", "Sunday, Aug 16, 2026, 11:31 PM (UTC+8)".into()),
         ("USER_QUERY", "question".into()),

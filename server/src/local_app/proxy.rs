@@ -234,11 +234,15 @@ fn is_local_path(path: &str) -> bool {
     matches!(
         path,
         "/agent.v1.AgentService/RunSSE"
+            | "/aiserver.v1.InferenceService/RunInferenceSSE"
             | "/agent.v1.AgentService/WarmUp"
             | "/agent.v1.AgentService/ListLocalSubscriptionTools"
             | "/agent.v1.AgentService/CallLocalSubscriptionTool"
             | "/agent.v1.AgentService/StreamLocalAgentMailbox"
             | "/aiserver.v1.BidiService/BidiAppend"
+            | "/aiserver.v1.AiService/StreamBugBotAgentic"
+            | "/aiserver.v1.AiService/StreamBugBotAgenticSSE"
+            | "/aiserver.v1.AiService/StreamBugBotAgenticPoll"
             | "/aiserver.v1.AiService/AvailableDocs"
             | "/aiserver.v1.AiService/NameTab"
             | "/aiserver.v1.DashboardService/GetEffectiveUserPlugins"
@@ -289,7 +293,11 @@ mod tests {
         for mode in [TabMode::Public, TabMode::Direct, TabMode::Custom] {
             for path in [
                 "/agent.v1.AgentService/RunSSE",
+                "/aiserver.v1.InferenceService/RunInferenceSSE",
                 "/aiserver.v1.BidiService/BidiAppend",
+                "/aiserver.v1.AiService/StreamBugBotAgentic",
+                "/aiserver.v1.AiService/StreamBugBotAgenticSSE",
+                "/aiserver.v1.AiService/StreamBugBotAgenticPoll",
                 "/agent.v1.AgentService/GetUsableModels",
                 "/aiserver.v1.AiService/AvailableModels",
                 "/aiserver.v1.AiService/WriteGitCommitMessage",

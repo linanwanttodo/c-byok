@@ -381,6 +381,36 @@ fn proto_response(body: Bytes) -> Response<Body> {
 // RPC handlers
 // ---------------------------------------------------------------------------
 
+use axum::{extract::{Extension, State}, http::request::Parts as RequestParts};
+
+/// `StreamBugBotAgenticSSE`: BYOK review stream or native forwarding.
+pub async fn stream_bug_bot_agentic_sse_handler(
+    State(registry): State<TransportRegistry>,
+    Extension(upstream): Extension<CursorProxy>,
+    request: Request<Body>,
+) -> Result<Response<Body>> {
+    stream_bug_bot_agentic_sse(&registry, &upstream, request).await
+}
+
+/// `StreamBugBotAgentic` (unary): BYOK requires SSE; native passes through.
+pub async fn stream_bug_bot_agentic_handler(
+    State(registry): State<TransportRegistry>,
+    Extension(upstream): Extension<CursorProxy>,
+    request: Request<Body>,
+) -> Result<Response<Body>> {
+    stream_bug_bot_agentic(&registry, &upstream, request).await
+}
+
+/// `StreamBugBotAgenticPoll`: BYOK polling is unsupported; native passes
+/// through so native review keeps its polling transport.
+pub async fn stream_bug_bot_agentic_poll_handler(
+    State(registry): State<TransportRegistry>,
+    Extension(upstream): Extension<CursorProxy>,
+    request: Request<Body>,
+) -> Result<Response<Body>> {
+    stream_bug_bot_agentic_poll(&registry, &upstream, request).await
+}
+
 /// `StreamBugBotAgenticSSE`: BYOK review stream or native forwarding.
 pub async fn stream_bug_bot_agentic_sse(
     registry: &TransportRegistry,
