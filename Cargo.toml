@@ -23,3 +23,13 @@ incremental = false
 
 [profile.test.package."*"]
 debug = 0
+
+# Ship a compact signed desktop binary: no debug info, whole-program
+# optimization, one codegen unit, and stripped symbols. Release builds are
+# slower to produce but the installed footprint and download size drop
+# substantially.
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true
