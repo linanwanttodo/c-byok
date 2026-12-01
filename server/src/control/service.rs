@@ -29,8 +29,8 @@ use crate::{
     provider::{is_valid_response_event, ModelEvent, Provider},
     store::{
         AutoRoutingSettings, CommitSettings, CompactionSettings, DesktopSettings,
-        ExternalApiSettings, PortSettings, ProxySettings, ProxySettingsInput, StatisticsStorage,
-        Store, TabSettings, TokenPricingSettings,
+        ExternalApiSettings, PortSettings, ProxySettings, ProxySettingsInput, ReviewSettings,
+        StatisticsStorage, Store, TabSettings, TokenPricingSettings,
     },
     Error, Result,
 };
@@ -813,6 +813,40 @@ impl ControlService {
         settings: CompactionSettings,
     ) -> Result<CompactionSettings> {
         self.store.set_compaction_settings(settings).await
+    }
+
+    pub async fn review_settings(&self) -> Result<ReviewSettings> {
+        self.store.review_settings().await
+    }
+
+    pub async fn set_review_settings(&self, settings: ReviewSettings) -> Result<ReviewSettings> {
+        if !settings.model_id.trim().is_empty() {
+            let configured = if settings
+                .model_id
+                .starts_with(crate::plugin::ADAPTER_ID_PREFIX)
+            {
+                self.plugins
+                    .model_descriptor(&settings.model_id)
+                    .await
+                    .is_ok()
+            } else {
+                self.store.model(&settings.model_id).await?.is_some()
+            };
+            if !configured {
+                return Err(crate::Error::Config(format!(
+                    "review model {} is not configured",
+                    settings.model_id
+                )));
+            }
+        }
+        self.store.set_review_settings(settings).await
+    }
+
+    pub async fn review_model_configured(&self, model_id: &str) -> Result<bool> {
+        if model_id.starts_with(crate::plugin::ADAPTER_ID_PREFIX) {
+            return Ok(self.plugins.model_descriptor(model_id).await.is_ok());
+        }
+        Ok(self.store.model(model_id).await?.is_some())
     }
 }
 

@@ -154,9 +154,7 @@ pub mod aiserver {
                 #[prost(message, tag = "2")]
                 ExecClientMessage(super::super::super::agent::v1::ExecClientMessage),
                 #[prost(message, tag = "3")]
-                ExecClientControlMessage(
-                    super::super::super::agent::v1::ExecClientControlMessage,
-                ),
+                ExecClientControlMessage(super::super::super::agent::v1::ExecClientControlMessage),
             }
         }
 
@@ -177,9 +175,7 @@ pub mod aiserver {
                 #[prost(message, tag = "2")]
                 ExecServerMessage(super::super::super::agent::v1::ExecServerMessage),
                 #[prost(message, tag = "3")]
-                ExecServerControlMessage(
-                    super::super::super::agent::v1::ExecServerControlMessage,
-                ),
+                ExecServerControlMessage(super::super::super::agent::v1::ExecServerControlMessage),
             }
         }
 

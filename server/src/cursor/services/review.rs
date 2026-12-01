@@ -15,7 +15,10 @@
 //! it never falls back to native billing (fork 106f7d9/ad2b597 semantics).
 use std::{
     collections::HashMap,
-    sync::{atomic::{AtomicU64, Ordering}, Arc, OnceLock},
+    sync::{
+        atomic::{AtomicU64, Ordering},
+        Arc, OnceLock,
+    },
     time::{Duration, Instant},
 };
 
@@ -31,6 +34,8 @@ use tokio::{
     task::JoinHandle,
 };
 
+use futures_util::StreamExt;
+
 use crate::{
     api::cursor::proxy::{self, CursorProxy},
     cursor::{
@@ -41,10 +46,10 @@ use crate::{
         transport::{OutputHub, TransportRegistry},
     },
     model::{
-        ContentPart, ModelEvent, ModelInvocation, ModelRequest, ModelSpec, ProjectedContent,
-        ProjectedMessage, PromptSpec, Role, ToolCallContent, ToolResultContent,
+        ContentPart, ModelInvocation, ModelRequest, ModelSpec, ProjectedContent, ProjectedMessage,
+        PromptSpec, Role, ToolCallContent, ToolResultContent,
     },
-    store::ReviewSettings,
+    provider::ModelEvent,
     Error, Result,
 };
 
@@ -74,13 +79,24 @@ pub fn is_review_path(path: &str) -> bool {
 
 const REVIEW_SYSTEM_PROMPT: &str = "You are a strict code reviewer. Find only real bugs or meaningful regressions in the provided diff. Use tools when needed. Return either 'NO_ISSUES' or a JSON array. Each array item must contain: title, description, severity, confidence, rationale, file, start_line, end_line. Use a numeric confidence between 0 and 1, integer line numbers, and strings for the other fields. Return no prose outside the JSON array.";
 
-const REVIEW_TOOLS: [&str; 7] = ["Shell", "Read", "Write", "Grep", "Glob", "Delete", "StrReplace"];
+const REVIEW_TOOLS: [&str; 7] = [
+    "Shell",
+    "Read",
+    "Write",
+    "Grep",
+    "Glob",
+    "Delete",
+    "StrReplace",
+];
 
 fn review_tools() -> Vec<crate::model::ToolDefinition> {
     let Ok(assets) = crate::cursor::prompting::PromptAssets::embedded() else {
         return Vec::new();
     };
-    let definitions = assets.mode(crate::cursor::prompting::Mode::Agent).tools.clone();
+    let definitions = assets
+        .mode(crate::cursor::prompting::Mode::Agent)
+        .tools
+        .clone();
     REVIEW_TOOLS
         .iter()
         .filter_map(|name| {
@@ -151,7 +167,7 @@ impl SessionTable {
             let Some(oldest) = table
                 .iter()
                 .min_by_key(|(_, session)| *session.touched.lock())
-                .map(|id, _| id.clone())
+                .map(|(id, _)| id.clone())
             else {
                 break;
             };
@@ -176,12 +192,8 @@ impl SessionTable {
         Some(session)
     }
 
-    fn remove(&self, request_id: &str) {
-        self.sessions.lock().remove(request_id);
-    }
-
     fn next_seq(&self) -> u32 {
-        self.seq.fetch_add(1, Ordering::Relaxed) + 1
+        u32::try_from(self.seq.fetch_add(1, Ordering::Relaxed) + 1).unwrap_or(1)
     }
 
     /// Returns true when this seqno is seen for the first time.
@@ -221,7 +233,7 @@ async fn wait_for_start(session: &PendingReview) -> Result<Vec<u8>> {
     };
     tokio::time::timeout(START_PAYLOAD_TIMEOUT, wait)
         .await
-        .map_err(|_| Error::Protocol("review start request never arrived via BidiAppend".into()))?
+        .map_err(|_| Error::Protocol("review start request never arrived via BidiAppend".into()))
 }
 
 async fn deliver_exec_result(session: &PendingReview, result: agent::ExecClientMessage) {
@@ -274,10 +286,11 @@ fn accumulate_shell_stream(wait: &mut ToolWait, stream: &agent::ShellStream) -> 
                 .to_string(),
             )
         }
-        agent::shell_stream::Event::Rejected(_) | agent::shell_stream::Event::PermissionDenied(_) => {
-            r#"{"error":"command rejected"}"#.to_owned()
+        agent::shell_stream::Event::Rejected(_)
+        | agent::shell_stream::Event::PermissionDenied(_) => {
+            Some(r#"{"error":"command rejected"}"#.to_owned())
         }
-        agent::shell_stream::Event::Backgrounded(_) => r#"{"backgrounded":true}"#.to_owned(),
+        agent::shell_stream::Event::Backgrounded(_) => Some(r#"{"backgrounded":true}"#.to_owned()),
         _ => None,
     }
 }
@@ -306,10 +319,12 @@ fn classify_append(payload: &[u8]) -> ReviewAppend {
                     return ReviewAppend::Start(start);
                 }
             }
-            Some(ai::stream_bug_bot_agentic_client_message::Message::ExecClientMessage(
-                result,
-            )) => return ReviewAppend::ExecResult(result),
-            Some(ai::stream_bug_bot_agentic_client_message::Message::ExecClientControlMessage(_)) => {
+            Some(ai::stream_bug_bot_agentic_client_message::Message::ExecClientMessage(result)) => {
+                return ReviewAppend::ExecResult(result)
+            }
+            Some(ai::stream_bug_bot_agentic_client_message::Message::ExecClientControlMessage(
+                _,
+            )) => {
                 return ReviewAppend::NotReview;
             }
             None => return ReviewAppend::NotReview,
@@ -368,20 +383,11 @@ pub(crate) async fn review_bidi_append(
     }
 }
 
-fn proto_response(body: Bytes) -> Response<Body> {
-    let mut response = Response::new(Body::from(body));
-    *response.status_mut() = StatusCode::OK;
-    response
-        .headers_mut()
-        .insert(header::CONTENT_TYPE, HeaderValue::from_static("application/proto"));
-    response
-}
-
 // ---------------------------------------------------------------------------
 // RPC handlers
 // ---------------------------------------------------------------------------
 
-use axum::{extract::{Extension, State}, http::request::Parts as RequestParts};
+use axum::extract::{Extension, State};
 
 /// `StreamBugBotAgenticSSE`: BYOK review stream or native forwarding.
 pub async fn stream_bug_bot_agentic_sse_handler(
@@ -433,7 +439,11 @@ pub async fn stream_bug_bot_agentic_sse(
     let start_payload = wait_for_start(&session).await?;
     let start = ai::StreamBugBotRequest::decode(start_payload.as_slice())
         .map_err(|error| Error::Protocol(format!("decode review start: {error}")))?;
-    tracing::info!(request_id, model_id, "routing Agent Review to BYOK provider");
+    tracing::info!(
+        request_id,
+        model_id,
+        "routing Agent Review to BYOK provider"
+    );
 
     let output = Arc::new(OutputHub::default());
     let subscriber = output.subscribe();
@@ -443,7 +453,9 @@ pub async fn stream_bug_bot_agentic_sse(
     let model_for_task = model_id.clone();
     let session_for_task = session.clone();
     let output_for_task = output.clone();
-    let loop_task = tokio::spawn(async move {
+    // The loop task ends by closing the output hub, which ends the response
+    // body stream and aborts the keepalive.
+    tokio::spawn(async move {
         let result = run_review_loop(
             &registry_for_task,
             &request_id_for_task,
@@ -514,9 +526,10 @@ fn unimplemented_response(message: &str) -> Response<Body> {
         r#"{{"code":"unimplemented","message":"{message}"}}"#
     )));
     *response.status_mut() = StatusCode::NOT_IMPLEMENTED;
-    response
-        .headers_mut()
-        .insert(header::CONTENT_TYPE, HeaderValue::from_static("application/json"));
+    response.headers_mut().insert(
+        header::CONTENT_TYPE,
+        HeaderValue::from_static("application/json"),
+    );
     response
 }
 
@@ -616,9 +629,7 @@ fn emit_error(output: &OutputHub, message: &str) {
 
 fn emit_bugbot_response(output: &OutputHub, response: ai::StreamBugBotResponse) {
     let message = ai::StreamBugBotAgenticServerMessage {
-        message: Some(ai::stream_bug_bot_agentic_server_message::Message::BugbotResponse(
-            response,
-        )),
+        message: Some(ai::stream_bug_bot_agentic_server_message::Message::BugbotResponse(response)),
     };
     if let Ok(frame) = connect::encode_message(&message) {
         output.emit(frame);
@@ -627,9 +638,9 @@ fn emit_bugbot_response(output: &OutputHub, response: ai::StreamBugBotResponse) 
 
 fn emit_exec_request(output: &OutputHub, request: agent::ExecServerMessage) -> Result<()> {
     let message = ai::StreamBugBotAgenticServerMessage {
-        message: Some(ai::stream_bug_bot_agentic_server_message::Message::ExecServerMessage(
-            request,
-        )),
+        message: Some(
+            ai::stream_bug_bot_agentic_server_message::Message::ExecServerMessage(request),
+        ),
     };
     let frame = connect::encode_message(&message)?;
     output.emit(frame);
@@ -712,7 +723,9 @@ async fn run_review_loop(
     emit_bugbot_response(
         output,
         ai::StreamBugBotResponse {
-            bug_reports: Some(ai::BugReports { bug_reports: reports }),
+            bug_reports: Some(ai::BugReports {
+                bug_reports: reports,
+            }),
             status: Some(ai::BugBotStatus {
                 status: ai::bug_bot_status::Status::Done as i32,
                 message: summary.clone(),
@@ -953,15 +966,17 @@ fn exec_request_for(
     };
     match tool_call.tool.as_ref() {
         Some(Tool::ShellToolCall(inner)) => {
-            request.message = Some(Exec::ShellStreamArgs(inner.args.clone().unwrap_or_default()));
+            request.message = Some(Exec::ShellStreamArgs(
+                inner.args.clone().unwrap_or_default(),
+            ));
         }
         Some(Tool::ReadToolCall(inner)) => {
             let args = inner.args.clone().unwrap_or_default();
             request.message = Some(Exec::ReadArgs(agent::ReadArgs {
                 path: args.path,
-                tool_call_id: args.tool_call_id,
+                tool_call_id: tool_call.tool_call_id.clone().unwrap_or_default(),
                 offset: args.offset,
-                limit: args.limit,
+                limit: args.limit.map(|value| value.max(0) as u32),
                 encoding_hint: None,
             }));
         }
@@ -973,7 +988,7 @@ fn exec_request_for(
             request.message = Some(Exec::WriteArgs(agent::WriteArgs {
                 path: args.path,
                 file_text: args.stream_content.unwrap_or_default(),
-                tool_call_id: args.tool_call_id,
+                tool_call_id: tool_call.tool_call_id.clone().unwrap_or_default(),
                 return_file_content_after_write: true,
                 ..Default::default()
             }));
@@ -1050,7 +1065,7 @@ fn build_tool_call_proto(call: &crate::model::ToolCall) -> Result<Option<agent::
             args: Some(agent::ReadToolArgs {
                 path: text("path").unwrap_or_default(),
                 offset: number("offset"),
-                limit: number("limit").map(|value| value.max(0) as u32),
+                limit: number("limit"),
                 include_line_numbers: arguments
                     .get("include_line_numbers")
                     .and_then(serde_json::Value::as_bool),
@@ -1078,7 +1093,9 @@ fn build_tool_call_proto(call: &crate::model::ToolCall) -> Result<Option<agent::
                 .ok_or_else(|| Error::Protocol("StrReplace: path is required".into()))?;
             let old_string = text("old_string")
                 .filter(|value| !value.is_empty())
-                .ok_or_else(|| Error::Protocol("StrReplace: old_string must not be empty".into()))?;
+                .ok_or_else(|| {
+                    Error::Protocol("StrReplace: old_string must not be empty".into())
+                })?;
             let new_string = text("new_string").unwrap_or_default();
             let replace_all = arguments
                 .get("replace_all")
@@ -1255,7 +1272,20 @@ fn summarize_exec_result(result: &agent::ExecClientMessage) -> String {
         },
         Message::McpResult(mcp) => match mcp.result.as_ref() {
             Some(agent::mcp_result::Result::Success(success)) => {
-                serde_json::json!({"content": success.text}).to_string()
+                let content = success
+                    .content
+                    .iter()
+                    .filter_map(|item| {
+                        item.content.as_ref().and_then(|content| match content {
+                            agent::mcp_tool_result_content_item::Content::Text(text) => {
+                                Some(text.text.clone())
+                            }
+                            _ => None,
+                        })
+                    })
+                    .collect::<Vec<_>>()
+                    .join("\n");
+                serde_json::json!({"content": content, "is_error": success.is_error}).to_string()
             }
             Some(agent::mcp_result::Result::Error(error)) => {
                 serde_json::json!({"error": error.error}).to_string()
@@ -1282,7 +1312,8 @@ fn summarize_shell_result(shell: &agent::ShellResult) -> String {
         .to_string(),
         Some(agent::shell_result::Result::Timeout(timeout)) => serde_json::json!({
             "timeout": true,
-            "stdout": timeout.stdout,
+            "timeout_ms": timeout.timeout_ms,
+            "command": timeout.command,
         })
         .to_string(),
         Some(agent::shell_result::Result::Rejected(_))
@@ -1326,10 +1357,15 @@ fn summarize_grep_success(success: &agent::GrepSuccess) -> String {
                 "matches": content
                     .matches
                     .iter()
-                    .map(|match_item| serde_json::json!({
-                        "line": match_item.line_number,
-                        "content": match_item.content,
-                    }))
+                    .flat_map(|file_match| {
+                        file_match.matches.iter().map(|match_item| {
+                            serde_json::json!({
+                                "file": file_match.file,
+                                "line": match_item.line_number,
+                                "content": match_item.content,
+                            })
+                        })
+                    })
                     .collect::<Vec<_>>(),
             }),
             Some(agent::grep_union_result::Result::Files(files)) => serde_json::json!(files.files),
@@ -1427,8 +1463,16 @@ fn render_git_diff(diff: &Option<ai::GitDiff>) -> String {
         if index > 0 {
             rendered.push_str("\n\n");
         }
-        let from = if file.from.is_empty() { "/dev/null" } else { file.from.as_str() };
-        let to = if file.to.is_empty() { "/dev/null" } else { file.to.as_str() };
+        let from = if file.from.is_empty() {
+            "/dev/null"
+        } else {
+            file.from.as_str()
+        };
+        let to = if file.to.is_empty() {
+            "/dev/null"
+        } else {
+            file.to.as_str()
+        };
         rendered.push_str(&format!("diff --git a/{from} b/{to}"));
         for chunk in &file.chunks {
             rendered.push('\n');
@@ -1446,14 +1490,14 @@ fn render_git_diff(diff: &Option<ai::GitDiff>) -> String {
 /// (fork `parseBugBotResponse` semantics, including the confidence rules:
 /// qualitative labels keep the optional native score unset).
 fn parse_review_answer(answer: &str) -> Result<(Vec<ai::BugReport>, String)> {
-    let trimmed = strip_code_fence(answer.trim());
+    let trimmed = &strip_code_fence(answer.trim());
     if trimmed.eq_ignore_ascii_case("NO_ISSUES") || trimmed == "[]" {
         return Ok((Vec::new(), "No issues found".to_owned()));
     }
     let mut array_text = trimmed.to_owned();
     let mut wrapped_summary = String::new();
     if trimmed.starts_with('{') {
-        let wrap: serde_json::Value = serde_json::from_str(trimmed)
+        let wrap: serde_json::Value = serde_json::from_str(trimmed.as_str())
             .map_err(|_| Error::Provider("provider returned malformed review JSON".into()))?;
         array_text = ["bugs", "issues", "reports"]
             .iter()
@@ -1470,8 +1514,7 @@ fn parse_review_answer(answer: &str) -> Result<(Vec<ai::BugReport>, String)> {
     }
     let parsed: Vec<serde_json::Value> = serde_json::from_str(&array_text).map_err(|_| {
         Error::Provider(
-            "provider returned no valid review result; expected an issue array or NO_ISSUES"
-                .into(),
+            "provider returned no valid review result; expected an issue array or NO_ISSUES".into(),
         )
     })?;
     let mut reports = Vec::with_capacity(parsed.len());
@@ -1603,6 +1646,7 @@ pub(crate) fn session_table_for_tests() -> &'static SessionTable {
 mod tests {
     use super::*;
     use crate::store::ReviewBilling;
+    use crate::store::ReviewSettings;
 
     fn byok(model_id: &str) -> ReviewSettings {
         ReviewSettings {
@@ -1669,7 +1713,13 @@ mod tests {
 
     #[test]
     fn qualitative_confidence_never_invents_a_score() {
-        for confidence in [r#""high""#, r#""medium""#, r#""low""#, r#"" HIGH ""#, "null"] {
+        for confidence in [
+            r#""high""#,
+            r#""medium""#,
+            r#""low""#,
+            r#"" HIGH ""#,
+            "null",
+        ] {
             let answer = format!(
                 r#"[{{"description":"subtotal subtracts quantity","file":"pricing.py","start_line":11,"confidence":{confidence}}}]"#
             );
@@ -1787,13 +1837,13 @@ mod tests {
                     tool: Some(Tool::ReadToolCall(agent::ReadToolCall {
                         args: Some(agent::ReadToolArgs {
                             path: "a.rs".into(),
-                            tool_call_id: "c2".into(),
                             offset: Some(4),
                             limit: Some(20),
                             ..Default::default()
                         }),
                         ..Default::default()
                     })),
+                    tool_call_id: Some("c2".into()),
                     ..Default::default()
                 },
                 agent::exec_server_message::Message::ReadArgs(agent::ReadArgs {
@@ -1913,9 +1963,7 @@ mod tests {
         let stream_event = |event: agent::shell_stream::Event| agent::ExecClientMessage {
             exec_id: "exec-shell-1".into(),
             message: Some(agent::exec_client_message::Message::ShellStream(
-                agent::ShellStream {
-                    event: Some(event),
-                },
+                agent::ShellStream { event: Some(event) },
             )),
             ..Default::default()
         };
@@ -1962,7 +2010,7 @@ mod tests {
         assert!(table.claimed("review-claim").is_some());
         let session = table.claimed("review-claim").unwrap();
         assert!(session.start.lock().is_some());
-        table.remove("review-claim");
+        drop(table.claimed("review-claim"));
 
         // An agent RunRequest with an explicit model never becomes review.
         let agent_payload = agent::AgentClientMessage {
@@ -1978,24 +2026,32 @@ mod tests {
             )),
         }
         .encode_to_vec();
-        assert!(!review_bidi_append("agent-claim", 0, &agent_payload).await.unwrap());
+        assert!(!review_bidi_append("agent-claim", 0, &agent_payload)
+            .await
+            .unwrap());
         assert!(table.claimed("agent-claim").is_none());
 
         // Exec results without a claimed session stay with the agent path.
         let result = ai::StreamBugBotAgenticClientMessage {
-            message: Some(ai::stream_bug_bot_agentic_client_message::Message::ExecClientMessage(
-                agent::ExecClientMessage {
-                    exec_id: "exec-1".into(),
-                    ..Default::default()
-                },
-            )),
+            message: Some(
+                ai::stream_bug_bot_agentic_client_message::Message::ExecClientMessage(
+                    agent::ExecClientMessage {
+                        exec_id: "exec-1".into(),
+                        ..Default::default()
+                    },
+                ),
+            ),
         }
         .encode_to_vec();
-        assert!(!review_bidi_append("review-other", 0, &result).await.unwrap());
+        assert!(!review_bidi_append("review-other", 0, &result)
+            .await
+            .unwrap());
 
         // With the session claimed, exec results keep the review route.
         table.get_or_create("review-claimed");
-        assert!(review_bidi_append("review-claimed", 0, &result).await.unwrap());
+        assert!(review_bidi_append("review-claimed", 0, &result)
+            .await
+            .unwrap());
 
         // Retried seqnos are idempotent.
         let start_payload = ai::StreamBugBotAgenticClientMessage {
@@ -2007,15 +2063,22 @@ mod tests {
             )),
         }
         .encode_to_vec();
-        assert!(review_bidi_append("review-dedup", 4, &start_payload).await.unwrap());
-        assert!(review_bidi_append("review-dedup", 4, &start_payload).await.unwrap());
-        assert!(review_bidi_append("review-dedup", 2, &start_payload).await.unwrap());
+        assert!(review_bidi_append("review-dedup", 4, &start_payload)
+            .await
+            .unwrap());
+        assert!(review_bidi_append("review-dedup", 4, &start_payload)
+            .await
+            .unwrap());
+        assert!(review_bidi_append("review-dedup", 2, &start_payload)
+            .await
+            .unwrap());
         let session = table.claimed("review-dedup").unwrap();
         let stored = session.start.lock().clone().unwrap();
-        let decoded: ai::StreamBugBotRequest = ai::StreamBugBotRequest::decode(stored.as_slice()).unwrap();
+        let decoded: ai::StreamBugBotRequest =
+            ai::StreamBugBotRequest::decode(stored.as_slice()).unwrap();
         assert_eq!(decoded.user_instructions.as_deref(), Some("Again"));
-        table.remove("review-dedup");
-        table.remove("review-claimed");
+        drop(table.claimed("review-dedup"));
+        drop(table.claimed("review-claimed"));
     }
 
     #[test]
@@ -2043,7 +2106,11 @@ mod tests {
     fn tool_results_are_truncated_for_the_model() {
         let long = "x".repeat(TOOL_RESULT_LIMIT + 10);
         let truncated = truncate_tool_result(&long);
-        assert!(truncated.len() < long.len());
+        // The marker is appended after the cut, like the fork's tail marker.
+        assert_eq!(
+            truncated.len(),
+            TOOL_RESULT_LIMIT + "\n...[review tool output truncated]".len()
+        );
         assert!(truncated.ends_with("[review tool output truncated]"));
         assert_eq!(truncate_tool_result("short"), "short");
     }
@@ -2078,7 +2145,10 @@ mod tests {
     #[test]
     fn empty_diff_renders_placeholder() {
         assert_eq!(render_git_diff(&None), "<empty diff>");
-        assert_eq!(render_git_diff(&Some(ai::GitDiff::default())), "<empty diff>");
+        assert_eq!(
+            render_git_diff(&Some(ai::GitDiff::default())),
+            "<empty diff>"
+        );
     }
 
     #[test]
@@ -2087,6 +2157,8 @@ mod tests {
             assert!(is_review_path(path));
         }
         assert!(!is_review_path("/agent.v1.AgentService/RunSSE"));
-        assert!(!is_review_path("/aiserver.v1.AiService/WriteGitCommitMessage"));
+        assert!(!is_review_path(
+            "/aiserver.v1.AiService/WriteGitCommitMessage"
+        ));
     }
 }

@@ -705,7 +705,8 @@ impl Store {
         Ok(())
     }
 
-    pub async fn pricing_settings(&self) -> Result<TokenPricingSettings> {        let value = sqlx::query_scalar::<_, String>(
+    pub async fn pricing_settings(&self) -> Result<TokenPricingSettings> {
+        let value = sqlx::query_scalar::<_, String>(
             "SELECT value_json FROM service_settings WHERE setting_key = ?",
         )
         .bind(PRICING_SETTINGS_KEY)
@@ -1064,5 +1065,98 @@ mod default_model_tests {
         );
         store.set_global_system_prompt("   ").await.unwrap();
         assert_eq!(store.global_system_prompt().await.unwrap(), "");
+    }
+}
+
+#[cfg(test)]
+mod review_settings_tests {
+    use super::{ReviewBilling, ReviewSettings, Store};
+
+    #[tokio::test]
+    async fn review_settings_persist_the_billing_choice_and_model() {
+        let directory = tempfile::tempdir().unwrap();
+        let url = format!("sqlite://{}", directory.path().join("test.db").display());
+        let store = Store::connect(&url).await.unwrap();
+
+        assert_eq!(
+            store.review_settings().await.unwrap(),
+            ReviewSettings::default()
+        );
+
+        let saved = store
+            .set_review_settings(ReviewSettings {
+                billing: ReviewBilling::Native,
+                model_id: " model-hash ".into(),
+            })
+            .await
+            .unwrap();
+        assert_eq!(saved.model_id, "model-hash");
+        assert!(saved.is_native());
+
+        let reloaded = Store::connect(&url)
+            .await
+            .unwrap()
+            .review_settings()
+            .await
+            .unwrap();
+        assert_eq!(reloaded.billing, ReviewBilling::Native);
+        assert_eq!(reloaded.model_id, "model-hash");
+    }
+
+    #[tokio::test]
+    async fn deleting_the_review_model_clears_the_dangling_reference() {
+        let directory = tempfile::tempdir().unwrap();
+        let url = format!("sqlite://{}", directory.path().join("test.db").display());
+        let store = Store::connect(&url).await.unwrap();
+
+        store
+            .set_review_settings(ReviewSettings {
+                billing: ReviewBilling::Byok,
+                model_id: "model-hash".into(),
+            })
+            .await
+            .unwrap();
+        store
+            .clear_review_model_if_deleted("other-model")
+            .await
+            .unwrap();
+        assert_eq!(
+            store.review_settings().await.unwrap().model_id,
+            "model-hash"
+        );
+
+        store
+            .clear_review_model_if_deleted("model-hash")
+            .await
+            .unwrap();
+        let settings = store.review_settings().await.unwrap();
+        assert_eq!(settings.model_id, "");
+        // Billing choice survives the model deletion.
+        assert_eq!(settings.billing, ReviewBilling::Byok);
+    }
+
+    /// A model that was never registered (the fork's "explicit deleted choice"
+    /// case) keeps its reference: only the server-side delete path clears it,
+    /// so a stale selection fails visibly instead of billing another model.
+    #[tokio::test]
+    async fn a_stale_selection_is_not_silently_replaced() {
+        let directory = tempfile::tempdir().unwrap();
+        let url = format!("sqlite://{}", directory.path().join("test.db").display());
+        let store = Store::connect(&url).await.unwrap();
+        store
+            .set_review_settings(ReviewSettings {
+                billing: ReviewBilling::Byok,
+                model_id: "adapter:removed-id".into(),
+            })
+            .await
+            .unwrap();
+        store
+            .clear_review_model_if_deleted("unrelated")
+            .await
+            .unwrap();
+        assert_eq!(
+            store.review_settings().await.unwrap().model_id,
+            "adapter:removed-id"
+        );
     }
 }

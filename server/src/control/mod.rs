@@ -237,6 +237,10 @@ pub fn api_router(service: ControlService) -> Router {
             get(settings::get_compaction).put(settings::update_compaction),
         )
         .route(
+            "/__byok-api__/api/settings/review",
+            get(settings::get_review).put(settings::update_review),
+        )
+        .route(
             "/__byok-api__/api/settings/system-prompt",
             get(settings::get_system_prompt).put(settings::update_system_prompt),
         )
