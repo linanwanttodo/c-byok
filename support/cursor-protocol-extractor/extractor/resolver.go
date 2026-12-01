@@ -401,6 +401,20 @@ func (resolver *TypeResolver) ResolveTypeName(ref string, contextPos int, contex
 	return "", false
 }
 
+// IsMessage 判断全限定类型名是否对应已提取的消息。
+func (resolver *TypeResolver) IsMessage(typeName string) bool {
+	if resolver == nil {
+		return false
+	}
+	_, shortName := parseTypeName(typeName)
+	for _, def := range resolver.byShort[shortName] {
+		if def.Kind == "message" && def.TypeName == typeName {
+			return true
+		}
+	}
+	return false
+}
+
 // fallbackTypeToken 从无法解析的引用生成合法类型占位名。
 func fallbackTypeToken(ref string) string {
 	token := strings.TrimSpace(ref)

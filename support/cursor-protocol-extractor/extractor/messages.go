@@ -167,6 +167,14 @@ func extractMessages(text string, moduleStarts []int) []Message {
 		})
 	}
 
+	// 形式五：protobuf-es v1 紧凑静态描述符，例如 static $(){return["BidiAppendRequest|...",Dep]}。
+	for _, msg := range extractCompactMessages(text, moduleStarts) {
+		if messageExists(msg.TypeName, msg.VarName) {
+			continue
+		}
+		messages = append(messages, msg)
+	}
+
 	return messages
 }
 
@@ -248,6 +256,23 @@ func extractFieldObjects(arrayText string) []string {
 	return objects
 }
 
+// parseJSInteger 解析压缩 JS 中的整数字面量,包括 1e3 这类指数写法。
+func parseJSInteger(token string) (int, bool) {
+	token = strings.TrimSpace(token)
+	if token == "" {
+		return 0, false
+	}
+	if strings.ContainsAny(token, "eE.") {
+		value, err := strconv.ParseFloat(token, 64)
+		if err != nil {
+			return 0, false
+		}
+		return int(value), true
+	}
+	value, err := strconv.Atoi(token)
+	return value, err == nil
+}
+
 // parseFieldObject 解析包含编号、名称、类型和修饰符的单个字段对象。
 func parseFieldObject(obj string) (*Field, error) {
 	// 提取字段编号。
@@ -255,7 +280,7 @@ func parseFieldObject(obj string) (*Field, error) {
 	if noMatch == nil {
 		return nil, errors.New("missing field no")
 	}
-	no, _ := strconv.Atoi(noMatch[1])
+	no, _ := parseJSInteger(noMatch[1])
 
 	// 提取字段名称。
 	nameMatch := nameRe.FindStringSubmatch(obj)
@@ -288,7 +313,7 @@ func parseFieldObject(obj string) (*Field, error) {
 	} else {
 		// 其余类型匹配普通 T 属性值。
 		if tMatch := tRe.FindStringSubmatch(obj); tMatch != nil {
-			if t, err := strconv.Atoi(tMatch[1]); err == nil {
+			if t, ok := parseJSInteger(tMatch[1]); ok {
 				field.T = t
 			} else {
 				field.T = tMatch[1]
@@ -320,7 +345,7 @@ func parseFieldObject(obj string) (*Field, error) {
 	if field.Kind == "map" {
 		// 提取 map 键类型。
 		if keyMatch := keyRe.FindStringSubmatch(obj); keyMatch != nil {
-			field.MapKey, _ = strconv.Atoi(keyMatch[1])
+			field.MapKey, _ = parseJSInteger(keyMatch[1])
 		}
 
 		// 提取 map 值类型，兼容属性顺序变化。
@@ -329,8 +354,10 @@ func parseFieldObject(obj string) (*Field, error) {
 			if kindMatch := mapValueKRe.FindStringSubmatch(valueObj); kindMatch != nil {
 				field.MapValueKind = kindMatch[1]
 			}
-			if tMatch := mapValueTRe.FindStringSubmatch(valueObj); tMatch != nil {
-				if t, err := strconv.Atoi(tMatch[1]); err == nil {
+			if enumMatch := enumTypeRe.FindStringSubmatch(valueObj); enumMatch != nil {
+				field.MapValueT = enumMatch[1]
+			} else if tMatch := mapValueTRe.FindStringSubmatch(valueObj); tMatch != nil {
+				if t, ok := parseJSInteger(tMatch[1]); ok {
 					field.MapValueT = t
 				} else {
 					field.MapValueT = tMatch[1]

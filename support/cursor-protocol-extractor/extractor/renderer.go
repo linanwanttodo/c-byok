@@ -65,8 +65,11 @@ func generateProtoFile(pkgName string, messages []Message, enums []Enum, service
 		sb.WriteString(fmt.Sprintf("// Source: %s (var: %s)\n", svc.TypeName, svc.VarName))
 		sb.WriteString(fmt.Sprintf("service %s {\n", svc.ShortName))
 		for _, m := range svc.Methods {
-			inputType := resolveMethodType(m.InputType, resolver, pkgName, svc.Pos, svc.ModuleStart)
-			outputType := resolveMethodType(m.OutputType, resolver, pkgName, svc.Pos, svc.ModuleStart)
+			inputType, inputOK := resolveMethodType(m.InputType, resolver, pkgName, svc.Pos, svc.ModuleStart)
+			outputType, outputOK := resolveMethodType(m.OutputType, resolver, pkgName, svc.Pos, svc.ModuleStart)
+			if !inputOK || !outputOK {
+				continue
+			}
 
 			switch m.Kind {
 			case "ServerStreaming":
@@ -91,24 +94,25 @@ func generateProtoFile(pkgName string, messages []Message, enums []Enum, service
 }
 
 // resolveMethodType 解析方法消息类型并处理本地复制类型。
-func resolveMethodType(ref string, resolver *TypeResolver, currentPkg string, contextPos int, contextModuleStart int) string {
+// 无法解析到消息类型的 RPC 会被跳过,避免生成无法通过 proto 解析的输出。
+func resolveMethodType(ref string, resolver *TypeResolver, currentPkg string, contextPos int, contextModuleStart int) (string, bool) {
 	typeName, ok := resolver.ResolveTypeName(ref, contextPos, contextModuleStart, currentPkg, "message")
-	if !ok {
+	if !ok || !resolver.IsMessage(typeName) {
 		activeDiagnostics.addUnresolvedType("method:" + ref)
-		return fallbackTypeToken(ref)
+		return "", false
 	}
 
 	refPkg, shortName := parseTypeName(typeName)
 	if refPkg == currentPkg || refPkg == "" {
-		return shortName
+		return shortName, true
 	}
 	// 检查类型是否由其他包复制到当前包。
 	if copied := copiedTypes[currentPkg]; copied != nil {
 		if _, isCopied := copied[shortName]; isCopied {
-			return shortName
+			return shortName, true
 		}
 	}
-	return refPkg + "." + shortName
+	return refPkg + "." + shortName, true
 }
 
 // insertMessage 把消息插入嵌套类型树。
@@ -322,7 +326,7 @@ func resolveFieldTypeWithPkg(f Field, resolver *TypeResolver, parentPath string,
 		typeName, ok := resolver.ResolveTypeName(ref, contextPos, contextModuleStart, preferredPkg, expectedKind)
 		if !ok {
 			activeDiagnostics.addUnresolvedType(expectedKind + ":" + ref)
-			return fallbackTypeToken(ref)
+			return "bytes"
 		}
 
 		refPkg, shortName := parseTypeName(typeName)

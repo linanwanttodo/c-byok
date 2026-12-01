@@ -190,3 +190,175 @@ func TestMergeMessagesPrefersPrimaryBundleAndKeepsSupplementalTypes(t *testing.T
 		t.Fatalf("supplemental-only type missing: %#v", merged)
 	}
 }
+
+// TestParseFieldObjectReadsExponentFieldNumber 验证 1e3 形式的字段编号。
+func TestParseFieldObjectReadsExponentFieldNumber(t *testing.T) {
+	field, err := parseFieldObject(`{no:1e3,name:"uploaded",kind:"message",T:W,oneof:"result"}`)
+	if err != nil {
+		t.Fatalf("parse exponent field number: %v", err)
+	}
+	if field.No != 1000 {
+		t.Fatalf("field no = %d, want 1000", field.No)
+	}
+}
+
+// TestParseMapFieldResolvesEnumValue 验证 map 值类型使用 getEnumType 时提取枚举符号。
+func TestParseMapFieldResolvesEnumValue(t *testing.T) {
+	field, err := parseFieldObject(`{no:4,name:"viewer_match_by_owner",kind:"map",K:9,V:{kind:"enum",T:v.getEnumType(wql)}}`)
+	if err != nil {
+		t.Fatalf("parse map enum value: %v", err)
+	}
+	if field.MapValueKind != "enum" || field.MapValueT != "wql" {
+		t.Fatalf("map value = %q/%v, want enum/wql", field.MapValueKind, field.MapValueT)
+	}
+}
+
+// TestBuildModuleStartsRecognizesNamedModules 验证新版命名模块边界。
+func TestBuildModuleStartsRecognizesNamedModules(t *testing.T) {
+	const bundle = `x=P({"agent_service_connectweb.js"(){"use strict";}, "other.js"(){var a=1}})`
+	starts := buildModuleStarts(bundle)
+	if len(starts) != 2 {
+		t.Fatalf("module starts = %d, want 2", len(starts))
+	}
+}
+
+// TestBundlePriorityOrdersMainBundlesFirst 验证主工作台 bundle 的合并优先级最高。
+func TestBundlePriorityOrdersMainBundlesFirst(t *testing.T) {
+	main := bundlePriority("/cursor/out/vs/workbench/workbench.desktop.main.js")
+	host := bundlePriority("/cursor/out/vs/workbench/api/node/extensionHostProcess.js")
+	extension := bundlePriority("/cursor/extensions/cursor-agent-exec/dist/main.js")
+	if !(main < host && host < extension) {
+		t.Fatalf("unexpected priorities: main=%d host=%d extension=%d", main, host, extension)
+	}
+}
+
+// compactDescriptorBundle 提供 protobuf-es v1 紧凑描述符的合成样本。
+const compactDescriptorBundle = `var t={100(t,r,e){"use strict";const i="aiserver.v1.";` +
+	`class B extends s.HL{static get runtime(){return 1}static $p(){return i}}` +
+	`var E=(0,s.QT)(r.proto3,i,"Kind",[[0,"KIND_UNSPECIFIED"],[1,"KIND_A"]]);` +
+	`class A extends B{static $(){return["BidiRequestId|1 request_id 9"]}}` +
+	`class C extends B{static $(){return["BidiAppendRequest|1 data 9|2 request_id #0|3 append_seqno 3|4 data_binary 12",A]}}` +
+	`class D extends B{static $(){return["BidiAppendResponse"]}}` +
+	`class F extends B{static $(){return["Thing|1 kind #1|2 name 9 result|3 tags 9*|4 opt 5?|5 attrs 9,#1|6 broken #9",A,E]}}}}`
+
+// TestExtractCompactDescriptorMessages 验证紧凑描述符解析消息、依赖与修饰符。
+func TestExtractCompactDescriptorMessages(t *testing.T) {
+	moduleStarts := buildModuleStarts(compactDescriptorBundle)
+	messages := extractMessages(compactDescriptorBundle, moduleStarts)
+
+	byName := make(map[string]Message, len(messages))
+	for _, message := range messages {
+		byName[message.TypeName] = message
+	}
+	if len(messages) != 4 {
+		t.Fatalf("extracted %d messages, want 4: %#v", len(messages), byName)
+	}
+
+	appendRequest, ok := byName["aiserver.v1.BidiAppendRequest"]
+	if !ok {
+		t.Fatal("missing aiserver.v1.BidiAppendRequest")
+	}
+	if appendRequest.Package != "aiserver.v1" || appendRequest.VarName != "C" {
+		t.Fatalf("unexpected BidiAppendRequest metadata: %#v", appendRequest)
+	}
+	if len(appendRequest.Fields) != 4 {
+		t.Fatalf("BidiAppendRequest fields = %d, want 4", len(appendRequest.Fields))
+	}
+	requestID := appendRequest.Fields[1]
+	if requestID.Name != "request_id" || requestID.Kind != "message" || requestID.T != "A" {
+		t.Fatalf("request_id field = %#v, want message ref A", requestID)
+	}
+	if _, ok := byName["aiserver.v1.BidiAppendResponse"]; !ok {
+		t.Fatal("missing aiserver.v1.BidiAppendResponse")
+	}
+
+	thing := byName["aiserver.v1.Thing"]
+	if len(thing.Fields) != 5 {
+		t.Fatalf("Thing fields = %d, want 5 (malformed ref skipped)", len(thing.Fields))
+	}
+	if thing.Fields[0].Kind != "enum" || thing.Fields[0].T != "E" {
+		t.Fatalf("kind field = %#v, want enum ref E", thing.Fields[0])
+	}
+	if thing.Fields[1].Oneof != "result" {
+		t.Fatalf("name field oneof = %q, want result", thing.Fields[1].Oneof)
+	}
+	if !thing.Fields[2].Repeated {
+		t.Fatalf("tags field should be repeated: %#v", thing.Fields[2])
+	}
+	if !thing.Fields[3].Opt {
+		t.Fatalf("opt field should be optional: %#v", thing.Fields[3])
+	}
+	attrs := thing.Fields[4]
+	if attrs.Kind != "map" || attrs.MapKey != 9 || attrs.MapValueKind != "enum" || attrs.MapValueT != "E" {
+		t.Fatalf("attrs field = %#v, want map<string, enum E>", attrs)
+	}
+}
+
+// TestExtractCompactDescriptorEnum 验证 QT 枚举声明解析。
+func TestExtractCompactDescriptorEnum(t *testing.T) {
+	moduleStarts := buildModuleStarts(compactDescriptorBundle)
+	enums := extractEnums(compactDescriptorBundle, moduleStarts)
+
+	if len(enums) != 1 {
+		t.Fatalf("extracted %d enums, want 1: %#v", len(enums), enums)
+	}
+	enum := enums[0]
+	if enum.TypeName != "aiserver.v1.Kind" || enum.VarName != "E" || enum.Package != "aiserver.v1" {
+		t.Fatalf("unexpected enum metadata: %#v", enum)
+	}
+	if len(enum.Values) != 2 || enum.Values[1].Name != "KIND_A" || enum.Values[1].No != 1 {
+		t.Fatalf("unexpected enum values: %#v", enum.Values)
+	}
+}
+
+// TestParseCompactFieldRejectsMalformedInput 验证非法字段不会产生无效类型。
+func TestParseCompactFieldRejectsMalformedInput(t *testing.T) {
+	ctx := newCompactContext(compactDescriptorBundle, buildModuleStarts(compactDescriptorBundle))
+	cases := []struct {
+		name    string
+		segment string
+		deps    []string
+	}{
+		{name: "missing type", segment: "1 name", deps: nil},
+		{name: "bad number", segment: "x name 9", deps: nil},
+		{name: "bad name", segment: "1 9bad 9", deps: nil},
+		{name: "ref out of range", segment: "1 name #3", deps: []string{"A"}},
+		{name: "bad scalar", segment: "1 name zz", deps: nil},
+		{name: "bad modifier", segment: "1 name 9 9bad", deps: nil},
+	}
+	for _, testCase := range cases {
+		if _, err := parseCompactField(testCase.segment, testCase.deps, ctx, 0); err == nil {
+			t.Fatalf("%s: expected error for %q", testCase.name, testCase.segment)
+		}
+	}
+}
+
+// TestParseCompactFieldReadsJSONNameAndTrailingModifier 验证 =jsonName 与尾随修饰符。
+func TestParseCompactFieldReadsJSONNameAndTrailingModifier(t *testing.T) {
+	ctx := newCompactContext(compactDescriptorBundle, buildModuleStarts(compactDescriptorBundle))
+
+	field, err := parseCompactField(`2 display_name 9? =displayName`, nil, ctx, 0)
+	if err != nil {
+		t.Fatalf("parse optional field: %v", err)
+	}
+	if field.Name != "display_name" || !field.Opt || field.No != 2 {
+		t.Fatalf("unexpected field: %#v", field)
+	}
+
+	field, err = parseCompactField(`3 items #0*`, []string{"A"}, ctx, 0)
+	if err != nil {
+		t.Fatalf("parse repeated ref: %v", err)
+	}
+	if !field.Repeated || field.Kind != "message" || field.T != "A" {
+		t.Fatalf("unexpected repeated ref: %#v", field)
+	}
+}
+
+// TestBuildModuleStartsRecognizesMethodShorthand 验证对象方法简写模块边界。
+func TestBuildModuleStartsRecognizesMethodShorthand(t *testing.T) {
+	const bundle = `var t={8055(t){var a=1},1607(t,r,e){"use strict";var b=2}}`
+	starts := buildModuleStarts(bundle)
+	if len(starts) != 2 {
+		t.Fatalf("module starts = %d, want 2", len(starts))
+	}
+}

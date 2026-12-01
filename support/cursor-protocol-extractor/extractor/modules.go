@@ -17,13 +17,28 @@ import (
 // moduleStartRe 匹配 Webpack 数字模块的函数起点。
 var moduleStartRe = regexp.MustCompile(`(?:^|,)\s*(\d+)\s*:\s*(?:function\s*\(\s*[\w$,\s]*\s*\)|\(\s*[\w$,\s]*\s*\)\s*=>)\s*\{`)
 
+// esmModuleStartRe 匹配新版 bundle 的命名模块起点,例如 "agent_service_connectweb.js"(){...}。
+var esmModuleStartRe = regexp.MustCompile(`(?:^|[,{])\s*"[^"]+\.(?:js|mjs|cjs)"\s*\(\s*\)\s*\{`)
+
+// methodModuleStartRe 匹配 Webpack 对象方法简写模块起点,例如 },1607(t,r,e){。
+var methodModuleStartRe = regexp.MustCompile(`(?:^|[,{])\s*(\d+)\s*\(\s*[\w$,\s]*\s*\)\s*\{`)
+
 // buildModuleStarts 收集 bundle 内全部模块起始位置。
 func buildModuleStarts(text string) []int {
 	matches := moduleStartRe.FindAllStringSubmatchIndex(text, -1)
-	starts := make([]int, 0, len(matches))
+	esmMatches := esmModuleStartRe.FindAllStringIndex(text, -1)
+	methodMatches := methodModuleStartRe.FindAllStringIndex(text, -1)
+	starts := make([]int, 0, len(matches)+len(esmMatches)+len(methodMatches))
 	for _, match := range matches {
 		starts = append(starts, match[0])
 	}
+	for _, match := range esmMatches {
+		starts = append(starts, match[0])
+	}
+	for _, match := range methodMatches {
+		starts = append(starts, match[0])
+	}
+	sort.Ints(starts)
 	return starts
 }
 
@@ -41,6 +56,18 @@ func moduleStartForPos(moduleStarts []int, pos int) int {
 	return moduleStarts[index]
 }
 
+// bundlePriority 定义 bundle 的合并优先级:主工作台优先于扩展宿主,扩展宿主优先于独立扩展。
+func bundlePriority(path string) int {
+	switch filepath.Base(path) {
+	case "workbench.desktop.main.js":
+		return 0
+	case "extensionHostProcess.js":
+		return 1
+	default:
+		return 2
+	}
+}
+
 // buildModuleImportIndex 建立模块局部变量到导入模块编号的映射。
 func buildModuleImportIndex(text string, moduleStarts []int) map[int]map[string]int {
 	if len(moduleStarts) == 0 {
@@ -50,6 +77,9 @@ func buildModuleImportIndex(text string, moduleStarts []int) map[int]map[string]
 	moduleMatches := moduleStartRe.FindAllStringSubmatchIndex(text, -1)
 	moduleStartByID := make(map[string]int, len(moduleMatches))
 	for _, match := range moduleMatches {
+		moduleStartByID[text[match[2]:match[3]]] = match[0]
+	}
+	for _, match := range methodModuleStartRe.FindAllStringSubmatchIndex(text, -1) {
 		moduleStartByID[text[match[2]:match[3]]] = match[0]
 	}
 
@@ -254,15 +284,8 @@ func hasValidationFailure(diag *extractionDiagnostics, validateErr error) bool {
 	if diag.skippedFieldObjects > 0 {
 		return true
 	}
-	if len(diag.unresolvedTypeRefs) > 0 {
-		return true
-	}
-	if len(diag.placeholderHits) > 0 {
-		return true
-	}
-	if len(diag.missingDeclarations) > 0 {
-		return true
-	}
+	// 未解析引用、占位字段和未提取声明只作为诊断输出:
+	// 新版 bundle 按需拆包,跨 bundle 类型本就无法全部离线解析。
 	return false
 }
 

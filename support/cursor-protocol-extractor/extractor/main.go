@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"sort"
 )
 
 // inputPaths 支持命令行重复传入 bundle 路径。
@@ -80,6 +81,15 @@ func main() {
 	if *outputDir == "" {
 		bailIf(fmt.Errorf("-output is required; use scripts/extract.sh to update protocols/cursor"))
 	}
+
+	// 临时文件会丢失原始名称,必须在复制前按 bundle 优先级排序,保证同名类型取主工作台定义。
+	sort.SliceStable(inputs, func(i, j int) bool {
+		left, right := bundlePriority(inputs[i]), bundlePriority(inputs[j])
+		if left != right {
+			return left < right
+		}
+		return inputs[i] < inputs[j]
+	})
 
 	// 复制到临时文件后再格式化，避免修改 Cursor 安装目录。
 	fmt.Printf("Copying %d source bundle(s) to temp directory...\n", len(inputs))

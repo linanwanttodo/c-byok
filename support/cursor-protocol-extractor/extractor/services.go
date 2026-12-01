@@ -3,7 +3,6 @@ package main
 
 import (
 	"regexp"
-	"strconv"
 )
 
 // extractEnums 从旧式和工厂式声明中提取枚举。
@@ -69,6 +68,14 @@ func extractEnums(text string, moduleStarts []int) []Enum {
 			Pos:         match[0],
 			ModuleStart: moduleStartForPos(moduleStarts, match[0]),
 		})
+	}
+
+	// 形式三：protobuf-es v1 的 QT 紧凑枚举声明，例如 (0,s.QT)(proto3,"pkg.","Name",[[0,"X"]])。
+	for _, enum := range extractCompactEnums(text, moduleStarts) {
+		if enumExists(enum.TypeName, enum.VarName) {
+			continue
+		}
+		enums = append(enums, enum)
 	}
 
 	return enums
@@ -178,11 +185,11 @@ func extractEnumValues(text string, start int) []EnumValue {
 	arrayText := text[start:end]
 
 	var values []EnumValue
-	valueRe := regexp.MustCompile(`\{\s*no:\s*(\d+)\s*,\s*name:\s*"([^"]+)"`)
+	valueRe := regexp.MustCompile(`\{\s*no:\s*(\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)\s*,\s*name:\s*"([^"]+)"`)
 
 	matches := valueRe.FindAllStringSubmatch(arrayText, -1)
 	for _, m := range matches {
-		no, _ := strconv.Atoi(m[1])
+		no, _ := parseJSInteger(m[1])
 		values = append(values, EnumValue{No: no, Name: m[2]})
 	}
 

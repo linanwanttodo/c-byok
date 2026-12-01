@@ -106,15 +106,15 @@ var activeDiagnostics *extractionDiagnostics
 
 // 字段解析正则覆盖压缩 bundle 的各类声明形式。
 var (
-	noRe                    = regexp.MustCompile(`(?:^|[,{]\s*)no:\s*(\d+)`)
+	noRe                    = regexp.MustCompile(`(?:^|[,{]\s*)no:\s*(\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)`)
 	nameRe                  = regexp.MustCompile(`(?:^|[,{]\s*)name:\s*["']([^"']+)["']`)
 	kindRe                  = regexp.MustCompile(`(?:^|[,{]\s*)kind:\s*["']([^"']+)["']`)
-	enumTypeRe              = regexp.MustCompile(`[,\s]T:\s*[\w$.]+\.getEnumType\s*\(\s*([\w$.]+)\s*\)`)
+	enumTypeRe              = regexp.MustCompile(`[,\s]T:\s*(?:[\w$.]+\.)?getEnumType\s*\(\s*([\w$.]+)\s*\)`)
 	tRe                     = regexp.MustCompile(`[,\s]T:\s*([\w$.]+)`)
 	oneofRe                 = regexp.MustCompile(`oneof:\s*["']([^"']+)["']`)
 	repeatedRe              = regexp.MustCompile(`repeated:\s*(!0|true)`)
 	optRe                   = regexp.MustCompile(`opt:\s*(!0|true)`)
-	keyRe                   = regexp.MustCompile(`[,\s]K:\s*(\d+)`)
+	keyRe                   = regexp.MustCompile(`[,\s]K:\s*(\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)`)
 	mapValueRe              = regexp.MustCompile(`V:\s*\{([^}]*)\}`)
 	mapValueKRe             = regexp.MustCompile(`(?:^|[,{]\s*)kind:\s*["'](\w+)["']`)
 	mapValueTRe             = regexp.MustCompile(`[,\s]T:\s*([\w$.]+)`)
