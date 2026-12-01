@@ -160,22 +160,31 @@ pub fn decode(request: &ai::BidiAppendRequest) -> Result<DecodedAppend> {
         .map(|id| id.request_id.as_str())
         .filter(|id| !id.is_empty())
         .ok_or_else(|| Error::Protocol("BidiAppend request_id is required".into()))?;
-    if !request.data_binary.is_empty() {
-        return Err(Error::Protocol(
-            "BidiAppend data_binary is not part of the captured protocol".into(),
-        ));
-    }
-    if request.data.is_empty() {
-        return Err(Error::Protocol(
-            "BidiAppend contains no AgentClientMessage".into(),
-        ));
-    }
-    let payload = hex::decode(&request.data)
-        .map_err(|error| Error::Protocol(format!("invalid BidiAppend hex: {error}")))?;
+    // Cursor selects the append wire encoding with its gate: binary appends use
+    // `data_binary`, hex appends use `data`. Both carry the same serialized
+    // AgentClientMessage.
+    let message = match (request.data.is_empty(), request.data_binary.is_empty()) {
+        (true, false) => agent::AgentClientMessage::decode(request.data_binary.as_slice())?,
+        (false, true) => {
+            let payload = hex::decode(&request.data)
+                .map_err(|error| Error::Protocol(format!("invalid BidiAppend hex: {error}")))?;
+            agent::AgentClientMessage::decode(payload.as_slice())?
+        }
+        (true, true) => {
+            return Err(Error::Protocol(
+                "BidiAppend contains no AgentClientMessage".into(),
+            ));
+        }
+        (false, false) => {
+            return Err(Error::Protocol(
+                "BidiAppend contains both data and data_binary".into(),
+            ));
+        }
+    };
     Ok(DecodedAppend {
         request_id: request_id.into(),
         seqno: request.append_seqno,
-        message: agent::AgentClientMessage::decode(payload.as_slice())?,
+        message,
     })
 }
 
@@ -208,4 +217,46 @@ pub async fn append(
         })
         .await?;
     Ok(ai::BidiAppendResponse {})
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn request(data: &str, data_binary: Vec<u8>) -> ai::BidiAppendRequest {
+        ai::BidiAppendRequest {
+            request_id: Some(ai::BidiRequestId {
+                request_id: "req".into(),
+            }),
+            append_seqno: 3,
+            data: data.into(),
+            data_binary,
+        }
+    }
+
+    #[test]
+    fn decodes_binary_and_hex_appends() {
+        let message = agent::AgentClientMessage {
+            message: Some(agent::agent_client_message::Message::ClientHeartbeat(
+                agent::ClientHeartbeat {},
+            )),
+        };
+        let binary = message.encode_to_vec();
+        let hex_payload = hex::encode(&binary);
+
+        assert_eq!(decode(&request("", binary.clone())).unwrap().message, message);
+        assert_eq!(decode(&request(&hex_payload, Vec::new())).unwrap().message, message);
+    }
+
+    #[test]
+    fn rejects_missing_or_ambiguous_encoding() {
+        assert!(decode(&request("", Vec::new())).is_err());
+        let binary = agent::AgentClientMessage {
+            message: Some(agent::agent_client_message::Message::ClientHeartbeat(
+                agent::ClientHeartbeat {},
+            )),
+        }
+        .encode_to_vec();
+        assert!(decode(&request(&hex::encode(&binary), binary)).is_err());
+    }
 }
