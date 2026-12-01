@@ -7,51 +7,397 @@ import "google/protobuf/empty.proto";
 option go_package = "github.com/leookun/cursor-byok/cursor-proto/gen/anyrun/v1;anyrunv1";
 
 // Copied from: local:anyrun.v1.AllowedDomain (var: kt)
+
+// Copied from: local:anyrun.v1.AllowedTcpDestination (var: wt)
+
+// Copied from: local:anyrun.v1.AntiAffinityTags (var: it)
+
+// Copied from: local:anyrun.v1.AnygressLocalPodDenyRules (var: st)
+
+// Copied from: local:anyrun.v1.AnygressPerPodDenyRules (var: rt)
+
+// Copied from: local:anyrun.v1.AnygressPodDenyRule (var: tt)
+
+// Copied from: local:anyrun.v1.AnygressPodDenyRuleList (var: nt)
+
+// Copied from: local:anyrun.v1.AttachProcessRequest (var: q)
+
+// Copied from: local:anyrun.v1.BlobStorageFormat (var: A)
+
+// Copied from: local:anyrun.v1.Build (var: ct)
+
+// Copied from: local:anyrun.v1.BuildStatusLine (var: xau)
+
+// Copied from: local:anyrun.v1.BuildStepStarted (var: Eau)
+
+// Copied from: local:anyrun.v1.CaptureErrorTag (var: u)
+
+// Copied from: local:anyrun.v1.CaptureErrorType (var: l)
+
+// Copied from: local:anyrun.v1.CaptureFailureDetails (var: Fe)
+
+// Copied from: local:anyrun.v1.CloneCompleted (var: Lau)
+
+// Copied from: local:anyrun.v1.ClonePurpose (var: Pkn)
+
+// Copied from: local:anyrun.v1.CloneStarted (var: Pau)
+
+// Copied from: local:anyrun.v1.ContainerRuntime (var: g)
+
+// Copied from: local:anyrun.v1.ContainerWaitFailure (var: Gau)
+
+// Copied from: local:anyrun.v1.CreateProcessRequest (var: M)
+
+// Copied from: local:anyrun.v1.CreateProcessResponse (var: L)
+
+// Copied from: local:anyrun.v1.DaemonCommandHandlerPersistentState (var: jt)
+
+// Copied from: local:anyrun.v1.DaemonPod (var: Tn)
+
+// Copied from: local:anyrun.v1.DefaultPortConfig (var: Ue)
+
+// Copied from: local:anyrun.v1.DevContainerConfig (var: mt)
+
+// Copied from: local:anyrun.v1.DevContainerEnv (var: at)
+
+// Copied from: local:anyrun.v1.DevContainerExecCommand (var: xe)
+
+// Copied from: local:anyrun.v1.DevContainerSpec (var: ot)
+
+// Copied from: local:anyrun.v1.DirectoryEntry (var: oe)
+
+// Copied from: local:anyrun.v1.DiskUsage (var: Ve)
+
+// Copied from: local:anyrun.v1.DockerArchiveImage (var: ut)
+
+// Copied from: local:anyrun.v1.DockerBuildConfig (var: ft)
+
+// Copied from: local:anyrun.v1.DockerBuildFailure (var: Kau)
+
+// Copied from: local:anyrun.v1.DockerBuildResult (var: At)
+
+// Copied from: local:anyrun.v1.DockerBuildSecretEntry (var: pt)
+
+// Copied from: local:anyrun.v1.DockerContainerPersistentState (var: Wt)
+
+// Copied from: local:anyrun.v1.DockerDevContainerPersistentState (var: Kt)
+
+// Copied from: local:anyrun.v1.DockerImageBuildEvent (var: _t)
+
+// Copied from: local:anyrun.v1.DockerImageRef (var: ht)
+
+// Copied from: local:anyrun.v1.DrainingReason (var: m)
+
+// Copied from: local:anyrun.v1.EgressPolicy (var: Tt)
+
+// Copied from: local:anyrun.v1.EgressRestricted (var: yt)
+
+// Copied from: local:anyrun.v1.EntryType (var: o)
+
+// Copied from: local:anyrun.v1.EnvironmentBuildBootInfo (var: SLs)
+
+// Copied from: local:anyrun.v1.EnvironmentBuildResolution (var: O3t)
+
+// Copied from: local:anyrun.v1.ExternalSnapshot (var: lt)
+
+// Copied from: local:anyrun.v1.FeatureExitCode (var: _Ls)
+
+// Copied from: local:anyrun.v1.FeatureOutput (var: Lkn)
+
+// Copied from: local:anyrun.v1.FirecrackerVersion (var: h)
+
+// Copied from: local:anyrun.v1.GetProcessStatusRequest (var: Q)
+
+// Copied from: local:anyrun.v1.GetProcessStatusResponse (var: G)
+
+// Copied from: local:anyrun.v1.GitCheckoutFailure (var: Yau)
+
+// Copied from: local:anyrun.v1.GitCloneFailure (var: Qau)
+
+// Copied from: local:anyrun.v1.GitCloneFailureCategory (var: Uau)
+
+// Copied from: local:anyrun.v1.GitRepoSourceReference (var: We)
+
+// Copied from: local:anyrun.v1.HttpHealthCheck (var: $)
+
+// Copied from: local:anyrun.v1.HydrationProgress (var: kau)
+
+// Copied from: local:anyrun.v1.ImageMetadata (var: qe)
+
+// Copied from: local:anyrun.v1.ImagePullCompleted (var: Dau)
+
+// Copied from: local:anyrun.v1.ImagePullFailure (var: Zau)
+
+// Copied from: local:anyrun.v1.ImagePullFailureCategory (var: $au)
+
+// Copied from: local:anyrun.v1.ImagePullLayerUpdate (var: Iau)
+
+// Copied from: local:anyrun.v1.ImagePullStarted (var: Aau)
+
+// Copied from: local:anyrun.v1.ImagePullStatusUpdate (var: Rau)
+
+// Copied from: local:anyrun.v1.InlineBuild (var: dt)
+
+// Copied from: local:anyrun.v1.InstallCommand (var: Mau)
+
+// Copied from: local:anyrun.v1.InstallCommandFailure (var: qau)
+
+// Copied from: local:anyrun.v1.InternalBuildMessage (var: Tau)
+
+// Copied from: local:anyrun.v1.InvalidImageUserFailure (var: De)
+
+// Copied from: local:anyrun.v1.IsoDevContainerMetadata (var: qt)
+
+// Copied from: local:anyrun.v1.IsoEnvBalloonConfig (var: Vt)
+
+// Copied from: local:anyrun.v1.IsoEnvConfig (var: Yt)
+
+// Copied from: local:anyrun.v1.IsoEnvExtraDriveConfig (var: Ht)
+
+// Copied from: local:anyrun.v1.IsoEnvExtraDrivePurpose (var: E)
+
+// Copied from: local:anyrun.v1.LifecycleProcessExited (var: _au)
+
+// Copied from: local:anyrun.v1.LifecycleProcessRestarted (var: bau)
+
+// Copied from: local:anyrun.v1.ListDirectoryRequest (var: re)
+
+// Copied from: local:anyrun.v1.ListDirectoryResponse (var: se)
+
+// Copied from: local:anyrun.v1.ListProcessesRequest (var: Y)
+
+// Copied from: local:anyrun.v1.ListProcessesResponse (var: W)
+
+// Copied from: local:anyrun.v1.ListedProcess (var: K)
+
+// Copied from: local:anyrun.v1.LocalDirectoryReference (var: je)
+
+// Copied from: local:anyrun.v1.MemoryUsage (var: Ye)
+
+// Copied from: local:anyrun.v1.MultiSourceEntry (var: Ze)
+
+// Copied from: local:anyrun.v1.MultiSourceReference (var: et)
+
+// Copied from: local:anyrun.v1.NetworkInfo (var: Xt)
+
+// Copied from: local:anyrun.v1.NoopSourceReference (var: $e)
+
+// Copied from: local:anyrun.v1.PersistedDevContainerConfig (var: Lt)
+
+// Copied from: local:anyrun.v1.PersistedDriveDescriptor (var: Ft)
+
+// Copied from: local:anyrun.v1.PersistedEnvVar (var: Mt)
+
+// Copied from: local:anyrun.v1.PersistedExternalSnapshot (var: bt)
+
+// Copied from: local:anyrun.v1.PersistedFileDriveDescriptor (var: Dt)
+
+// Copied from: local:anyrun.v1.PersistedGitRepoSource (var: vt)
+
+// Copied from: local:anyrun.v1.PersistedLazyCheckpointSource (var: xt)
+
+// Copied from: local:anyrun.v1.PersistedLazySnapshotSource (var: Ut)
+
+// Copied from: local:anyrun.v1.PersistedLazySquashfsDriveDescriptor (var: Ot)
+
+// Copied from: local:anyrun.v1.PersistedLocalRepoSource (var: Jt)
+
+// Copied from: local:anyrun.v1.PersistedMultiSource (var: Pt)
+
+// Copied from: local:anyrun.v1.PersistedMultiSourceEntry (var: Rt)
+
+// Copied from: local:anyrun.v1.PersistedNoopSource (var: Nt)
+
+// Copied from: local:anyrun.v1.PersistedTarGzipUrlSource (var: Ct)
+
+// Copied from: local:anyrun.v1.PersistedTarRepoSource (var: Bt)
+
+// Copied from: local:anyrun.v1.PersistedWritableUblkDriveDescriptor (var: Gt)
+
+// Copied from: local:anyrun.v1.PersistedZeroBlockSource (var: Qt)
+
+// Copied from: local:anyrun.v1.Pod (var: rn)
+
+// Copied from: local:anyrun.v1.PodCollection (var: sn)
+
+// Copied from: local:anyrun.v1.PodCreatingPhase (var: Bau)
+
+// Copied from: local:anyrun.v1.PodCreatingStatus (var: jau)
+
+// Copied from: local:anyrun.v1.PodDiskUsage (var: U)
+
+// Copied from: local:anyrun.v1.PodErrorEvent (var: Cau)
+
+// Copied from: local:anyrun.v1.PodEvent (var: rDi)
+
+// Copied from: local:anyrun.v1.PodFailedStatus (var: Hau)
+
+// Copied from: local:anyrun.v1.PodFailureDetails (var: Vau)
+
+// Copied from: local:anyrun.v1.PodFilter (var: an)
+
+// Copied from: local:anyrun.v1.PodIdentity (var: vau)
+
+// Copied from: local:anyrun.v1.PodMemoryBreakdown (var: O)
+
+// Copied from: local:anyrun.v1.PodMeshLink (var: nn)
+
+// Copied from: local:anyrun.v1.PodMetricsSample (var: D)
+
+// Copied from: local:anyrun.v1.PodPorts (var: Zt)
+
+// Copied from: local:anyrun.v1.PodRunningStatus (var: Wau)
+
+// Copied from: local:anyrun.v1.PodStartCacheSource (var: S)
+
+// Copied from: local:anyrun.v1.PodStatus (var: wLs)
+
+// Copied from: local:anyrun.v1.PodTerminatedStatus (var: zau)
+
+// Copied from: local:anyrun.v1.PodUpdate (var: on)
+
+// Copied from: local:anyrun.v1.PortDefinition (var: Oe)
+
+// Copied from: local:anyrun.v1.PortState (var: en)
+
+// Copied from: local:anyrun.v1.PrivateWorkerWaitReason (var: bBe)
+
+// Copied from: local:anyrun.v1.ProcessEvent (var: z)
+
+// Copied from: local:anyrun.v1.ProcessExited (var: te)
+
+// Copied from: local:anyrun.v1.ProcessRestarted (var: ne)
+
+// Copied from: local:anyrun.v1.ProcessSupervision (var: j)
+
+// Copied from: local:anyrun.v1.ProgressDetail (var: yLs)
+
+// Copied from: local:anyrun.v1.ReadBinaryFileRequest (var: me)
+
+// Copied from: local:anyrun.v1.ReadBinaryFileResponse (var: ce)
+
+// Copied from: local:anyrun.v1.ReadTextFileRequest (var: ie)
+
+// Copied from: local:anyrun.v1.ReadTextFileResponse (var: ae)
+
+// Copied from: local:anyrun.v1.RegistryCredentials (var: gt)
+
+// Copied from: local:anyrun.v1.ResourceLimits (var: Ge)
+
+// Copied from: local:anyrun.v1.ResourceRequests (var: Qe)
+
+// Copied from: local:anyrun.v1.RestartBackoff (var: X)
+
+// Copied from: local:anyrun.v1.RestartPolicy (var: r)
+
+// Copied from: local:anyrun.v1.RestartReason (var: gau)
+
+// Copied from: local:anyrun.v1.RootArchiveCompressionAlgorithm (var: T)
+
+// Copied from: local:anyrun.v1.RootArchiveFormat (var: _)
+
+// Copied from: local:anyrun.v1.RootArchivePayloadSummary (var: St)
+
+// Copied from: local:anyrun.v1.RuntimeStatePersistentState (var: zt)
+
+// Copied from: local:anyrun.v1.ScmConfig (var: Et)
+
+// Copied from: local:anyrun.v1.Snapshot (var: yn)
+
+// Copied from: local:anyrun.v1.SnapshotCategory (var: C)
+
+// Copied from: local:anyrun.v1.SnapshotCollection (var: kn)
+
+// Copied from: local:anyrun.v1.SnapshotDriveArtifactFile (var: Sn)
+
+// Copied from: local:anyrun.v1.SnapshotExtraDriveFile (var: En)
+
+// Copied from: local:anyrun.v1.SnapshotFileChunk (var: wn)
+
+// Copied from: local:anyrun.v1.SnapshotMemoryCell (var: vn)
+
+// Copied from: local:anyrun.v1.SnapshotMemoryCellAttributes (var: Bn)
+
+// Copied from: local:anyrun.v1.SnapshotMemoryHashAlgorithm (var: N)
+
+// Copied from: local:anyrun.v1.SnapshotMemoryPrefetchHint (var: Jn)
+
+// Copied from: local:anyrun.v1.SnapshotState (var: kLs)
+
+// Copied from: local:anyrun.v1.SnapshotUsageStats (var: He)
+
+// Copied from: local:anyrun.v1.SnapshotVmSnapshotV1Metadata (var: In)
+
+// Copied from: local:anyrun.v1.SnapshotVmSnapshotV2Metadata (var: Cn)
+
+// Copied from: local:anyrun.v1.SpanEnded (var: Sau)
+
+// Copied from: local:anyrun.v1.SpanStarted (var: yau)
+
+// Copied from: local:anyrun.v1.StderrData (var: ee)
+
+// Copied from: local:anyrun.v1.StdoutData (var: Z)
+
+// Copied from: local:anyrun.v1.StreamMetricsRequest (var: F)
+
+// Copied from: local:anyrun.v1.TarGzipUrlSourceReference (var: Xe)
+
+// Copied from: local:anyrun.v1.TarRepoSourceReference (var: ze)
+
+// Copied from: local:anyrun.v1.TopProcess (var: x)
+
+// Copied from: local:anyrun.v1.UploadPriority (var: c)
+
+// Copied from: local:anyrun.v1.V4RootArchiveOptions (var: It)
+
+// Copied from: local:anyrun.v1.WaitingForWorkerStatus (var: wau)
+
+// Copied from: local:anyrun.v1.WarmForkMode (var: Oau)
+
+// Copied from: local:anyrun.v1.WorkspaceConfig (var: $t)
+
+// Copied from: local:anyrun.v1.WorkspaceGitSetupMode (var: Nau)
+
+// Copied from: local:anyrun.v1.WritableFilesystem (var: w)
+
+// Copied from: local:anyrun.v1.WriteBinaryFileRequest (var: de)
+
+// Copied from: local:anyrun.v1.WriteBinaryFileResponse (var: pe)
+
+// Copied from: local:anyrun.v1.WriteTextFileRequest (var: le)
+
+// Copied from: local:anyrun.v1.WriteTextFileResponse (var: ue)
+
+
 message AllowedDomain {
   string domain = 1;
 }
-
-// Copied from: local:anyrun.v1.AllowedTcpDestination (var: wt)
 message AllowedTcpDestination {
   string cidr = 1;
   uint32 port = 2;
 }
-
-// Copied from: local:anyrun.v1.AntiAffinityTags (var: it)
 message AntiAffinityTags {
   repeated string tags = 1;
 }
-
-// Copied from: local:anyrun.v1.AnygressLocalPodDenyRules (var: st)
 message AnygressLocalPodDenyRules {
   uint32 version = 1;
   string pod_id = 2;
   AnygressPerPodDenyRules deny_rules = 3;
 }
-
-// Copied from: local:anyrun.v1.AnygressPerPodDenyRules (var: rt)
 message AnygressPerPodDenyRules {
   map<string, AnygressPodDenyRuleList> denies = 1;
 }
-
-// Copied from: local:anyrun.v1.AnygressPodDenyRule (var: tt)
 message AnygressPodDenyRule {
   string verb = 1;
   string path = 2;
 }
-
-// Copied from: local:anyrun.v1.AnygressPodDenyRuleList (var: nt)
 message AnygressPodDenyRuleList {
   repeated AnygressPodDenyRule rules = 1;
 }
-
-// Copied from: local:anyrun.v1.AttachProcessRequest (var: q)
 message AttachProcessRequest {
   int64 pid = 1;
   optional string last_event_id = 2;
 }
-
-// Copied from: local:anyrun.v1.BlobStorageFormat (var: A)
 enum BlobStorageFormat {
   BLOB_STORAGE_FORMAT_LEGACY_UNSPECIFIED = 0;
   BLOB_STORAGE_FORMAT_V1 = 1;
@@ -62,42 +408,30 @@ enum BlobStorageFormat {
   BLOB_STORAGE_FORMAT_VM_SNAPSHOT_V2 = 6;
   BLOB_STORAGE_FORMAT_V4 = 7;
 }
-
-// Copied from: local:anyrun.v1.Build (var: ct)
 message Build {
   string dockerfile = 1;
   string context = 2;
 }
-
-// Copied from: local:anyrun.v1.BuildStatusLine (var: xau)
 message BuildStatusLine {
   uint32 stream_id = 1;
   string timestamp = 2;
   string content = 3;
 }
-
-// Copied from: local:anyrun.v1.BuildStepStarted (var: Eau)
 message BuildStepStarted {
   uint32 stream_id = 1;
   uint32 step = 2;
   uint32 total_steps = 3;
   string command = 4;
 }
-
-// Copied from: local:anyrun.v1.CaptureErrorTag (var: u)
 enum CaptureErrorTag {
   CAPTURE_ERROR_TAG_UNSPECIFIED = 0;
   CAPTURE_ERROR_TAG_INVALID_IMAGE_USER = 1;
 }
-
-// Copied from: local:anyrun.v1.CaptureErrorType (var: l)
 enum CaptureErrorType {
   CAPTURE_ERROR_TYPE_UNSPECIFIED = 0;
   CAPTURE_ERROR_TYPE_SYSTEM = 1;
   CAPTURE_ERROR_TYPE_USER = 2;
 }
-
-// Copied from: local:anyrun.v1.CaptureFailureDetails (var: Fe)
 message CaptureFailureDetails {
   CaptureErrorType error_type = 1;
   CaptureErrorTag error_tag = 2;
@@ -106,38 +440,26 @@ message CaptureFailureDetails {
     InvalidImageUserFailure invalid_image_user = 3;
   }
 }
-
-// Copied from: local:anyrun.v1.CloneCompleted (var: Lau)
 message CloneCompleted {
   ClonePurpose purpose = 1;
 }
-
-// Copied from: local:anyrun.v1.ClonePurpose (var: Pkn)
 enum ClonePurpose {
   CLONE_PURPOSE_UNSPECIFIED = 0;
   CLONE_PURPOSE_DOCKER_BUILD = 1;
   CLONE_PURPOSE_WORKSPACE_SETUP = 2;
 }
-
-// Copied from: local:anyrun.v1.CloneStarted (var: Pau)
 message CloneStarted {
   ClonePurpose purpose = 1;
 }
-
-// Copied from: local:anyrun.v1.ContainerRuntime (var: g)
 enum ContainerRuntime {
   CONTAINER_RUNTIME_DOCKERD_UNSPECIFIED = 0;
   CONTAINER_RUNTIME_ISOD_RUNC = 1;
   CONTAINER_RUNTIME_WINDOWS_GUEST = 2;
 }
-
-// Copied from: local:anyrun.v1.ContainerWaitFailure (var: Gau)
 message ContainerWaitFailure {
   int64 exit_code = 1;
   string message = 2;
 }
-
-// Copied from: local:anyrun.v1.CreateProcessRequest (var: M)
 message CreateProcessRequest {
   repeated string command = 1;
   string user = 2;
@@ -147,21 +469,15 @@ message CreateProcessRequest {
   optional ProcessSupervision supervision = 6;
   optional ProcessSupervision durable_supervision = 7;
 }
-
-// Copied from: local:anyrun.v1.CreateProcessResponse (var: L)
 message CreateProcessResponse {
   int64 pid = 1;
   bool reused_existing_pid = 2;
   optional int64 process_pid = 3;
 }
-
-// Copied from: local:anyrun.v1.DaemonCommandHandlerPersistentState (var: jt)
 message DaemonCommandHandlerPersistentState {
   int64 vpid = 1;
   optional string last_event_id = 2;
 }
-
-// Copied from: local:anyrun.v1.DaemonPod (var: Tn)
 message DaemonPod {
   PodStatus status = 2;
   optional uint32 internal_proxy_port = 3;
@@ -171,8 +487,6 @@ message DaemonPod {
   optional PodStartCacheSource started_from_cache_source = 6;
   optional uint64 started_from_checkpoint_creation_timestamp = 7;
 }
-
-// Copied from: local:anyrun.v1.DefaultPortConfig (var: Ue)
 message DefaultPortConfig {
   oneof authentication {
     google.protobuf.Empty open = 3;
@@ -183,8 +497,6 @@ message DefaultPortConfig {
     google.protobuf.Empty private = 2;
   }
 }
-
-// Copied from: local:anyrun.v1.DevContainerConfig (var: mt)
 message DevContainerConfig {
   // Copied from: local:anyrun.v1.DevContainerConfig.RegistryReferenceAlias (var: y)
   enum RegistryReferenceAlias {
@@ -237,8 +549,6 @@ message DevContainerConfig {
     string workdir_relative_path = 18;
   }
 }
-
-// Copied from: local:anyrun.v1.DevContainerEnv (var: at)
 message DevContainerEnv {
   string name = 1;
   optional string value_hash = 4;
@@ -247,8 +557,6 @@ message DevContainerEnv {
     string encrypted = 3;
   }
 }
-
-// Copied from: local:anyrun.v1.DevContainerExecCommand (var: xe)
 message DevContainerExecCommand {
   string name = 1;
   optional string user = 2;
@@ -262,8 +570,6 @@ message DevContainerExecCommand {
   bool ignore_failure_for_install_health = 10;
   optional ProcessSupervision durable_supervision = 11;
 }
-
-// Copied from: local:anyrun.v1.DevContainerSpec (var: ot)
 message DevContainerSpec {
   string name = 5;
   optional string platform = 23;
@@ -293,8 +599,6 @@ message DevContainerSpec {
   optional bool enable_lazy_v4_load = 36;
   optional bool enable_writable_ublk_load = 37;
 }
-
-// Copied from: local:anyrun.v1.DirectoryEntry (var: oe)
 message DirectoryEntry {
   string name = 1;
   string path = 2;
@@ -302,21 +606,15 @@ message DirectoryEntry {
   uint64 size_bytes = 4;
   int64 modified_at_unix_ms = 5;
 }
-
-// Copied from: local:anyrun.v1.DiskUsage (var: Ve)
 message DiskUsage {
   uint64 bytes_used = 1;
   uint64 bytes_total = 2;
   optional double busy_percentage = 3;
 }
-
-// Copied from: local:anyrun.v1.DockerArchiveImage (var: ut)
 message DockerArchiveImage {
   string url = 1;
   string registry_reference = 2;
 }
-
-// Copied from: local:anyrun.v1.DockerBuildConfig (var: ft)
 message DockerBuildConfig {
   string dockerfile = 1;
   string context = 2;
@@ -326,18 +624,12 @@ message DockerBuildConfig {
   repeated DockerBuildSecretEntry build_secrets = 6;
   repeated string cache_from_refs = 7;
 }
-
-// Copied from: local:anyrun.v1.DockerBuildFailure (var: Kau)
 message DockerBuildFailure {
   int64 exit_code = 1;
 }
-
-// Copied from: local:anyrun.v1.DockerBuildResult (var: At)
 message DockerBuildResult {
   DockerImageRef image = 1;
 }
-
-// Copied from: local:anyrun.v1.DockerBuildSecretEntry (var: pt)
 message DockerBuildSecretEntry {
   string name = 1;
   optional string value_hash = 4;
@@ -346,8 +638,6 @@ message DockerBuildSecretEntry {
     string encrypted = 3;
   }
 }
-
-// Copied from: local:anyrun.v1.DockerContainerPersistentState (var: Wt)
 message DockerContainerPersistentState {
   string id = 1;
   string name = 2;
@@ -357,8 +647,6 @@ message DockerContainerPersistentState {
   optional uint64 post_pause_unpause_delay_ms = 6;
   optional string isod_container_name = 8;
 }
-
-// Copied from: local:anyrun.v1.DockerDevContainerPersistentState (var: Kt)
 message DockerDevContainerPersistentState {
   string name = 1;
   DockerContainerPersistentState container = 2;
@@ -372,8 +660,6 @@ message DockerDevContainerPersistentState {
   bool v2_hydrated = 10;
   optional string pod_daemon_auth_token = 11;
 }
-
-// Copied from: local:anyrun.v1.DockerImageBuildEvent (var: _t)
 message DockerImageBuildEvent {
   uint64 creation_timestamp = 1;
   oneof payload {
@@ -388,13 +674,9 @@ message DockerImageBuildEvent {
     int32 build_exit_code = 10;
   }
 }
-
-// Copied from: local:anyrun.v1.DockerImageRef (var: ht)
 message DockerImageRef {
   string registry_reference = 1;
 }
-
-// Copied from: local:anyrun.v1.DrainingReason (var: m)
 enum DrainingReason {
   DRAINING_REASON_UNSPECIFIED = 0;
   DRAINING_REASON_CAPACITY = 1;
@@ -404,8 +686,6 @@ enum DrainingReason {
   DRAINING_REASON_RETIREMENT = 5;
   DRAINING_REASON_COMPACTION = 6;
 }
-
-// Copied from: local:anyrun.v1.EgressPolicy (var: Tt)
 message EgressPolicy {
   repeated ScmConfig scm = 3;
   bool use_scm_egress_config = 4;
@@ -414,22 +694,16 @@ message EgressPolicy {
     EgressRestricted restricted = 2;
   }
 }
-
-// Copied from: local:anyrun.v1.EgressRestricted (var: yt)
 message EgressRestricted {
   repeated AllowedDomain allowed_domains = 1;
   repeated AllowedTcpDestination allowed_tcp_destinations = 2;
 }
-
-// Copied from: local:anyrun.v1.EntryType (var: o)
 enum EntryType {
   ENTRY_TYPE_UNSPECIFIED = 0;
   ENTRY_TYPE_FILE = 1;
   ENTRY_TYPE_DIRECTORY = 2;
   ENTRY_TYPE_SYMLINK = 3;
 }
-
-// Copied from: local:anyrun.v1.EnvironmentBuildBootInfo (var: SLs)
 message EnvironmentBuildBootInfo {
   optional string build_id = 1;
   string snapshot_id = 2;
@@ -439,16 +713,12 @@ message EnvironmentBuildBootInfo {
   EnvironmentBuildResolution resolution = 6;
   bool default_image_fallback = 7;
 }
-
-// Copied from: local:anyrun.v1.EnvironmentBuildResolution (var: O3t)
 enum EnvironmentBuildResolution {
   ENVIRONMENT_BUILD_RESOLUTION_UNSPECIFIED = 0;
   ENVIRONMENT_BUILD_RESOLUTION_RESOLVED = 1;
   ENVIRONMENT_BUILD_RESOLUTION_NO_FINISHED_BUILDS = 2;
   ENVIRONMENT_BUILD_RESOLUTION_NO_HEALTHY_BUILDS = 3;
 }
-
-// Copied from: local:anyrun.v1.ExternalSnapshot (var: lt)
 message ExternalSnapshot {
   string snapshot_id = 1;
   string presigned_url = 2;
@@ -459,32 +729,22 @@ message ExternalSnapshot {
   optional SnapshotUsageStats usage_stats = 7;
   optional V4RootArchiveOptions v4_root_archive_options = 8;
 }
-
-// Copied from: local:anyrun.v1.FeatureExitCode (var: _Ls)
 message FeatureExitCode {
   string feature_id = 1;
   int64 exit_code = 2;
 }
-
-// Copied from: local:anyrun.v1.FeatureOutput (var: Lkn)
 message FeatureOutput {
   string feature_id = 1;
   string output = 2;
 }
-
-// Copied from: local:anyrun.v1.FirecrackerVersion (var: h)
 enum FirecrackerVersion {
   FIRECRACKER_VERSION_UNSPECIFIED = 0;
   FIRECRACKER_VERSION_V1_12_1 = 1;
   FIRECRACKER_VERSION_V1_16_1 = 2;
 }
-
-// Copied from: local:anyrun.v1.GetProcessStatusRequest (var: Q)
 message GetProcessStatusRequest {
   int64 pid = 1;
 }
-
-// Copied from: local:anyrun.v1.GetProcessStatusResponse (var: G)
 message GetProcessStatusResponse {
   // Copied from: local:anyrun.v1.GetProcessStatusResponse.Completed (var: V)
   message Completed {
@@ -500,13 +760,9 @@ message GetProcessStatusResponse {
     Completed completed = 2;
   }
 }
-
-// Copied from: local:anyrun.v1.GitCheckoutFailure (var: Yau)
 message GitCheckoutFailure {
   int64 exit_code = 1;
 }
-
-// Copied from: local:anyrun.v1.GitCloneFailure (var: Qau)
 message GitCloneFailure {
   int64 exit_code = 1;
   GitCloneFailureCategory category = 2;
@@ -514,8 +770,6 @@ message GitCloneFailure {
   optional string remote_host = 4;
   optional int32 http_status = 5;
 }
-
-// Copied from: local:anyrun.v1.GitCloneFailureCategory (var: Uau)
 enum GitCloneFailureCategory {
   GIT_CLONE_FAILURE_CATEGORY_UNSPECIFIED = 0;
   GIT_CLONE_FAILURE_CATEGORY_IP_ALLOW_LIST = 1;
@@ -527,8 +781,6 @@ enum GitCloneFailureCategory {
   GIT_CLONE_FAILURE_CATEGORY_REMOTE_FORBIDDEN = 7;
   GIT_CLONE_FAILURE_CATEGORY_UPSTREAM_BAD_GATEWAY = 8;
 }
-
-// Copied from: local:anyrun.v1.GitRepoSourceReference (var: We)
 message GitRepoSourceReference {
   string cache_uri = 1;
   string checkout_uri = 2;
@@ -537,8 +789,6 @@ message GitRepoSourceReference {
   optional string mtls_cert_pem = 6;
   optional string mtls_key_pem = 7;
 }
-
-// Copied from: local:anyrun.v1.HttpHealthCheck (var: $)
 message HttpHealthCheck {
   string url = 1;
   string method = 2;
@@ -549,36 +799,26 @@ message HttpHealthCheck {
   uint32 start_period_ms = 7;
   uint32 unhealthy_threshold = 8;
 }
-
-// Copied from: local:anyrun.v1.HydrationProgress (var: kau)
 message HydrationProgress {
   uint64 transferred = 1;
   uint64 total = 2;
 }
-
-// Copied from: local:anyrun.v1.ImageMetadata (var: qe)
 message ImageMetadata {
   optional string user = 1;
   map<string, string> env = 2;
   optional string working_dir = 3;
   optional string arch = 4;
 }
-
-// Copied from: local:anyrun.v1.ImagePullCompleted (var: Dau)
 message ImagePullCompleted {
   string image_name = 1;
   string pull_id = 2;
 }
-
-// Copied from: local:anyrun.v1.ImagePullFailure (var: Zau)
 message ImagePullFailure {
   ImagePullFailureCategory category = 1;
   bool retryable = 2;
   optional int32 http_status = 3;
   optional string repository = 4;
 }
-
-// Copied from: local:anyrun.v1.ImagePullFailureCategory (var: $au)
 enum ImagePullFailureCategory {
   IMAGE_PULL_FAILURE_CATEGORY_UNSPECIFIED = 0;
   IMAGE_PULL_FAILURE_CATEGORY_DENIED = 1;
@@ -587,8 +827,6 @@ enum ImagePullFailureCategory {
   IMAGE_PULL_FAILURE_CATEGORY_RATE_LIMITED = 4;
   IMAGE_PULL_FAILURE_CATEGORY_UPSTREAM = 5;
 }
-
-// Copied from: local:anyrun.v1.ImagePullLayerUpdate (var: Iau)
 message ImagePullLayerUpdate {
   string image_name = 1;
   string pull_id = 2;
@@ -604,27 +842,19 @@ message ImagePullLayerUpdate {
     string other = 11;
   }
 }
-
-// Copied from: local:anyrun.v1.ImagePullStarted (var: Aau)
 message ImagePullStarted {
   string image_name = 1;
   string pull_id = 2;
 }
-
-// Copied from: local:anyrun.v1.ImagePullStatusUpdate (var: Rau)
 message ImagePullStatusUpdate {
   string image_name = 1;
   string pull_id = 2;
   string status = 3;
 }
-
-// Copied from: local:anyrun.v1.InlineBuild (var: dt)
 message InlineBuild {
   string dockerfile_contents = 1;
   string context = 2;
 }
-
-// Copied from: local:anyrun.v1.InstallCommand (var: Mau)
 message InstallCommand {
   string name = 1;
   string command = 2;
@@ -632,39 +862,27 @@ message InstallCommand {
   bool is_system = 4;
   bool failure_tolerant = 5;
 }
-
-// Copied from: local:anyrun.v1.InstallCommandFailure (var: qau)
 message InstallCommandFailure {
   bool is_system = 1;
 }
-
-// Copied from: local:anyrun.v1.InternalBuildMessage (var: Tau)
 message InternalBuildMessage {
   uint32 stream_id = 1;
   string content = 2;
 }
-
-// Copied from: local:anyrun.v1.InvalidImageUserFailure (var: De)
 message InvalidImageUserFailure {
   string user = 1;
 }
-
-// Copied from: local:anyrun.v1.IsoDevContainerMetadata (var: qt)
 message IsoDevContainerMetadata {
   string name = 1;
   DockerDevContainerPersistentState persistent_state = 2;
   IsoEnvConfig env_config = 3;
   repeated PersistedDriveDescriptor drive_descriptors = 4;
 }
-
-// Copied from: local:anyrun.v1.IsoEnvBalloonConfig (var: Vt)
 message IsoEnvBalloonConfig {
   uint32 amount_mib = 1;
   bool deflate_on_oom = 2;
   optional uint32 stats_polling_interval_s = 3;
 }
-
-// Copied from: local:anyrun.v1.IsoEnvConfig (var: Yt)
 message IsoEnvConfig {
   uint32 vcpu_count = 1;
   uint32 mem_size_mib = 2;
@@ -674,8 +892,6 @@ message IsoEnvConfig {
   optional IsoEnvBalloonConfig balloon = 6;
   FirecrackerVersion firecracker_version = 7;
 }
-
-// Copied from: local:anyrun.v1.IsoEnvExtraDriveConfig (var: Ht)
 message IsoEnvExtraDriveConfig {
   IsoEnvExtraDrivePurpose purpose = 1;
   uint32 size_mib = 3;
@@ -683,66 +899,44 @@ message IsoEnvExtraDriveConfig {
   string guest_device = 5;
   string guest_mount_path = 6;
 }
-
-// Copied from: local:anyrun.v1.IsoEnvExtraDrivePurpose (var: E)
 enum IsoEnvExtraDrivePurpose {
   ISO_ENV_EXTRA_DRIVE_PURPOSE_UNSPECIFIED = 0;
   ISO_ENV_EXTRA_DRIVE_PURPOSE_CHECKPOINT_SCRATCH = 1;
 }
-
-// Copied from: local:anyrun.v1.LifecycleProcessExited (var: _au)
 message LifecycleProcessExited {
   int32 exit_code = 1;
   string command_name = 2;
 }
-
-// Copied from: local:anyrun.v1.LifecycleProcessRestarted (var: bau)
 message LifecycleProcessRestarted {
   uint32 attempt = 1;
   int32 previous_exit_code = 2;
   RestartReason reason = 3;
   string command_name = 4;
 }
-
-// Copied from: local:anyrun.v1.ListDirectoryRequest (var: re)
 message ListDirectoryRequest {
   string path = 1;
   bool include_hidden = 2;
 }
-
-// Copied from: local:anyrun.v1.ListDirectoryResponse (var: se)
 message ListDirectoryResponse {
   repeated DirectoryEntry entries = 1;
 }
-
-// Copied from: local:anyrun.v1.ListProcessesRequest (var: Y)
 message ListProcessesRequest {
 }
-
-// Copied from: local:anyrun.v1.ListProcessesResponse (var: W)
 message ListProcessesResponse {
   repeated ListedProcess processes = 1;
 }
-
-// Copied from: local:anyrun.v1.ListedProcess (var: K)
 message ListedProcess {
   int64 pid = 1;
   GetProcessStatusResponse status = 2;
 }
-
-// Copied from: local:anyrun.v1.LocalDirectoryReference (var: je)
 message LocalDirectoryReference {
   string path = 1;
 }
-
-// Copied from: local:anyrun.v1.MemoryUsage (var: Ye)
 message MemoryUsage {
   uint64 bytes_used = 1;
   uint64 bytes_total = 2;
   uint64 collected_at_timestamp = 3;
 }
-
-// Copied from: local:anyrun.v1.MultiSourceEntry (var: Ze)
 message MultiSourceEntry {
   string relative_path = 1;
   oneof source {
@@ -753,22 +947,14 @@ message MultiSourceEntry {
     NoopSourceReference noop = 6;
   }
 }
-
-// Copied from: local:anyrun.v1.MultiSourceReference (var: et)
 message MultiSourceReference {
   repeated MultiSourceEntry sources = 1;
 }
-
-// Copied from: local:anyrun.v1.NetworkInfo (var: Xt)
 message NetworkInfo {
   string ip_address = 1;
 }
-
-// Copied from: local:anyrun.v1.NoopSourceReference (var: $e)
 message NoopSourceReference {
 }
-
-// Copied from: local:anyrun.v1.PersistedDevContainerConfig (var: Lt)
 message PersistedDevContainerConfig {
   repeated DevContainerExecCommand prepare_commands = 10;
   repeated DevContainerExecCommand install_commands = 11;
@@ -808,8 +994,6 @@ message PersistedDevContainerConfig {
     string workdir_relative_path = 9;
   }
 }
-
-// Copied from: local:anyrun.v1.PersistedDriveDescriptor (var: Ft)
 message PersistedDriveDescriptor {
   oneof descriptor {
     PersistedFileDriveDescriptor file_v1 = 1;
@@ -817,20 +1001,14 @@ message PersistedDriveDescriptor {
     PersistedWritableUblkDriveDescriptor writable_ublk_v1 = 3;
   }
 }
-
-// Copied from: local:anyrun.v1.PersistedEnvVar (var: Mt)
 message PersistedEnvVar {
   string name = 1;
   string value = 2;
 }
-
-// Copied from: local:anyrun.v1.PersistedExternalSnapshot (var: bt)
 message PersistedExternalSnapshot {
   string snapshot_id = 1;
   optional string cpu_baseline_id = 2;
 }
-
-// Copied from: local:anyrun.v1.PersistedFileDriveDescriptor (var: Dt)
 message PersistedFileDriveDescriptor {
   string artifact_reference = 1;
   string drive_id = 2;
@@ -838,26 +1016,18 @@ message PersistedFileDriveDescriptor {
   bool is_root_device = 4;
   optional uint32 size_mib = 5;
 }
-
-// Copied from: local:anyrun.v1.PersistedGitRepoSource (var: vt)
 message PersistedGitRepoSource {
   string cache_uri = 1;
   bytes commit_hash = 2;
 }
-
-// Copied from: local:anyrun.v1.PersistedLazyCheckpointSource (var: xt)
 message PersistedLazyCheckpointSource {
   string tenant_id = 1;
   string checkpoint_id = 2;
 }
-
-// Copied from: local:anyrun.v1.PersistedLazySnapshotSource (var: Ut)
 message PersistedLazySnapshotSource {
   string tenant_id = 1;
   string snapshot_id = 2;
 }
-
-// Copied from: local:anyrun.v1.PersistedLazySquashfsDriveDescriptor (var: Ot)
 message PersistedLazySquashfsDriveDescriptor {
   string drive_id = 1;
   string guest_path = 2;
@@ -869,18 +1039,12 @@ message PersistedLazySquashfsDriveDescriptor {
     PersistedLazyCheckpointSource checkpoint = 5;
   }
 }
-
-// Copied from: local:anyrun.v1.PersistedLocalRepoSource (var: Jt)
 message PersistedLocalRepoSource {
   string path = 1;
 }
-
-// Copied from: local:anyrun.v1.PersistedMultiSource (var: Pt)
 message PersistedMultiSource {
   repeated PersistedMultiSourceEntry sources = 1;
 }
-
-// Copied from: local:anyrun.v1.PersistedMultiSourceEntry (var: Rt)
 message PersistedMultiSourceEntry {
   string relative_path = 1;
   oneof source {
@@ -891,22 +1055,14 @@ message PersistedMultiSourceEntry {
     PersistedNoopSource noop = 6;
   }
 }
-
-// Copied from: local:anyrun.v1.PersistedNoopSource (var: Nt)
 message PersistedNoopSource {
 }
-
-// Copied from: local:anyrun.v1.PersistedTarGzipUrlSource (var: Ct)
 message PersistedTarGzipUrlSource {
   string name = 1;
 }
-
-// Copied from: local:anyrun.v1.PersistedTarRepoSource (var: Bt)
 message PersistedTarRepoSource {
   string name = 1;
 }
-
-// Copied from: local:anyrun.v1.PersistedWritableUblkDriveDescriptor (var: Gt)
 message PersistedWritableUblkDriveDescriptor {
   string drive_id = 1;
   string guest_path = 2;
@@ -919,12 +1075,8 @@ message PersistedWritableUblkDriveDescriptor {
     PersistedZeroBlockSource zero = 8;
   }
 }
-
-// Copied from: local:anyrun.v1.PersistedZeroBlockSource (var: Qt)
 message PersistedZeroBlockSource {
 }
-
-// Copied from: local:anyrun.v1.Pod (var: rn)
 message Pod {
   string tenant_id = 1;
   string pod_id = 2;
@@ -960,14 +1112,10 @@ message Pod {
   repeated PodMeshLink mesh_links = 34;
   ContainerRuntime container_runtime = 35;
 }
-
-// Copied from: local:anyrun.v1.PodCollection (var: sn)
 message PodCollection {
   repeated Pod items = 1;
   optional string next_cursor = 2;
 }
-
-// Copied from: local:anyrun.v1.PodCreatingPhase (var: Bau)
 enum PodCreatingPhase {
   POD_CREATING_PHASE_UNSPECIFIED = 0;
   POD_CREATING_PHASE_CLONE = 1;
@@ -977,26 +1125,18 @@ enum PodCreatingPhase {
   POD_CREATING_PHASE_POST_START = 5;
   POD_CREATING_PHASE_QUEUED = 6;
 }
-
-// Copied from: local:anyrun.v1.PodCreatingStatus (var: jau)
 message PodCreatingStatus {
   PodCreatingPhase phase = 1;
 }
-
-// Copied from: local:anyrun.v1.PodDiskUsage (var: U)
 message PodDiskUsage {
   string device = 1;
   uint64 usage_bytes = 2;
   uint64 limit_bytes = 3;
   string path = 4;
 }
-
-// Copied from: local:anyrun.v1.PodErrorEvent (var: Cau)
 message PodErrorEvent {
   string error_message = 1;
 }
-
-// Copied from: local:anyrun.v1.PodEvent (var: rDi)
 message PodEvent {
   uint64 creation_timestamp = 49;
   oneof payload {
@@ -1057,14 +1197,10 @@ message PodEvent {
     LifecycleProcessExited lifecycle_process_exited = 58;
   }
 }
-
-// Copied from: local:anyrun.v1.PodFailedStatus (var: Hau)
 message PodFailedStatus {
   string reason = 1;
   optional PodFailureDetails failure_details = 2;
 }
-
-// Copied from: local:anyrun.v1.PodFailureDetails (var: Vau)
 message PodFailureDetails {
   oneof details {
     InstallCommandFailure install_command_failure = 1;
@@ -1075,20 +1211,14 @@ message PodFailureDetails {
     ImagePullFailure image_pull_failure = 6;
   }
 }
-
-// Copied from: local:anyrun.v1.PodFilter (var: an)
 message PodFilter {
   optional string pod_id = 1;
   map<string, string> labels = 2;
 }
-
-// Copied from: local:anyrun.v1.PodIdentity (var: vau)
 message PodIdentity {
   string tenant_id = 1;
   string pod_id = 2;
 }
-
-// Copied from: local:anyrun.v1.PodMemoryBreakdown (var: O)
 message PodMemoryBreakdown {
   uint64 all_process_rss_bytes = 1;
   uint64 process_rss_count = 2;
@@ -1096,14 +1226,10 @@ message PodMemoryBreakdown {
   optional uint64 cgroup_file_bytes = 4;
   optional uint64 cgroup_kernel_bytes = 5;
 }
-
-// Copied from: local:anyrun.v1.PodMeshLink (var: nn)
 message PodMeshLink {
   string target_pod_id = 1;
   string virtual_ip = 2;
 }
-
-// Copied from: local:anyrun.v1.PodMetricsSample (var: D)
 message PodMetricsSample {
   uint64 cpu_usage_mcores = 1;
   uint64 cpu_limit_mcores = 2;
@@ -1129,27 +1255,19 @@ message PodMetricsSample {
   double cpu_psi_some_avg10 = 23;
   PodMemoryBreakdown memory_breakdown = 24;
 }
-
-// Copied from: local:anyrun.v1.PodPorts (var: Zt)
 message PodPorts {
   repeated PortDefinition ports = 1;
   optional DefaultPortConfig default_port_config = 2;
 }
-
-// Copied from: local:anyrun.v1.PodRunningStatus (var: Wau)
 message PodRunningStatus {
   optional uint64 missed_heartbeat_deadline = 1;
 }
-
-// Copied from: local:anyrun.v1.PodStartCacheSource (var: S)
 enum PodStartCacheSource {
   POD_START_CACHE_SOURCE_UNSPECIFIED = 0;
   POD_START_CACHE_SOURCE_NODE_LOCAL_FIRECRACKER_SNAPSHOT = 1;
   POD_START_CACHE_SOURCE_REMOTE_ROOTAR_CHECKPOINT = 2;
   POD_START_CACHE_SOURCE_NODE_LOCAL_CLOUD_HYPERVISOR_SNAPSHOT = 3;
 }
-
-// Copied from: local:anyrun.v1.PodStatus (var: wLs)
 message PodStatus {
   oneof status {
     PodCreatingStatus creating = 1;
@@ -1158,14 +1276,10 @@ message PodStatus {
     PodTerminatedStatus terminated = 4;
   }
 }
-
-// Copied from: local:anyrun.v1.PodTerminatedStatus (var: zau)
 message PodTerminatedStatus {
   string reason = 1;
   optional uint32 exit_code = 2;
 }
-
-// Copied from: local:anyrun.v1.PodUpdate (var: on)
 message PodUpdate {
   optional string event_id = 1;
   oneof update {
@@ -1175,8 +1289,6 @@ message PodUpdate {
     Pod removed = 5;
   }
 }
-
-// Copied from: local:anyrun.v1.PortDefinition (var: Oe)
 message PortDefinition {
   string name = 1;
   uint32 port = 2;
@@ -1189,8 +1301,6 @@ message PortDefinition {
     google.protobuf.Empty private = 4;
   }
 }
-
-// Copied from: local:anyrun.v1.PortState (var: en)
 message PortState {
   string port_name = 1;
   uint32 container_port = 2;
@@ -1204,8 +1314,6 @@ message PortState {
     google.protobuf.Empty private = 5;
   }
 }
-
-// Copied from: local:anyrun.v1.PrivateWorkerWaitReason (var: bBe)
 enum PrivateWorkerWaitReason {
   PRIVATE_WORKER_WAIT_REASON_UNSPECIFIED = 0;
   PRIVATE_WORKER_WAIT_REASON_NO_CONNECTED_WORKERS = 1;
@@ -1214,8 +1322,6 @@ enum PrivateWorkerWaitReason {
   PRIVATE_WORKER_WAIT_REASON_SHARED_ASSIGNMENT_FILTERED = 4;
   PRIVATE_WORKER_WAIT_REASON_ALL_BUSY = 5;
 }
-
-// Copied from: local:anyrun.v1.ProcessEvent (var: z)
 message ProcessEvent {
   string event_id = 1;
   oneof data {
@@ -1225,126 +1331,88 @@ message ProcessEvent {
     ProcessRestarted restarted = 5;
   }
 }
-
-// Copied from: local:anyrun.v1.ProcessExited (var: te)
 message ProcessExited {
   int32 exit_code = 1;
 }
-
-// Copied from: local:anyrun.v1.ProcessRestarted (var: ne)
 message ProcessRestarted {
   uint32 attempt = 1;
   int32 previous_exit_code = 2;
   RestartReason reason = 3;
 }
-
-// Copied from: local:anyrun.v1.ProcessSupervision (var: j)
 message ProcessSupervision {
   RestartPolicy restart_policy = 1;
   optional RestartBackoff backoff = 2;
   optional HttpHealthCheck health_check = 3;
   optional string exclusive_group = 4;
 }
-
-// Copied from: local:anyrun.v1.ProgressDetail (var: yLs)
 message ProgressDetail {
   uint64 current = 1;
   uint64 total = 2;
 }
-
-// Copied from: local:anyrun.v1.ReadBinaryFileRequest (var: me)
 message ReadBinaryFileRequest {
   string path = 1;
 }
-
-// Copied from: local:anyrun.v1.ReadBinaryFileResponse (var: ce)
 message ReadBinaryFileResponse {
   bytes content = 1;
 }
-
-// Copied from: local:anyrun.v1.ReadTextFileRequest (var: ie)
 message ReadTextFileRequest {
   string path = 1;
 }
-
-// Copied from: local:anyrun.v1.ReadTextFileResponse (var: ae)
 message ReadTextFileResponse {
   string content = 1;
 }
-
-// Copied from: local:anyrun.v1.RegistryCredentials (var: gt)
 message RegistryCredentials {
   string registry_url = 1;
   string username = 2;
   string password = 3;
 }
-
-// Copied from: local:anyrun.v1.ResourceLimits (var: Ge)
 message ResourceLimits {
   optional uint64 cpu_mcores = 1;
   optional uint64 memory_mb = 2;
   optional uint64 disk_mb = 3;
   optional uint64 swap_mb = 4;
 }
-
-// Copied from: local:anyrun.v1.ResourceRequests (var: Qe)
 message ResourceRequests {
   uint64 cpu_mcores = 1;
   uint64 memory_mb = 2;
   uint64 disk_mb = 3;
   uint64 gpu_count = 4;
 }
-
-// Copied from: local:anyrun.v1.RestartBackoff (var: X)
 message RestartBackoff {
   uint32 initial_ms = 1;
   uint32 max_ms = 2;
   double multiplier = 3;
   uint32 reset_after_healthy_ms = 4;
 }
-
-// Copied from: local:anyrun.v1.RestartPolicy (var: r)
 enum RestartPolicy {
   RESTART_POLICY_UNSPECIFIED = 0;
   RESTART_POLICY_NEVER = 1;
   RESTART_POLICY_ON_FAILURE = 2;
   RESTART_POLICY_ALWAYS = 3;
 }
-
-// Copied from: local:anyrun.v1.RestartReason (var: gau)
 enum RestartReason {
   RESTART_REASON_UNSPECIFIED = 0;
   RESTART_REASON_PROCESS_EXITED = 1;
   RESTART_REASON_HEALTH_CHECK_FAILED = 2;
 }
-
-// Copied from: local:anyrun.v1.RootArchiveCompressionAlgorithm (var: T)
 enum RootArchiveCompressionAlgorithm {
   ROOT_ARCHIVE_COMPRESSION_ALGORITHM_NONE = 0;
   ROOT_ARCHIVE_COMPRESSION_ALGORITHM_ZSTD = 1;
 }
-
-// Copied from: local:anyrun.v1.RootArchiveFormat (var: _)
 enum RootArchiveFormat {
   ROOT_ARCHIVE_FORMAT_UNSPECIFIED = 0;
   ROOT_ARCHIVE_FORMAT_EXT4 = 1;
   ROOT_ARCHIVE_FORMAT_SQUASHFS = 2;
   ROOT_ARCHIVE_FORMAT_EROFS = 3;
 }
-
-// Copied from: local:anyrun.v1.RootArchivePayloadSummary (var: St)
 message RootArchivePayloadSummary {
   uint64 logical_payload_length = 1;
   RootArchiveCompressionAlgorithm compression_algorithm = 2;
   uint64 compression_block_size = 3;
 }
-
-// Copied from: local:anyrun.v1.RuntimeStatePersistentState (var: zt)
 message RuntimeStatePersistentState {
   map<string, DaemonCommandHandlerPersistentState> command_handlers = 1;
 }
-
-// Copied from: local:anyrun.v1.ScmConfig (var: Et)
 message ScmConfig {
   // Copied from: local:anyrun.v1.ScmConfig.AuthMethod (var: k)
   enum AuthMethod {
@@ -1358,8 +1426,6 @@ message ScmConfig {
   string proxy_url = 3;
   AuthMethod auth_method = 4;
 }
-
-// Copied from: local:anyrun.v1.Snapshot (var: yn)
 message Snapshot {
   string snapshot_id = 1;
   uint32 resource_version = 2;
@@ -1386,34 +1452,24 @@ message Snapshot {
   optional string failure_reason = 23;
   optional CaptureFailureDetails failure_details = 24;
 }
-
-// Copied from: local:anyrun.v1.SnapshotCategory (var: C)
 enum SnapshotCategory {
   SNAPSHOT_CATEGORY_EXPLICIT_FORMAT = 0;
   SNAPSHOT_CATEGORY_FULL_VM = 1;
 }
-
-// Copied from: local:anyrun.v1.SnapshotCollection (var: kn)
 message SnapshotCollection {
   repeated Snapshot items = 1;
   optional string next_cursor = 2;
 }
-
-// Copied from: local:anyrun.v1.SnapshotDriveArtifactFile (var: Sn)
 message SnapshotDriveArtifactFile {
   string artifact_reference = 1;
   repeated SnapshotFileChunk file_chunks = 2;
   uint64 file_size = 3;
 }
-
-// Copied from: local:anyrun.v1.SnapshotExtraDriveFile (var: En)
 message SnapshotExtraDriveFile {
   string drive_id = 1;
   repeated SnapshotFileChunk file_chunks = 2;
   uint64 file_size = 3;
 }
-
-// Copied from: local:anyrun.v1.SnapshotFileChunk (var: wn)
 message SnapshotFileChunk {
   uint64 blob_begin = 1;
   uint64 blob_end = 2;
@@ -1421,33 +1477,23 @@ message SnapshotFileChunk {
   uint64 file_end = 4;
   string hash = 5;
 }
-
-// Copied from: local:anyrun.v1.SnapshotMemoryCell (var: vn)
 message SnapshotMemoryCell {
   uint64 blob_begin = 1;
   uint64 blob_end = 2;
 }
-
-// Copied from: local:anyrun.v1.SnapshotMemoryCellAttributes (var: Bn)
 message SnapshotMemoryCellAttributes {
   uint64 chunk_index = 1;
   optional bytes hash = 2;
 }
-
-// Copied from: local:anyrun.v1.SnapshotMemoryHashAlgorithm (var: N)
 enum SnapshotMemoryHashAlgorithm {
   SNAPSHOT_MEMORY_HASH_ALGORITHM_UNSPECIFIED = 0;
   SNAPSHOT_MEMORY_HASH_ALGORITHM_SHA256 = 1;
   SNAPSHOT_MEMORY_HASH_ALGORITHM_BLAKE3 = 2;
 }
-
-// Copied from: local:anyrun.v1.SnapshotMemoryPrefetchHint (var: Jn)
 message SnapshotMemoryPrefetchHint {
   uint32 version = 1;
   bytes payload = 2;
 }
-
-// Copied from: local:anyrun.v1.SnapshotState (var: kLs)
 enum SnapshotState {
   SNAPSHOT_STATE_UNSPECIFIED = 0;
   SNAPSHOT_STATE_CREATING = 1;
@@ -1455,8 +1501,6 @@ enum SnapshotState {
   SNAPSHOT_STATE_FAILED = 3;
   SNAPSHOT_STATE_FINALIZING = 4;
 }
-
-// Copied from: local:anyrun.v1.SnapshotUsageStats (var: He)
 message SnapshotUsageStats {
   uint64 max_memory_bytes = 1;
   uint64 avg_cpu_mcores = 2;
@@ -1465,8 +1509,6 @@ message SnapshotUsageStats {
   optional uint64 max_cache_adjusted_memory_bytes = 5;
   uint32 cache_adjusted_sample_count = 6;
 }
-
-// Copied from: local:anyrun.v1.SnapshotVmSnapshotV1Metadata (var: In)
 message SnapshotVmSnapshotV1Metadata {
   repeated SnapshotFileChunk rootfs_file_chunks = 1;
   uint64 rootfs_file_size = 2;
@@ -1477,8 +1519,6 @@ message SnapshotVmSnapshotV1Metadata {
   repeated SnapshotExtraDriveFile extra_drive_files = 7;
   repeated SnapshotDriveArtifactFile drive_artifact_files = 8;
 }
-
-// Copied from: local:anyrun.v1.SnapshotVmSnapshotV2Metadata (var: Cn)
 message SnapshotVmSnapshotV2Metadata {
   repeated SnapshotFileChunk rootfs_file_chunks = 1;
   uint64 rootfs_file_size = 2;
@@ -1494,47 +1534,31 @@ message SnapshotVmSnapshotV2Metadata {
   repeated SnapshotMemoryCellAttributes memory_cell_attrs = 12;
   repeated SnapshotDriveArtifactFile drive_artifact_files = 13;
 }
-
-// Copied from: local:anyrun.v1.SpanEnded (var: Sau)
 message SpanEnded {
   string span_id = 1;
 }
-
-// Copied from: local:anyrun.v1.SpanStarted (var: yau)
 message SpanStarted {
   string span_id = 1;
   string name = 2;
   optional string parent_span_id = 3;
   optional string href = 5;
 }
-
-// Copied from: local:anyrun.v1.StderrData (var: ee)
 message StderrData {
   bytes data = 1;
 }
-
-// Copied from: local:anyrun.v1.StdoutData (var: Z)
 message StdoutData {
   bytes data = 1;
 }
-
-// Copied from: local:anyrun.v1.StreamMetricsRequest (var: F)
 message StreamMetricsRequest {
 }
-
-// Copied from: local:anyrun.v1.TarGzipUrlSourceReference (var: Xe)
 message TarGzipUrlSourceReference {
   string name = 1;
   string url = 2;
 }
-
-// Copied from: local:anyrun.v1.TarRepoSourceReference (var: ze)
 message TarRepoSourceReference {
   string name = 1;
   bytes tar_archive = 2;
 }
-
-// Copied from: local:anyrun.v1.TopProcess (var: x)
 message TopProcess {
   int64 pid = 1;
   int64 ppid = 2;
@@ -1545,29 +1569,21 @@ message TopProcess {
   uint64 num_fds = 7;
   uint64 cpu_ticks_delta = 8;
 }
-
-// Copied from: local:anyrun.v1.UploadPriority (var: c)
 enum UploadPriority {
   UPLOAD_PRIORITY_UNSPECIFIED = 0;
   UPLOAD_PRIORITY_P0 = 1;
   UPLOAD_PRIORITY_P1 = 2;
   UPLOAD_PRIORITY_P2 = 3;
 }
-
-// Copied from: local:anyrun.v1.V4RootArchiveOptions (var: It)
 message V4RootArchiveOptions {
   RootArchiveFormat format = 1;
   optional RootArchivePayloadSummary payload_summary = 2;
 }
-
-// Copied from: local:anyrun.v1.WaitingForWorkerStatus (var: wau)
 message WaitingForWorkerStatus {
   int32 retry_count = 1;
   int32 max_retries = 2;
   PrivateWorkerWaitReason wait_reason = 3;
 }
-
-// Copied from: local:anyrun.v1.WarmForkMode (var: Oau)
 enum WarmForkMode {
   WARM_FORK_MODE_UNSPECIFIED = 0;
   WARM_FORK_MODE_NONE = 1;
@@ -1576,46 +1592,62 @@ enum WarmForkMode {
   WARM_FORK_MODE_LAZY_LOAD = 4;
   WARM_FORK_MODE_COLD_FALLBACK_LAZY_LOAD = 5;
 }
-
-// Copied from: local:anyrun.v1.WorkspaceConfig (var: $t)
 message WorkspaceConfig {
   oneof config {
     string absolute = 1;
     string workdir_relative = 2;
   }
 }
-
-// Copied from: local:anyrun.v1.WorkspaceGitSetupMode (var: Nau)
 enum WorkspaceGitSetupMode {
   WORKSPACE_GIT_SETUP_MODE_UNSPECIFIED = 0;
   WORKSPACE_GIT_SETUP_MODE_REUSE = 1;
   WORKSPACE_GIT_SETUP_MODE_REUSE_THEN_CHECKOUT = 2;
   WORKSPACE_GIT_SETUP_MODE_NO_REPO = 3;
 }
-
-// Copied from: local:anyrun.v1.WritableFilesystem (var: w)
 enum WritableFilesystem {
   WRITABLE_FILESYSTEM_UNSPECIFIED = 0;
   WRITABLE_FILESYSTEM_EXT4 = 1;
 }
-
-// Copied from: local:anyrun.v1.WriteBinaryFileRequest (var: de)
 message WriteBinaryFileRequest {
   string path = 1;
   bytes content = 2;
 }
-
-// Copied from: local:anyrun.v1.WriteBinaryFileResponse (var: pe)
 message WriteBinaryFileResponse {
 }
-
-// Copied from: local:anyrun.v1.WriteTextFileRequest (var: le)
 message WriteTextFileRequest {
   string path = 1;
   string content = 2;
 }
-
-// Copied from: local:anyrun.v1.WriteTextFileResponse (var: ue)
 message WriteTextFileResponse {
 }
-
+enum ErrorReason {
+  ERROR_REASON_UNSPECIFIED = 0;
+  ERROR_REASON_NO_CAPACITY = 1;
+  ERROR_REASON_SCHEDULER_UNAVAILABLE = 2;
+  ERROR_REASON_PLACEMENT_FAILED = 3;
+  ERROR_REASON_POD_PORT_NOT_LISTENING = 4;
+  ERROR_REASON_STORE_UNAVAILABLE = 5;
+  ERROR_REASON_STORE_OVERLOADED = 6;
+  ERROR_REASON_CONCURRENT_MODIFICATION = 7;
+  ERROR_REASON_SNAPSHOT_NOT_FOUND = 8;
+  ERROR_REASON_POD_STARTING = 9;
+  ERROR_REASON_POD_HIBERNATED = 10;
+  ERROR_REASON_POD_MIGRATING = 11;
+  ERROR_REASON_PROCESS_EXECUTABLE_NOT_FOUND = 12;
+  ERROR_REASON_PROCESS_SPAWN_FAILED = 13;
+  ERROR_REASON_SNAPSHOT_RESTORE_FAILED = 14;
+  ERROR_REASON_SNAPSHOT_NOT_RESTORABLE = 15;
+  ERROR_REASON_TAR_GZIP_URL_SOURCE_EXPIRED = 16;
+  ERROR_REASON_POD_UNMIGRATABLE = 17;
+}
+enum InstallCommandStderr {
+  INSTALL_COMMAND_STDERR_UNSPECIFIED = 0;
+  INSTALL_COMMAND_STDERR_EMPTY = 1;
+  INSTALL_COMMAND_STDERR_PRINTED = 2;
+  INSTALL_COMMAND_STDERR_REPORTS_TIMEOUT = 3;
+}
+message PodStartupStep {
+  string name = 1;
+  uint64 start_timestamp = 2;
+  string output_tail = 3;
+}

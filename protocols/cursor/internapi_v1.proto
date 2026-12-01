@@ -5,6 +5,14 @@ package internapi.v1;
 option go_package = "github.com/leookun/cursor-byok/cursor-proto/gen/internapi/v1;internapiv1";
 
 // Copied from: local:internapi.v1.BlobData (var: RLs)
+
+// Copied from: local:internapi.v1.BlobDataPerMessage (var: ocu)
+
+// Copied from: local:internapi.v1.BlobType (var: rcu)
+
+// Copied from: local:internapi.v1.ImageBlobData (var: scu)
+
+
 message BlobData {
   BlobType blob_type = 1;
   bytes blob_id = 2;
@@ -13,13 +21,9 @@ message BlobData {
     ImageBlobData image_data = 4;
   }
 }
-
-// Copied from: local:internapi.v1.BlobDataPerMessage (var: ocu)
 message BlobDataPerMessage {
   repeated BlobData blob_data = 1;
 }
-
-// Copied from: local:internapi.v1.BlobType (var: rcu)
 enum BlobType {
   BLOB_TYPE_UNSPECIFIED = 0;
   BLOB_TYPE_IMAGE = 1;
@@ -33,9 +37,6 @@ enum BlobType {
   BLOB_TYPE_DOCUMENT = 9;
   BLOB_TYPE_VIDEO = 10;
 }
-
-// Copied from: local:internapi.v1.ImageBlobData (var: scu)
 message ImageBlobData {
   string mime_type = 1;
 }
-
