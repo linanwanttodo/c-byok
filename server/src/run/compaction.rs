@@ -22,15 +22,22 @@ const FALLBACK_CHARS: usize = 12_000;
 /// there was room. A proportional reserve absorbs that drift and scales with
 /// the model: a 200K window keeps 20K free and a 1M window keeps 100K.
 const CONTEXT_RESERVE_DIVISOR: u64 = 10;
+/// A configured reserve may never claim more than a quarter of the window.
+///
+/// The settings range (50K-150K) targets large-context models. Applying it
+/// verbatim to a 200K model would reserve half the window and compact while
+/// most of the context is still unused.
+const CONFIGURED_RESERVE_MAX_DIVISOR: u64 = 4;
 pub(super) const OUTPUT_TOKENS: u64 = 4_096;
 pub(super) const INSTRUCTIONS: &str = "Summarize the conversation for the next model turn. Preserve goals, constraints, decisions, files, commands, errors, results, and unfinished work. Do not call tools. Return only the concise durable summary.";
 
 /// Usable prompt budget: the window minus the configured or proportional reserve.
 pub(super) fn context_budget(context_window: u64, reserve_override: Option<u64>) -> u64 {
-    match reserve_override {
-        Some(reserve) => context_window.saturating_sub(reserve),
-        None => context_window.saturating_sub(context_window / CONTEXT_RESERVE_DIVISOR),
-    }
+    let reserve = match reserve_override {
+        Some(reserve) => reserve.min(context_window / CONFIGURED_RESERVE_MAX_DIVISOR),
+        None => context_window / CONTEXT_RESERVE_DIVISOR,
+    };
+    context_window.saturating_sub(reserve)
 }
 
 pub(super) fn input_budget(
@@ -152,6 +159,9 @@ pub(super) fn compaction_estimate(
     reserve_override: Option<u64>,
 ) -> Option<u64> {
     let budget = input_budget(prepared, reserve_override)?;
+    if budget == 0 {
+        return None;
+    }
     let estimated = estimated_tokens(prepared, projected_messages, anchor);
     (estimated > budget).then_some(estimated)
 }
@@ -300,6 +310,14 @@ mod tests {
         assert_eq!(context_budget(1_000_000, None), 900_000);
         assert_eq!(context_budget(0, None), 0);
         assert_eq!(context_budget(1, None), 1);
+    }
+
+    #[test]
+    fn a_configured_reserve_never_claims_more_than_a_quarter_of_the_window() {
+        assert_eq!(context_budget(100_000, Some(100_000)), 75_000);
+        assert_eq!(context_budget(200_000, Some(100_000)), 150_000);
+        assert_eq!(context_budget(800_000, Some(100_000)), 700_000);
+        assert_eq!(context_budget(1_000_000, Some(150_000)), 850_000);
     }
 
     #[test]

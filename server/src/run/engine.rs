@@ -198,7 +198,10 @@ impl RunEngine {
                 Ok(history) => history,
                 Err(error) => return (RunOutcome::Failed(error.into()), usage),
             };
-            let compaction_estimate = (prepared.action != RunAction::Compact)
+            // Preflight a fresh turn: if the projected input already exceeds
+            // the budget, compact prior history, or fail before dispatch when
+            // the current input alone is irreducible.
+            let compaction_estimate = (prepared.action == RunAction::Start)
                 .then(|| {
                     super::compaction::compaction_estimate(
                         prepared,
