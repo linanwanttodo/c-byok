@@ -24,6 +24,9 @@ use crate::{
 
 use super::{OutputHub, TransportHandle};
 
+const MAX_LOCAL_TRANSPORTS: usize = 256;
+const MAX_UPSTREAM_ROUTES: usize = 1024;
+
 #[derive(Clone)]
 pub struct TransportRegistry {
     inner: Arc<RegistryInner>,
@@ -32,7 +35,8 @@ pub struct TransportRegistry {
 struct RegistryInner {
     local: Mutex<HashMap<String, LocalTransport>>,
     next_local_generation: AtomicU64,
-    upstream: Mutex<HashMap<String, u64>>,
+    upstream: Mutex<HashMap<String, UpstreamTransport>>,
+    next_upstream_seq: AtomicU64,
     route_changed: Notify,
     store: Store,
     traces: CursorTraceService,
@@ -45,6 +49,12 @@ struct RegistryInner {
 struct LocalTransport {
     generation: u64,
     handle: TransportHandle,
+}
+
+#[derive(Clone, Copy)]
+struct UpstreamTransport {
+    generation: u64,
+    inserted: u64,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -115,6 +125,7 @@ impl TransportRegistry {
                 local: Mutex::new(HashMap::new()),
                 next_local_generation: AtomicU64::new(1),
                 upstream: Mutex::new(HashMap::new()),
+                next_upstream_seq: AtomicU64::new(1),
                 route_changed: Notify::new(),
                 traces: CursorTraceService::new(store.clone()),
                 conversations: ConversationRegistry::new(
@@ -133,6 +144,12 @@ impl TransportRegistry {
 
     pub fn store(&self) -> &Store {
         &self.inner.store
+    }
+
+    /// The provider wired into the conversation runtime; shared by the
+    /// client-owned RunInference loop for direct model invocations.
+    pub fn provider(&self) -> Arc<dyn Provider> {
+        self.inner.conversations.dependencies().provider.clone()
     }
 
     pub fn trace(
@@ -170,6 +187,11 @@ impl TransportRegistry {
             }
         }
         local.remove(request_id);
+        if local.len() >= MAX_LOCAL_TRANSPORTS {
+            return Err(crate::Error::Protocol(
+                "too many concurrent local transports".into(),
+            ));
+        }
         let (commands, receiver) = mpsc::channel(128);
         let output = Arc::new(OutputHub::default());
         let trace = self.inner.traces.recorder(request_id);
@@ -221,8 +243,27 @@ impl TransportRegistry {
 
     pub async fn mark_upstream(&self, request_id: &str) {
         let mut upstream = self.inner.upstream.lock().await;
-        let generation = upstream.get(request_id).copied().unwrap_or_default() + 1;
-        upstream.insert(request_id.into(), generation);
+        let generation = upstream
+            .get(request_id)
+            .map(|transport| transport.generation)
+            .unwrap_or_default()
+            + 1;
+        if !upstream.contains_key(request_id) && upstream.len() >= MAX_UPSTREAM_ROUTES {
+            if let Some(oldest) = upstream
+                .iter()
+                .min_by_key(|(_, transport)| transport.inserted)
+                .map(|(request_id, _)| request_id.clone())
+            {
+                upstream.remove(&oldest);
+            }
+        }
+        upstream.insert(
+            request_id.into(),
+            UpstreamTransport {
+                generation,
+                inserted: self.inner.next_upstream_seq.fetch_add(1, Ordering::Relaxed),
+            },
+        );
         drop(upstream);
         self.inner.route_changed.notify_waiters();
     }
@@ -239,7 +280,14 @@ impl TransportRegistry {
             if self.inner.local.lock().await.contains_key(request_id) {
                 return TransportRoute::Local;
             }
-            if let Some(generation) = self.inner.upstream.lock().await.get(request_id).copied() {
+            if let Some(generation) = self
+                .inner
+                .upstream
+                .lock()
+                .await
+                .get(request_id)
+                .map(|transport| transport.generation)
+            {
                 return TransportRoute::Upstream(generation);
             }
             changed.await;
@@ -250,7 +298,10 @@ impl TransportRegistry {
         let registry = self.clone();
         tokio::spawn(async move {
             let mut upstream = registry.inner.upstream.lock().await;
-            if upstream.get(&request_id) == Some(&generation) {
+            if upstream
+                .get(&request_id)
+                .is_some_and(|transport| transport.generation == generation)
+            {
                 upstream.remove(&request_id);
             }
         });

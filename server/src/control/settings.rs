@@ -200,6 +200,42 @@ pub async fn update_compaction(
     Ok(Json(service.set_compaction_settings(settings).await?))
 }
 
+/// Settings view for Agent Review (BugBot). `billing = "byok"` generates
+/// locally through `model_id`; `billing = "native"` forwards to Cursor for
+/// native Bugbot billing. `model_configured` reports whether the selected
+/// model still exists.
+#[derive(Serialize)]
+pub struct ReviewSettingsView {
+    pub billing: ReviewBilling,
+    pub model_id: String,
+    pub model_configured: bool,
+}
+
+pub async fn get_review(State(service): State<ControlService>) -> Result<Json<ReviewSettingsView>> {
+    let settings = service.review_settings().await?;
+    let model_configured = settings.model_id.trim().is_empty()
+        || service.review_model_configured(&settings.model_id).await?;
+    Ok(Json(ReviewSettingsView {
+        billing: settings.billing,
+        model_id: settings.model_id,
+        model_configured,
+    }))
+}
+
+pub async fn update_review(
+    State(service): State<ControlService>,
+    Json(settings): Json<ReviewSettings>,
+) -> Result<Json<ReviewSettingsView>> {
+    let saved = service.set_review_settings(settings).await?;
+    let model_configured = saved.model_id.trim().is_empty()
+        || service.review_model_configured(&saved.model_id).await?;
+    Ok(Json(ReviewSettingsView {
+        billing: saved.billing,
+        model_id: saved.model_id,
+        model_configured,
+    }))
+}
+
 pub async fn get_system_prompt(
     State(service): State<ControlService>,
 ) -> Result<Json<SystemPromptView>> {

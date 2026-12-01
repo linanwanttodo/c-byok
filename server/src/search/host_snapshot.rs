@@ -122,9 +122,7 @@ pub(crate) fn is_absolute_fs_repo(repo: &str) -> bool {
 pub(crate) fn snapshot_shell_command(remote_root: &str) -> String {
     let script = BASE64.encode(DUMP_SCRIPT.as_bytes());
     let root = BASE64.encode(remote_root.as_bytes());
-    format!(
-        "python3 -c 'import base64,sys;exec(base64.b64decode(sys.argv[1]))' {script} {root}"
-    )
+    format!("python3 -c 'import base64,sys;exec(base64.b64decode(sys.argv[1]))' {script} {root}")
 }
 
 pub(crate) fn parse_dump(stdout: &str) -> Result<SnapshotDump, String> {
@@ -182,7 +180,8 @@ pub(crate) fn parse_dump(stdout: &str) -> Result<SnapshotDump, String> {
         }
         files.push((file.p, bytes));
     }
-    let done = done.ok_or_else(|| "Semble host snapshot ended before the done marker".to_string())?;
+    let done =
+        done.ok_or_else(|| "Semble host snapshot ended before the done marker".to_string())?;
     if done.files != files.len() || done.bytes != total_bytes || done.files != header.files {
         return Err("Semble host snapshot counts are incomplete or inconsistent".into());
     }
@@ -217,10 +216,7 @@ pub(crate) fn materialize_dump(
             root.display()
         )
     })?;
-    let identity = fs::write(
-        root.join(".semble-host-source"),
-        format!("{remote_root}\n"),
-    );
+    let identity = fs::write(root.join(".semble-host-source"), format!("{remote_root}\n"));
     identity.map_err(|error| format!("failed to record Semble host source: {error}"))?;
 
     for (relative, bytes) in &dump.files {
@@ -255,7 +251,11 @@ pub(crate) fn rewrite_result_paths(mut value: Value, remote_root: &str) -> Value
         let Some(object) = result.as_object_mut() else {
             continue;
         };
-        let Some(path) = object.get("file_path").and_then(Value::as_str).map(str::to_owned) else {
+        let Some(path) = object
+            .get("file_path")
+            .and_then(Value::as_str)
+            .map(str::to_owned)
+        else {
             continue;
         };
         object.insert(
@@ -278,7 +278,10 @@ pub(crate) fn relativize_path(remote_root: &str, file_path: &str) -> String {
 
 pub(crate) fn absolutize_path(remote_root: &str, relative: &str) -> String {
     let root = remote_root.trim_end_matches('/').replace('\\', "/");
-    let relative = relative.replace('\\', "/").trim_start_matches('/').to_string();
+    let relative = relative
+        .replace('\\', "/")
+        .trim_start_matches('/')
+        .to_string();
     if relative.is_empty() {
         root
     } else {
@@ -367,9 +370,13 @@ mod tests {
     fn parse_and_materialize_round_trip() {
         let dump = parse_dump(&sample_dump("src/auth.rs", "pub fn authenticate() {}\n")).unwrap();
         assert_eq!(dump.files.len(), 1);
-        let root =
-            materialize_dump("conversation-materialize", "call-1", "/remote/project", &dump)
-                .unwrap();
+        let root = materialize_dump(
+            "conversation-materialize",
+            "call-1",
+            "/remote/project",
+            &dump,
+        )
+        .unwrap();
         let written = fs::read_to_string(root.join("src/auth.rs")).unwrap();
         assert_eq!(written, "pub fn authenticate() {}\n");
         let _ = fs::remove_dir_all(&root);
@@ -377,14 +384,18 @@ mod tests {
 
     #[test]
     fn rejects_path_escape_and_incomplete_dumps() {
-        assert!(parse_dump(r#"{"v":1,"ok":true,"files":1,"bytes":1}
+        assert!(parse_dump(
+            r#"{"v":1,"ok":true,"files":1,"bytes":1}
 {"p":"../escape.rs","b":"YQ=="}
 {"v":1,"done":true,"files":1,"bytes":1}
-"#)
+"#
+        )
         .is_err());
-        assert!(parse_dump(r#"{"v":1,"ok":true,"files":1,"bytes":1}
+        assert!(parse_dump(
+            r#"{"v":1,"ok":true,"files":1,"bytes":1}
 {"p":"a.rs","b":"YQ=="}
-"#)
+"#
+        )
         .is_err());
     }
 
