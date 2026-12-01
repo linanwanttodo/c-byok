@@ -40,10 +40,7 @@ pub(super) fn context_budget(context_window: u64, reserve_override: Option<u64>)
     context_window.saturating_sub(reserve)
 }
 
-pub(super) fn input_budget(
-    prepared: &PreparedRun,
-    reserve_override: Option<u64>,
-) -> Option<u64> {
+pub(super) fn input_budget(prepared: &PreparedRun, reserve_override: Option<u64>) -> Option<u64> {
     prepared
         .model
         .context_window_tokens

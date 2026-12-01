@@ -18,6 +18,7 @@ impl CheckpointBuilder {
         summary: &str,
         presentation: &PendingSteps,
     ) -> Result<pb::ConversationStateStructure> {
+        self.project_files(presentation).await?;
         let summarized = self
             .base
             .root_prompt_messages_json
@@ -85,6 +86,7 @@ impl CheckpointBuilder {
                 .push(archive_id.as_bytes().to_vec());
         }
         self.base.self_summary_count = self.base.self_summary_count.saturating_add(1);
+        self.base.goal_state = self.goal.snapshot();
         let projected = project_messages(messages)?;
         let prompt = PromptSpec {
             instructions: self.instructions.clone(),

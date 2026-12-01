@@ -1,11 +1,14 @@
 //! Converts completed Tool work into canonical Tool results.
 mod exec;
 mod gate;
+mod goal;
 mod interaction;
 mod local;
 mod mcp;
 mod mcp_state;
 mod search;
+
+use std::sync::Arc;
 
 use serde_json::Value;
 use tokio::sync::mpsc;
@@ -30,6 +33,31 @@ pub struct ToolCompletion {
     result: ToolResult,
     tool_call: pb::ToolCall,
     read_image: Option<ReadImage>,
+    edit_snapshot: Option<Arc<EditSnapshot>>,
+}
+
+#[derive(Debug)]
+pub(crate) struct EditSnapshot {
+    pub(crate) path: String,
+    pub(crate) before: String,
+    pub(crate) after: String,
+}
+
+impl EditSnapshot {
+    fn from_tool(tool: &pb::tool_call::Tool) -> Option<Self> {
+        let pb::tool_call::Tool::EditToolCall(edit) = tool else {
+            return None;
+        };
+        let pb::edit_result::Result::Success(success) = edit.result.as_ref()?.result.as_ref()?
+        else {
+            return None;
+        };
+        Some(Self {
+            path: success.path.clone(),
+            before: success.before_full_file_content.clone()?,
+            after: success.after_full_file_content.clone(),
+        })
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -51,6 +79,10 @@ impl ToolCompletion {
     pub(super) fn with_read_image(mut self, image: Option<ReadImage>) -> Self {
         self.read_image = image;
         self
+    }
+
+    pub(crate) fn edit_snapshot(&self) -> Option<&Arc<EditSnapshot>> {
+        self.edit_snapshot.as_ref()
     }
 
     pub(crate) fn take_read_image(&mut self) -> Option<ReadImage> {
@@ -90,6 +122,9 @@ impl ToolCompletion {
         mut result: ToolResult,
         mut tool: pb::tool_call::Tool,
     ) -> Self {
+        // File review needs the complete snapshots, independently of the
+        // bounded tool result used by history and provider projections.
+        let edit_snapshot = EditSnapshot::from_tool(&tool).map(Arc::new);
         // Apply the model-visible size gate once, at the tool completion
         // boundary. Canonical history and every provider projection then
         // carry the same bounded result without reprocessing it.
@@ -104,6 +139,7 @@ impl ToolCompletion {
                 hook_additional_contexts: Vec::new(),
             },
             read_image: None,
+            edit_snapshot,
         }
     }
 
@@ -173,5 +209,40 @@ pub(super) fn prost_json(value: &prost_types::Value) -> Value {
                 .collect(),
         ),
         Some(Kind::ListValue(value)) => Value::Array(value.values.iter().map(prost_json).collect()),
+    }
+}
+
+#[cfg(test)]
+mod edit_snapshot_tests {
+    use super::*;
+
+    fn edit_tool(before: Option<&str>, after: &str) -> pb::tool_call::Tool {
+        pb::tool_call::Tool::EditToolCall(pb::EditToolCall {
+            args: None,
+            result: Some(pb::EditResult {
+                result: Some(pb::edit_result::Result::Success(pb::EditSuccess {
+                    path: "/workspace/file.rs".into(),
+                    lines_added: None,
+                    lines_removed: None,
+                    diff_string: None,
+                    before_full_file_content: before.map(str::to_owned),
+                    after_full_file_content: after.into(),
+                    message: None,
+                })),
+            }),
+        })
+    }
+
+    #[test]
+    fn successful_edit_keeps_complete_before_and_after_snapshots() {
+        let snapshot = EditSnapshot::from_tool(&edit_tool(Some("old"), "new")).unwrap();
+        assert_eq!(snapshot.path, "/workspace/file.rs");
+        assert_eq!(snapshot.before, "old");
+        assert_eq!(snapshot.after, "new");
+    }
+
+    #[test]
+    fn missing_before_content_is_not_a_review_snapshot() {
+        assert!(EditSnapshot::from_tool(&edit_tool(None, "new")).is_none());
     }
 }
