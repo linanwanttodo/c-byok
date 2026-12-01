@@ -17,7 +17,7 @@ pub async fn inject_if_missing() -> Result<()> {
     inject_if_missing_at(&state_db_path()?).await
 }
 
-fn state_db_path() -> Result<PathBuf> {
+pub(crate) fn state_db_path() -> Result<PathBuf> {
     let home = dirs::home_dir()
         .ok_or_else(|| Error::Config("cannot resolve user home directory".into()))?;
     match std::env::consts::OS {
@@ -96,6 +96,20 @@ pub(crate) fn is_local_cursor_authorization(authorization: &str) -> bool {
         .is_some_and(is_local_cursor_token)
 }
 
+/// Reads the JWT subject Cursor sends so local state keyed by user identity
+/// (for example Statsig) matches the client's own cache key.
+pub(crate) fn cursor_subject(authorization: &str) -> Option<String> {
+    let token = authorization.strip_prefix("Bearer ")?;
+    let payload = token.split('.').nth(1)?;
+    let decoded = URL_SAFE_NO_PAD.decode(payload).ok()?;
+    let value: serde_json::Value = serde_json::from_slice(&decoded).ok()?;
+    value
+        .get("sub")
+        .and_then(serde_json::Value::as_str)
+        .filter(|subject| !subject.is_empty())
+        .map(str::to_owned)
+}
+
 fn is_local_cursor_token(token: &str) -> bool {
     local_token().is_ok_and(|local| local == token)
 }
@@ -171,5 +185,18 @@ mod tests {
         ));
         assert!(!is_local_cursor_token("official-cursor-token"));
         assert!(!is_local_cursor_token(""));
+    }
+}
+
+#[cfg(test)]
+mod subject_tests {
+    use super::*;
+
+    #[test]
+    fn reads_the_jwt_subject_from_the_authorization_header() {
+        let authorization = format!("Bearer {}", local_token().unwrap());
+        assert_eq!(cursor_subject(&authorization).as_deref(), Some(SUBJECT));
+        assert_eq!(cursor_subject("Bearer not-a-jwt"), None);
+        assert_eq!(cursor_subject("token-without-scheme"), None);
     }
 }
