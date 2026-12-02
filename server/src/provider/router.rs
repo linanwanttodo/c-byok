@@ -20,6 +20,7 @@ use super::{
     OpenAiChatProvider, OpenAiResponsesProvider, Provider, ProviderStream,
 };
 
+#[derive(Clone)]
 pub struct ProviderRouter {
     store: Store,
     plugins: PluginRegistry,
@@ -48,6 +49,137 @@ impl ProviderRouter {
 
 impl Provider for ProviderRouter {
     fn stream(
+        &self,
+        invocation: ModelInvocation,
+        cancellation: CancellationToken,
+    ) -> ProviderStream {
+        let router = self.clone();
+        Box::pin(try_stream! {
+            let selected = invocation.request.model.model_id.clone();
+            if let Some(alias) = router.store.alias_by_name(&selected).await? {
+                let mut stream = router.stream_alias(alias, invocation, cancellation);
+                while let Some(event) = stream.next().await {
+                    yield event?;
+                }
+            } else {
+                let mut stream = router.stream_target(invocation, cancellation);
+                while let Some(event) = stream.next().await {
+                    yield event?;
+                }
+            }
+        })
+    }
+}
+
+impl ProviderRouter {
+    /// Tries the alias targets in order; fails over only before any model
+    /// output was emitted and only for upstream-side failures.
+    fn stream_alias(
+        &self,
+        alias: crate::alias::Alias,
+        invocation: ModelInvocation,
+        cancellation: CancellationToken,
+    ) -> ProviderStream {
+        let router = self.clone();
+        Box::pin(try_stream! {
+            if !alias.config.enabled {
+                Err(Error::Provider(format!("alias '{}' is disabled", alias.config.name)))?;
+            }
+            let mut failures = Vec::new();
+            for (attempt, target) in alias.config.targets.iter().enumerate() {
+                if cancellation.is_cancelled() {
+                    Err(Error::Cancelled)?;
+                }
+                let Some(config) = router.store.model(target).await? else {
+                    failures.push(format!("{target}: missing model"));
+                    continue;
+                };
+                let mut routed = invocation.clone();
+                // The first attempt keeps the original call id so the run keeps
+                // one primary llm_call row; later attempts are recorded apart.
+                if attempt > 0 {
+                    routed.call_id = format!("{}:alias:{}", invocation.call_id, attempt);
+                }
+                routed.request.model.model_id = config.model_hash.clone();
+                let mut stream = router.stream_target(routed, cancellation.clone());
+                // Events are buffered until the attempt produces model output:
+                // a failed attempt must not leak partial events into the run.
+                let mut pending = Vec::new();
+                let mut emitted = false;
+                let failure = loop {
+                    let Some(event) = stream.next().await else {
+                        break None;
+                    };
+                    match event {
+                        Ok(event) => {
+                            if emitted {
+                                yield event;
+                                continue;
+                            }
+                            let starts_output = crate::provider::is_valid_response_event(&event)
+                                || matches!(event, crate::provider::ModelEvent::Done(_));
+                            pending.push(event);
+                            if !starts_output {
+                                continue;
+                            }
+                            emitted = true;
+                            for buffered in pending.drain(..) {
+                                yield buffered;
+                            }
+                        }
+                        Err(error) => break Some(error),
+                    }
+                };
+                drop(stream);
+                let Some(error) = failure else {
+                    return;
+                };
+                if matches!(error, Error::Cancelled) {
+                    Err(Error::Cancelled)?;
+                }
+                let classified = crate::alias::routing::classify(&error);
+                let safe_reason = match classified {
+                    Some(crate::alias::routing::FailureKind::RateLimit) => "rate limit",
+                    Some(crate::alias::routing::FailureKind::Authorization) => "authorization problem",
+                    Some(crate::alias::routing::FailureKind::Transient) => "upstream unavailable or timed out",
+                    Some(crate::alias::routing::FailureKind::Request) => "request rejected",
+                    None => "provider configuration or protocol error",
+                };
+                failures.push(format!("{target}: {safe_reason}"));
+                tracing::warn!(
+                    alias = %alias.config.name,
+                    target = %target,
+                    reason = safe_reason,
+                    attempt,
+                    "alias attempt failed"
+                );
+                // Never switch after output started, and 4xx rejections are
+                // request problems that the next target cannot fix.
+                if emitted
+                    || !matches!(
+                        classified,
+                        Some(
+                            crate::alias::routing::FailureKind::RateLimit
+                                | crate::alias::routing::FailureKind::Authorization
+                                | crate::alias::routing::FailureKind::Transient
+                        )
+                    )
+                {
+                    Err(Error::Provider(format!(
+                        "alias '{}', target {target}: {error}",
+                        alias.config.name
+                    )))?;
+                }
+            }
+            Err(Error::Provider(format!(
+                "alias '{}' has no available targets: {}",
+                alias.config.name,
+                if failures.is_empty() { "no enabled targets".into() } else { failures.join("; ") }
+            )))?;
+        })
+    }
+
+    fn stream_target(
         &self,
         invocation: ModelInvocation,
         cancellation: CancellationToken,
@@ -523,6 +655,7 @@ mod tests {
                 call_id: "call-estimated-usage".into(),
                 run_id: "run-estimated-usage".into(),
                 conversation_id: "conversation-estimated-usage".into(),
+                prompt_cache_enabled: true,
                 provider_call_index: 0,
                 request: test_request(model_hash),
             },
@@ -584,6 +717,7 @@ mod tests {
                 call_id: "call-reported-usage".into(),
                 run_id: "run-reported-usage".into(),
                 conversation_id: "conversation-reported-usage".into(),
+                prompt_cache_enabled: true,
                 provider_call_index: 0,
                 request: test_request(model_hash),
             },

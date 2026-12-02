@@ -1,0 +1,89 @@
+@use "../../styles/typography" as type;
+
+.page {
+  display: grid;
+  gap: 16px;
+}
+
+.aliasList {
+  display: flex;
+  flex-direction: column;
+}
+
+.aliasRow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--vscode-sideBar-border);
+
+  &:first-child { border-top: 0; }
+}
+
+.aliasInfo {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 3px;
+
+  small {
+    color: var(--vscode-descriptionForeground);
+    font-size: type.$font-size-xs;
+    overflow-wrap: anywhere;
+  }
+}
+
+.aliasNameRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.aliasStatus {
+  font-size: type.$font-size-xs;
+  color: var(--vscode-descriptionForeground);
+
+  &[data-status="working"] { color: var(--vscode-testing-iconPassed); }
+  &[data-status="partial"] { color: var(--vscode-editorWarning-foreground); }
+  &[data-status="unavailable"] { color: var(--vscode-errorForeground); }
+}
+
+.aliasActions {
+  display: flex;
+  gap: 4px;
+}
+
+.aliasEmpty {
+  padding: 16px;
+  color: var(--vscode-descriptionForeground);
+  font-size: type.$font-size-xs;
+}
+
+.aliasEnabledRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.aliasTargets {
+  display: grid;
+  gap: 8px;
+}
+
+.aliasTargetRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+
+  > :first-child { flex: 1; min-width: 0; }
+}
+
+.aliasTargetControls {
+  display: flex;
+  gap: 2px;
+}
+
+.chevronUp {
+  transform: rotate(180deg);
+}

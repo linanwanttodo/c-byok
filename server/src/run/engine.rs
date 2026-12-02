@@ -50,6 +50,12 @@ impl RunEngine {
             Ok(claimed) => claimed,
             Err(error) => {
                 let outcome = RunOutcome::Failed(error.into());
+                crate::diagnostics::capture_run_outcome(
+                    &prepared.run_id.to_string(),
+                    &prepared.conversation_id.to_string(),
+                    prepared.cursor_request_id.as_deref(),
+                    &outcome,
+                );
                 client.phase.finish();
                 let _ = client.events.send(RunEvent::Ended(outcome.clone())).await;
                 tracing::info!(outcome = ?outcome, "Run claim failed");
@@ -84,6 +90,12 @@ impl RunEngine {
         {
             tracing::error!(run_id = %prepared.run_id, %error, "failed to persist Run outcome");
         }
+        crate::diagnostics::capture_run_outcome(
+            &prepared.run_id.to_string(),
+            &prepared.conversation_id.to_string(),
+            prepared.cursor_request_id.as_deref(),
+            &outcome,
+        );
         client.phase.finish();
         let _ = client.events.send(RunEvent::Ended(outcome.clone())).await;
         tracing::info!(outcome = ?outcome, usage = ?usage, "Run ended");
@@ -181,11 +193,10 @@ impl RunEngine {
         // per run. A second refusal after compacting means the current input
         // itself does not fit, and compacting again would only destroy history.
         let mut overflow_compacted = false;
-        let compaction_reserve_tokens = match self.store.compaction_settings().await {
-            Ok(settings) => settings.reserve_tokens,
+        let compaction_percent = match self.store.compaction_settings().await {
+            Ok(settings) => Some(settings.compact_at_percent),
             Err(error) => return (RunOutcome::Failed(error.into()), usage),
         };
-        let compaction_reserve = Some(compaction_reserve_tokens);
         'model: loop {
             if cancellation.is_cancelled() {
                 return (RunOutcome::Cancelled, usage);
@@ -207,7 +218,7 @@ impl RunEngine {
                         prepared,
                         &history,
                         context_usage_anchor,
-                        compaction_reserve,
+                        compaction_percent,
                     )
                 })
                 .flatten();
@@ -278,6 +289,7 @@ impl RunEngine {
                     call_id,
                     run_id: prepared.run_id.to_string(),
                     conversation_id: prepared.conversation_id.to_string(),
+                    prompt_cache_enabled: true,
                     provider_call_index,
                     request: request.clone(),
                 };
@@ -823,6 +835,7 @@ impl RunEngine {
             call_id: format!("{}:{provider_call_index}", prepared.run_id),
             run_id: prepared.run_id.to_string(),
             conversation_id: prepared.conversation_id.to_string(),
+            prompt_cache_enabled: true,
             provider_call_index,
             request: crate::model::ModelRequest {
                 prompt: crate::model::PromptSpec {

@@ -28,7 +28,11 @@ export function CallTable({ calls, onDetails }: { calls: LlmCall[]; onDetails: (
     {
       key: "display_name",
       header: t("显示名称"),
-      render: (call) => call.display_name,
+      render: (call) => call.call_id.startsWith("conversation-title-")
+        ? `${call.display_name}（${t("标题生成")}）`
+        : call.call_id.startsWith("tab-fim-")
+          ? `${call.display_name}（${t("TAB 补全")}）`
+          : call.display_name,
       title: (call) => call.display_name,
     },
     {

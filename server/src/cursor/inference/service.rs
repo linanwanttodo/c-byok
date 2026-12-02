@@ -16,7 +16,10 @@ use crate::{
     api::cursor::proxy::CursorProxy,
     cursor::{
         protocol::{connect, proto::inference as pb},
-        services::official_catalog::{OfficialCatalog, OfficialSlug, TokenKey},
+        services::{
+            auto_router,
+            official_catalog::{OfficialCatalog, OfficialSlug, TokenKey},
+        },
         tools::subagent_models::{self},
         transport::{OutputHub, TransportRegistry},
     },
@@ -160,7 +163,7 @@ impl InferenceService {
         let model_id = request
             .requested_model
             .as_ref()
-            .map(|model| model.model_id.as_str())
+            .map(|model| crate::model::base_model_id(&model.model_id))
             .filter(|model| !model.is_empty())
             .ok_or_else(|| Error::Protocol("RunInference model is required".into()))?;
         if request.conversation_id.is_empty() {
@@ -170,13 +173,51 @@ impl InferenceService {
         }
         let token = OfficialCatalog::token_key(headers);
         let store_models = self.registry.store().models().await?;
+        let routing = self.registry.store().auto_routing_settings().await?;
+        let signals = auto_router::signals_for(
+            request
+                .routing_conversation
+                .iter()
+                .map(|message| message.text.as_str()),
+            request
+                .previous_request_id
+                .as_deref()
+                .is_some_and(|id| !id.is_empty()),
+        );
+        let candidates = auto_router::configured_model_ids(
+            self.registry.store(),
+            self.registry.plugins(),
+        )
+        .await?;
+        let fallback = self.registry.store().default_model_id().await?;
+        let routed = auto_router::resolve(
+            model_id,
+            &routing,
+            &candidates,
+            signals,
+            fallback.as_deref(),
+        );
+        let requested_intent = matches!(model_id, "auto" | "fast" | "balanced" | "reasoning");
+        let model_id = match routed.as_deref() {
+            Some(resolved) => resolved,
+            None if requested_intent && routing.auto_uses_custom => {
+                return Err(Error::Config(format!(
+                    "Cursor Auto intent '{model_id}' has no configured model"
+                )));
+            }
+            None => model_id,
+        };
         let byok_hashes = store_models
             .iter()
             .map(|model| model.model_hash.clone())
             .collect::<std::collections::HashSet<_>>();
+        let alias = self.registry.store().alias_by_name(model_id).await?;
         let configured = self.registry.store().model(model_id).await?;
         let (model_id, configured, upstream) = if let Some(config) = configured {
             (model_id.to_string(), Some(config), false)
+        } else if alias.is_some() {
+            // 别名在本地解析并按优先级故障转移,永远不会转发到 Cursor 上游。
+            (model_id.to_string(), None, false)
         } else if model_id.starts_with(crate::plugin::ADAPTER_ID_PREFIX) {
             (model_id.to_string(), None, false)
         } else {
@@ -200,7 +241,9 @@ impl InferenceService {
         };
         let model_id = model_id.as_str();
         let local = !upstream
-            && (configured.is_some() || model_id.starts_with(crate::plugin::ADAPTER_ID_PREFIX));
+            && (configured.is_some()
+                || alias.is_some()
+                || model_id.starts_with(crate::plugin::ADAPTER_ID_PREFIX));
         let request_headers = capture_request_headers(headers);
         let route = if local {
             tracing::info!(
@@ -304,12 +347,22 @@ impl InferenceService {
         });
     }
 
-    /// Determines whether `model_id` resolves to a configured BYOK or plugin model.
+    /// Determines whether `model_id` resolves to a configured BYOK, plugin or alias model.
     pub async fn is_local_model(&self, model_id: &str, headers: &HeaderMap) -> Result<bool> {
+        let model_id = crate::model::base_model_id(model_id);
         if model_id.starts_with(crate::plugin::ADAPTER_ID_PREFIX) {
             return Ok(true);
         }
         if self.registry.store().model(model_id).await?.is_some() {
+            return Ok(true);
+        }
+        if self
+            .registry
+            .store()
+            .alias_by_name(model_id)
+            .await?
+            .is_some()
+        {
             return Ok(true);
         }
         let store_models = self.registry.store().models().await?;
@@ -477,6 +530,7 @@ async fn serve(context: ServeContext, mut input: mpsc::Receiver<pb::RunInference
                         call_id: id,
                         run_id: run_id.clone(),
                         conversation_id: conversation_id.clone(),
+                        prompt_cache_enabled: true,
                         provider_call_index,
                         request,
                     },
@@ -1039,7 +1093,7 @@ mod tests {
         model::{ModelConfigInput, OPENAI_CHAT_ENDPOINT},
         network::NetworkClients,
         provider::{Provider, ProviderStream},
-        store::Store,
+        store::{AutoRoutingMode, AutoRoutingSettings, ModelTier, ModelTierTag, Store},
     };
     use axum::http::HeaderMap;
     use futures_util::stream;
@@ -1298,6 +1352,190 @@ mod tests {
             .any(|model| { model.slug == "claude-5.5-sonnet-tt-switch" && model.advertised }));
     }
 
+    async fn inference_with_auto_settings(
+        inputs: &[ModelConfigInput],
+        mode: AutoRoutingMode,
+        tier_indices: &[(usize, ModelTier)],
+        default_index: Option<usize>,
+    ) -> (
+        tempfile::TempDir,
+        InferenceService,
+        RecordingProvider,
+        Vec<ModelConfig>,
+    ) {
+        let directory = tempfile::tempdir().unwrap();
+        let url = format!("sqlite://{}", directory.path().join("test.db").display());
+        let store = Store::connect(&url).await.unwrap();
+        let mut models = Vec::new();
+        for input in inputs {
+            models.push(store.create_model(input).await.unwrap());
+        }
+        store
+            .set_auto_routing_settings(AutoRoutingSettings {
+                auto_uses_custom: true,
+                mode,
+                model_tiers: tier_indices
+                    .iter()
+                    .map(|(index, tier)| ModelTierTag {
+                        model_id: models[*index].model_hash.clone(),
+                        tier: *tier,
+                    })
+                    .collect(),
+            })
+            .await
+            .unwrap();
+        store
+            .set_default_model_id(default_index.map(|index| models[index].model_hash.as_str()))
+            .await
+            .unwrap();
+        let assets = PromptAssets::load(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("prompt/cursor")
+                .as_path(),
+        )
+        .unwrap();
+        let provider = RecordingProvider::default();
+        let registry = TransportRegistry::new(
+            store,
+            Arc::new(provider.clone()),
+            PromptCompiler::new(assets),
+        );
+        let catalog = OfficialCatalog::new();
+        catalog.remember_run_ready(
+            [0; 32],
+            vec![OfficialSlug {
+                slug: "official-test".into(),
+                advertised: true,
+                valid: true,
+                blocked: false,
+                legacy_aliases: Vec::new(),
+            }],
+        );
+        let proxy = CursorProxy::cursor(NetworkClients::new(registry.store().clone()));
+        let service = InferenceService::new(registry, catalog, proxy);
+        (directory, service, provider, models)
+    }
+
+    fn auto_model_input(name: &str, sort_order: i64) -> ModelConfigInput {
+        let mut input = deepseek_input();
+        input.sort_order = sort_order;
+        input.display_name = name.into();
+        input.tooltip_data = name.into();
+        input.model_id = name.to_ascii_lowercase().replace(' ', "-");
+        input
+    }
+
+    fn run_inference_request(model_id: &str) -> pb::RunInferenceClientMessage {
+        pb::RunInferenceClientMessage {
+            message: Some(pb::run_inference_client_message::Message::RunRequest(
+                pb::RunInferenceRunRequest {
+                    conversation_id: "auto-routing-test".into(),
+                    requested_model: Some(pb::InferenceRequestedModel {
+                        model_id: model_id.into(),
+                        ..Default::default()
+                    }),
+                    ..Default::default()
+                },
+            )),
+        }
+    }
+
+    fn invoke_model_request() -> pb::RunInferenceClientMessage {
+        pb::RunInferenceClientMessage {
+            message: Some(pb::run_inference_client_message::Message::InvokeModel(
+                pb::RunInferenceInvokeModel {
+                    invocation_id: "auto-invocation".into(),
+                    request: Some(pb::InferenceStreamRequest {
+                        messages: vec![pb::InferenceCoreMessage {
+                            role: 1,
+                            content: Some(pb::inference_core_message::Content::Text(
+                                "hello".into(),
+                            )),
+                            ..Default::default()
+                        }],
+                        ..Default::default()
+                    }),
+                    ..Default::default()
+                },
+            )),
+        }
+    }
+
+    async fn provider_model_for_auto(
+        service: &InferenceService,
+        request_id: &str,
+        provider: &RecordingProvider,
+    ) -> String {
+        let InferenceRoute::Local(run) = service
+            .begin(request_id, &run_inference_request("auto"), &HeaderMap::new())
+            .await
+            .unwrap()
+        else {
+            panic!("Auto should resolve to a local BYOK model");
+        };
+        run.append(0, run_inference_request("auto")).await.unwrap();
+        run.append(1, invoke_model_request()).await.unwrap();
+        let model_id = provider.wait_for_model().await;
+        run.append(
+            2,
+            pb::RunInferenceClientMessage {
+                message: Some(pb::run_inference_client_message::Message::FinishRun(
+                    pb::RunInferenceFinishRun {
+                        aborted: false,
+                        turn_completed: Some(true),
+                        ..Default::default()
+                    },
+                )),
+            },
+        )
+        .await
+        .unwrap();
+        model_id
+    }
+
+    #[tokio::test]
+    async fn client_loop_resolves_auto_to_configured_default() {
+        let inputs = [
+            auto_model_input("Default model", 1),
+            auto_model_input("Other model", 2),
+        ];
+        let (_directory, service, provider, models) =
+            inference_with_auto_settings(&inputs, AutoRoutingMode::Default, &[], Some(0)).await;
+        let model_id = provider_model_for_auto(&service, "req-auto-default", &provider).await;
+        assert_eq!(model_id, models[0].model_hash);
+    }
+
+    #[tokio::test]
+    async fn client_loop_resolves_smart_to_exact_tier_model() {
+        let inputs = [
+            auto_model_input("Default model", 1),
+            auto_model_input("Fast model", 2),
+        ];
+        let (_directory, service, provider, models) = inference_with_auto_settings(
+            &inputs,
+            AutoRoutingMode::Smart,
+            &[(1, ModelTier::Fast)],
+            Some(0),
+        )
+        .await;
+        let model_id = provider_model_for_auto(&service, "req-auto-smart", &provider).await;
+        assert_eq!(model_id, models[1].model_hash);
+    }
+
+    #[tokio::test]
+    async fn unresolved_custom_auto_does_not_route_upstream() {
+        let (_directory, service, _provider, _) =
+            inference_with_auto_settings(&[], AutoRoutingMode::Smart, &[], None).await;
+        let result = service
+            .begin(
+                "req-auto-unresolved",
+                &run_inference_request("auto"),
+                &HeaderMap::new(),
+            )
+            .await;
+        assert!(result.is_err(), "unresolved custom Auto must fail locally");
+    }
+
     #[test]
     fn resolves_hash6_collision_slug_even_when_catalog_lists_it() {
         let models = [byok(
@@ -1366,6 +1604,48 @@ mod tests {
             resolved.models[1].resolved_slug.as_deref(),
             Some("8c1030decdf858d7")
         );
+    }
+
+    #[derive(Clone, Default)]
+    struct RecordingProvider {
+        models: Arc<Mutex<Vec<String>>>,
+    }
+
+    impl RecordingProvider {
+        async fn wait_for_model(&self) -> String {
+            tokio::time::timeout(std::time::Duration::from_secs(3), async {
+                loop {
+                    if let Some(model_id) = self.models.lock().first().cloned() {
+                        return model_id;
+                    }
+                    tokio::task::yield_now().await;
+                }
+            })
+            .await
+            .expect("inference did not reach provider")
+        }
+    }
+
+    impl Provider for RecordingProvider {
+        fn stream(
+            &self,
+            invocation: ModelInvocation,
+            _cancellation: CancellationToken,
+        ) -> ProviderStream {
+            self.models
+                .lock()
+                .push(invocation.request.model.model_id.clone());
+            let events = vec![
+                Ok(ModelEvent::Start {
+                    model_call_id: "auto-invocation".into(),
+                }),
+                Ok(ModelEvent::TextStart),
+                Ok(ModelEvent::TextDelta("ok".into())),
+                Ok(ModelEvent::TextEnd),
+                Ok(ModelEvent::Done(crate::provider::FinishReason::Stop)),
+            ];
+            Box::pin(stream::iter(events))
+        }
     }
 
     #[derive(Default)]

@@ -20,6 +20,7 @@ const MAX_ICON_BYTES: u64 = 1024 * 1024;
 #[derive(Clone)]
 pub struct PluginCatalog {
     roots: Vec<PathBuf>,
+    installed: PathBuf,
     definition_loader: PluginDefinitionLoader,
     app_version: String,
 }
@@ -42,9 +43,12 @@ impl PluginCatalog {
             use std::os::unix::fs::PermissionsExt;
             fs::set_permissions(&installed, fs::Permissions::from_mode(0o700))?;
         }
-        let roots = vec![installed];
+        // 内置插件按版本预装进 installed;版本一致时不写盘。
+        super::builtin::install(&installed)?;
+        let roots = vec![installed.clone()];
         Ok(Self {
             roots,
+            installed,
             definition_loader: PluginDefinitionLoader::managed()?,
             app_version,
         })
@@ -55,10 +59,26 @@ impl PluginCatalog {
         let plugins = root.join("plugins");
         fs::create_dir_all(&plugins)?;
         Ok(Self {
-            roots: vec![plugins],
+            roots: vec![plugins.clone()],
+            installed: plugins,
             definition_loader: PluginDefinitionLoader::for_test(root)?,
             app_version,
         })
+    }
+
+    pub(super) async fn install_user_plugin(
+        &self,
+        source: &Path,
+        executable: Option<&Path>,
+    ) -> Result<super::user_install::InstalledPlugin> {
+        super::user_install::install(
+            &self.installed,
+            &self.definition_loader,
+            &self.app_version,
+            source,
+            executable,
+        )
+        .await
     }
 
     pub(crate) fn loader(&self) -> &PluginDefinitionLoader {
@@ -156,7 +176,7 @@ fn require_app_version(manifest: &PluginManifest, app_version: &str) -> Result<(
     )))
 }
 
-async fn load_plugin(
+pub(super) async fn load_plugin(
     directory: &Path,
     loader: &PluginDefinitionLoader,
     executable: &Path,
@@ -198,11 +218,8 @@ fn validate_localized_text(value: &serde_json::Value, label: &str) -> Result<()>
 }
 
 fn validate_definition(plugin_id: &str, definition: &PluginModuleDefinition) -> Result<()> {
-    if definition.providers.is_empty() {
-        return Err(Error::Config(format!(
-            "plugin '{plugin_id}' must define at least one provider"
-        )));
-    }
+    // A plugin may define no providers: host-side plugins such as the bundled
+    // system-prompt one are driven entirely by their data options.
     let mut provider_ids = std::collections::HashSet::new();
     for provider in &definition.providers {
         validate_id(&provider.id, "plugin provider id")?;
@@ -330,4 +347,21 @@ fn icon_data_url(directory: &Path, relative: &str) -> Result<String> {
         "data:{mime};base64,{}",
         STANDARD.encode(fs::read(path)?)
     ))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn host_driven_plugins_may_define_no_providers() {
+        validate_definition(
+            "system-prompt",
+            &PluginModuleDefinition {
+                providers: Vec::new(),
+                resources: Vec::new(),
+            },
+        )
+        .unwrap();
+    }
 }

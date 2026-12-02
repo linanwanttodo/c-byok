@@ -28,6 +28,15 @@ const ENABLE_GOAL_TOOLS_GATE: &str = "enableGoalTools";
 /// The client-owned agent loop sends RunInference rather than AgentRunRequest
 /// over BidiAppend.
 const AGENT_HOST_LOCAL_LOOP_GATE: &str = "agent_host_local_loop";
+/// Cursor's own agent host daemon serves agent runs outside the local backend.
+/// Disable it so agent turns reach the local server.
+const AGENT_HOST_GATE: &str = "cursor_agent_host";
+/// The WebSocket agent transport bypasses the local HTTP service entirely.
+/// Disable it so agent runs use BidiAppend/RunSSE, which the local server
+/// implements.
+const AGENT_WEBSOCKET_GATE: &str = "nal_websocket_client";
+/// Keep JSON schema transport on for MCP tool arguments.
+const MCP_INPUT_SCHEMA_JSON_GATE: &str = "mcp_input_schema_json";
 const LOCAL_RULE: &str = "local_enabled";
 
 #[derive(Clone, PartialEq, Message)]
@@ -127,15 +136,18 @@ fn local_response(user_id: Option<&str>) -> Result<Response<Body>> {
 }
 
 fn enable_agent_retries(config: &mut Value) -> Result<()> {
-    let gate_keys = [
+    let enabled_gates = [
         AGENT_RETRIES_GATE,
         META_MCP_TOOL_GATE,
         MCP_META_SLIM_GATE,
+        MCP_INPUT_SCHEMA_JSON_GATE,
         AGENT_GOAL_CONTINUATION_GATE,
         ENABLE_GOAL_TOOLS_GATE,
         AGENT_HOST_LOCAL_LOOP_GATE,
     ]
     .map(|name| statsig_key(config, name));
+    let disabled_gates =
+        [AGENT_HOST_GATE, AGENT_WEBSOCKET_GATE].map(|name| statsig_key(config, name));
     let root = config
         .as_object_mut()
         .ok_or_else(|| Error::Protocol("Statsig bootstrap config must be an object".into()))?;
@@ -144,8 +156,11 @@ fn enable_agent_retries(config: &mut Value) -> Result<()> {
         .or_insert_with(|| Value::Object(Map::new()))
         .as_object_mut()
         .ok_or_else(|| Error::Protocol("Statsig feature_gates must be an object".into()))?;
-    for gate_key in gate_keys {
+    for gate_key in enabled_gates {
         gates.insert(gate_key.clone(), enabled_gate(&gate_key));
+    }
+    for gate_key in disabled_gates {
+        gates.insert(gate_key.clone(), disabled_gate(&gate_key));
     }
     Ok(())
 }
@@ -168,9 +183,17 @@ fn djb2(value: &str) -> String {
 }
 
 fn enabled_gate(name: &str) -> Value {
+    gate_value(name, true)
+}
+
+fn disabled_gate(name: &str) -> Value {
+    gate_value(name, false)
+}
+
+fn gate_value(name: &str, value: bool) -> Value {
     json!({
         "name": name,
-        "value": true,
+        "value": value,
         "rule_id": LOCAL_RULE,
         "ruleID": LOCAL_RULE,
         "group_name": LOCAL_RULE,
@@ -213,4 +236,36 @@ fn encode_unary(message: &impl Message, framed: bool) -> Bytes {
     output.put_u32(payload.len() as u32);
     output.extend_from_slice(&payload);
     output.freeze()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn agent_transport_gates_are_pinned_for_the_local_backend() {
+        let mut config = json!({
+            "feature_gates": {},
+            "hash_used": "none",
+        });
+        enable_agent_retries(&mut config).unwrap();
+
+        let gates = &config["feature_gates"];
+        assert_eq!(gates[AGENT_RETRIES_GATE]["value"], true);
+        assert_eq!(gates[META_MCP_TOOL_GATE]["value"], true);
+        assert_eq!(gates[AGENT_HOST_LOCAL_LOOP_GATE]["value"], true);
+        assert_eq!(gates[AGENT_GOAL_CONTINUATION_GATE]["value"], true);
+        // Cursor's own agent host and its WebSocket transport bypass the local
+        // backend, so both must be off for agent turns to reach this server.
+        assert_eq!(gates[AGENT_HOST_GATE]["value"], false);
+        assert_eq!(gates[AGENT_WEBSOCKET_GATE]["value"], false);
+    }
+
+    #[test]
+    fn disabled_gates_keep_the_gate_shape() {
+        let gate = disabled_gate(AGENT_WEBSOCKET_GATE);
+        assert_eq!(gate["value"], false);
+        assert_eq!(gate["name"], AGENT_WEBSOCKET_GATE);
+        assert_eq!(gate["rule_id"], LOCAL_RULE);
+    }
 }

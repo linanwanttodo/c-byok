@@ -1,17 +1,5 @@
 {
   "entries": {
-    "0006d696d8e1ec28": {
-      "source": "新增",
-      "kind": "text",
-      "placeholders": [],
-      "refs": [
-        {
-          "file": "features/models/LegacyModelImport.tsx",
-          "line": 80,
-          "column": 47
-        }
-      ]
-    },
     "00929f23850e4ff0": {
       "source": "成功调用：{count}",
       "kind": "template",
@@ -26,6 +14,18 @@
         }
       ]
     },
+    "00bd3960fea8ea98": {
+      "source": "展开",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/models/CursorSettingsPage.tsx",
+          "line": 415,
+          "column": 39
+        }
+      ]
+    },
     "01f3e69a5a9b2c9b": {
       "source": "访问模型服务所需的密钥。",
       "kind": "text",
@@ -33,8 +33,20 @@
       "refs": [
         {
           "file": "features/models/CursorModelEditor.tsx",
-          "line": 157,
+          "line": 166,
           "column": 40
+        }
+      ]
+    },
+    "022e0e757c96671a": {
+      "source": "回到 grok-build，CA 状态应显示为 Ready，然后开启本地接管。",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/tutorial/TutorialPage.tsx",
+          "line": 22,
+          "column": 9
         }
       ]
     },
@@ -83,6 +95,35 @@
         }
       ]
     },
+    "02f6c2dffee24daa": {
+      "source": "查看并保持当前 grok-build 版本",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/plugins/PluginManagementPage.tsx",
+          "line": 203,
+          "column": 9
+        }
+      ]
+    },
+    "0340b96886f3c785": {
+      "source": "审查模型",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/settings/AutoReviewSettingsCard.tsx",
+          "line": 199,
+          "column": 22
+        },
+        {
+          "file": "features/settings/AutoReviewSettingsCard.tsx",
+          "line": 208,
+          "column": 22
+        }
+      ]
+    },
     "03ff62ab4b818492": {
       "source": "缓存写入：{tokens} × ${price}/1M = {cost}",
       "kind": "template",
@@ -99,11 +140,40 @@
         }
       ]
     },
+    "04453c9f53c1bef3": {
+      "source": "点击「打开终端」，把自动复制的安装命令粘贴到终端并执行。",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/tutorial/TutorialPage.tsx",
+          "line": 20,
+          "column": 9
+        }
+      ]
+    },
+    "046cf694737b8381": {
+      "source": "已恢复更新",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/settings/AppLifecycleSettingsCard.tsx",
+          "line": 108,
+          "column": 37
+        }
+      ]
+    },
     "051836569928a9f9": {
       "source": "编辑",
       "kind": "text",
       "placeholders": [],
       "refs": [
+        {
+          "file": "features/aliases/AliasesPage.tsx",
+          "line": 158,
+          "column": 71
+        },
         {
           "file": "features/models/CursorModelCards.tsx",
           "line": 171,
@@ -113,6 +183,11 @@
           "file": "features/models/CursorModelCards.tsx",
           "line": 285,
           "column": 70
+        },
+        {
+          "file": "features/settings/AutoReviewSettingsCard.tsx",
+          "line": 153,
+          "column": 8
         },
         {
           "file": "features/settings/CommitSettingsCard.tsx",
@@ -131,22 +206,17 @@
         },
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 196,
+          "line": 188,
           "column": 118
         },
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 226,
+          "line": 218,
           "column": 82
         },
         {
-          "file": "features/settings/SystemPromptSettingsCard.tsx",
-          "line": 49,
-          "column": 118
-        },
-        {
           "file": "features/settings/TabSettingsCard.tsx",
-          "line": 40,
+          "line": 36,
           "column": 98
         }
       ]
@@ -173,7 +243,7 @@
       "refs": [
         {
           "file": "features/models/CursorSettingsPage.tsx",
-          "line": 188,
+          "line": 209,
           "column": 27
         }
       ]
@@ -190,6 +260,18 @@
         }
       ]
     },
+    "065fdc6ded4dbd17": {
+      "source": "http.proxy 必须保持 http://127.0.0.1:17659，http.proxySupport 必须保持 on；这两项由 grok-build 自动写入，不要手动修改。",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/tutorial/TutorialPage.tsx",
+          "line": 32,
+          "column": 9
+        }
+      ]
+    },
     "06619f339fa0ab46": {
       "source": "正在准备插件运行时",
       "kind": "text",
@@ -197,8 +279,20 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 314,
+          "line": 396,
           "column": 21
+        }
+      ]
+    },
+    "0742179fc08dce04": {
+      "source": "结论：Cursor 网络协议选择默认的 2.0 即可，不要手动改为 1.0 或 1.1。",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/tutorial/TutorialPage.tsx",
+          "line": 29,
+          "column": 9
         }
       ]
     },
@@ -237,12 +331,12 @@
       "refs": [
         {
           "file": "features/models/CursorModelEditor.tsx",
-          "line": 187,
+          "line": 196,
           "column": 16
         },
         {
           "file": "features/models/CursorSettingsPage.tsx",
-          "line": 462,
+          "line": 601,
           "column": 73
         }
       ]
@@ -257,8 +351,30 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 221,
-          "column": 12
+          "line": 285,
+          "column": 17
+        }
+      ]
+    },
+    "0894b78b866e44c8": {
+      "source": "系统提示词",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/plugins/PluginManagementPage.tsx",
+          "line": 121,
+          "column": 11
+        },
+        {
+          "file": "features/plugins/PluginSystemPromptPanel.tsx",
+          "line": 58,
+          "column": 14
+        },
+        {
+          "file": "features/plugins/PluginSystemPromptPanel.tsx",
+          "line": 62,
+          "column": 21
         }
       ]
     },
@@ -281,7 +397,7 @@
       "refs": [
         {
           "file": "features/models/CursorSettingsPage.tsx",
-          "line": 473,
+          "line": 612,
           "column": 89
         }
       ]
@@ -295,6 +411,30 @@
           "file": "features/home/metrics/HomeMetrics.tsx",
           "line": 160,
           "column": 40
+        }
+      ]
+    },
+    "0a532be427ad60b2": {
+      "source": "当前版本已保持，客户端不会自动更新。",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/plugins/PluginVersionKeeperPanel.tsx",
+          "line": 40,
+          "column": 32
+        }
+      ]
+    },
+    "0b1d838f663a69e7": {
+      "source": "开启后 Cursor 的 Auto 入口按所选路由方式使用你的 BYOK 模型；关闭则保持服务器默认行为。",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/models/CursorSettingsPage.tsx",
+          "line": 422,
+          "column": 21
         }
       ]
     },
@@ -348,12 +488,12 @@
         },
         {
           "file": "features/calls/CallTable.tsx",
-          "line": 53,
+          "line": 57,
           "column": 72
         },
         {
           "file": "features/calls/CallTable.tsx",
-          "line": 143,
+          "line": 147,
           "column": 51
         }
       ]
@@ -387,6 +527,23 @@
         }
       ]
     },
+    "0d512b90e5290f6b": {
+      "source": "诊断报告",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/diagnostics/DiagnosticsPage.tsx",
+          "line": 115,
+          "column": 14
+        },
+        {
+          "file": "shell/AppLayout.tsx",
+          "line": 40,
+          "column": 50
+        }
+      ]
+    },
     "0d5e2bdb15579fc4": {
       "source": "消息数",
       "kind": "text",
@@ -399,7 +556,7 @@
         },
         {
           "file": "features/calls/CallTable.tsx",
-          "line": 132,
+          "line": 136,
           "column": 15
         }
       ]
@@ -411,23 +568,8 @@
       "refs": [
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 322,
+          "line": 305,
           "column": 26
-        }
-      ]
-    },
-    "0e67021ebf0a3580": {
-      "source": "导入完成：新增 {imported} 个模型，跳过 {skipped} 个已存在模型",
-      "kind": "template",
-      "placeholders": [
-        "imported",
-        "skipped"
-      ],
-      "refs": [
-        {
-          "file": "features/models/LegacyModelImport.tsx",
-          "line": 42,
-          "column": 11
         }
       ]
     },
@@ -465,6 +607,35 @@
         }
       ]
     },
+    "0f5a4beeed65a335": {
+      "source": "压缩阈值 (%)",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/settings/SettingsPage.tsx",
+          "line": 192,
+          "column": 22
+        },
+        {
+          "file": "features/settings/SettingsPage.tsx",
+          "line": 198,
+          "column": 29
+        }
+      ]
+    },
+    "0f728a5dc7ea2593": {
+      "source": "出现 Unknown model ID 时：完全退出 Cursor（不是关闭窗口）再启动，不要切换协议。",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/tutorial/TutorialPage.tsx",
+          "line": 33,
+          "column": 9
+        }
+      ]
+    },
     "100fad4a0b3ab781": {
       "source": "近24小时",
       "kind": "text",
@@ -491,6 +662,18 @@
           "file": "features/models/CursorModelTestResult.tsx",
           "line": 21,
           "column": 95
+        }
+      ]
+    },
+    "12129b289261ad0f": {
+      "source": "未找到",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/plugins/PluginVersionKeeperPanel.tsx",
+          "line": 32,
+          "column": 35
         }
       ]
     },
@@ -525,13 +708,25 @@
       "refs": [
         {
           "file": "features/models/CursorModelEditor.tsx",
-          "line": 174,
+          "line": 183,
           "column": 16
         },
         {
           "file": "features/models/CursorSettingsPage.tsx",
-          "line": 472,
+          "line": 611,
           "column": 36
+        }
+      ]
+    },
+    "132411ba41da7354": {
+      "source": "推理",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/models/CursorSettingsPage.tsx",
+          "line": 488,
+          "column": 52
         }
       ]
     },
@@ -542,7 +737,7 @@
       "refs": [
         {
           "file": "features/models/CursorSettingsPage.tsx",
-          "line": 392,
+          "line": 531,
           "column": 213
         }
       ]
@@ -595,7 +790,7 @@
       "refs": [
         {
           "file": "features/models/CursorModelEditor.tsx",
-          "line": 159,
+          "line": 168,
           "column": 322
         }
       ]
@@ -607,13 +802,37 @@
       "refs": [
         {
           "file": "features/models/CursorModelEditor.tsx",
-          "line": 148,
+          "line": 157,
           "column": 59
         },
         {
           "file": "features/models/CursorModelEditor.tsx",
-          "line": 148,
+          "line": 157,
           "column": 124
+        }
+      ]
+    },
+    "15e8b2cfc5df37c5": {
+      "source": "自定义模型上下文长度，配置后作为 Cursor Context 列表的默认项。",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/models/CursorModelEditor.tsx",
+          "line": 172,
+          "column": 49
+        }
+      ]
+    },
+    "15f08fbc3dc72e66": {
+      "source": "未找到 Cursor 安装。",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/models/CursorSettingsPage.tsx",
+          "line": 398,
+          "column": 21
         }
       ]
     },
@@ -629,17 +848,17 @@
         },
         {
           "file": "features/models/CursorSettingsPage.tsx",
-          "line": 398,
+          "line": 537,
           "column": 40
         },
         {
           "file": "features/models/CursorSettingsPage.tsx",
-          "line": 398,
+          "line": 537,
           "column": 119
         },
         {
           "file": "features/models/CursorSettingsPage.tsx",
-          "line": 415,
+          "line": 554,
           "column": 74
         }
       ]
@@ -655,6 +874,42 @@
           "file": "features/home/metrics/HomeMetrics.tsx",
           "line": 91,
           "column": 5
+        }
+      ]
+    },
+    "175ec26ec9cbe55f": {
+      "source": "默认路由",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/models/CursorSettingsPage.tsx",
+          "line": 459,
+          "column": 18
+        }
+      ]
+    },
+    "17eb4b3d495ea8d6": {
+      "source": "安装与首次启动",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/tutorial/TutorialPage.tsx",
+          "line": 11,
+          "column": 24
+        }
+      ]
+    },
+    "17eb9a22ea986244": {
+      "source": "已保持当前版本",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/plugins/PluginVersionKeeperPanel.tsx",
+          "line": 21,
+          "column": 22
         }
       ]
     },
@@ -677,8 +932,32 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 123,
+          "line": 173,
           "column": 16
+        }
+      ]
+    },
+    "1830738c536d072b": {
+      "source": "填写服务地址、API Key 和模型名称；OpenAI 类型建议使用 Responses API。",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/tutorial/TutorialPage.tsx",
+          "line": 39,
+          "column": 9
+        }
+      ]
+    },
+    "18dc46cd0e270f56": {
+      "source": "压缩阈值设置已保存",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/settings/SettingsPage.tsx",
+          "line": 158,
+          "column": 15
         }
       ]
     },
@@ -689,7 +968,7 @@
       "refs": [
         {
           "file": "features/settings/AppLifecycleSettingsCard.tsx",
-          "line": 158,
+          "line": 218,
           "column": 27
         }
       ]
@@ -708,6 +987,18 @@
           "file": "features/settings/CommitSettingsCard.tsx",
           "line": 207,
           "column": 16
+        }
+      ]
+    },
+    "19d9b23863fafd76": {
+      "source": "直连使用当前 Cursor 账号；FIM 使用你自己配置的补全服务。",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/settings/TabSettingsCard.tsx",
+          "line": 48,
+          "column": 21
         }
       ]
     },
@@ -738,7 +1029,7 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 157,
+          "line": 217,
           "column": 23
         }
       ]
@@ -779,7 +1070,7 @@
       "refs": [
         {
           "file": "features/models/CursorSettingsPage.tsx",
-          "line": 436,
+          "line": 575,
           "column": 52
         }
       ]
@@ -791,7 +1082,7 @@
       "refs": [
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 326,
+          "line": 309,
           "column": 131
         }
       ]
@@ -803,8 +1094,25 @@
       "refs": [
         {
           "file": "features/models/CursorSettingsPage.tsx",
-          "line": 328,
-          "column": 26
+          "line": 407,
+          "column": 16
+        },
+        {
+          "file": "features/tutorial/TutorialPage.tsx",
+          "line": 43,
+          "column": 24
+        }
+      ]
+    },
+    "1bfe675f67b7d3e0": {
+      "source": "上下文用到所选窗口的百分比时触发压缩；可设置 50–99，默认 90。",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/settings/SettingsPage.tsx",
+          "line": 193,
+          "column": 21
         }
       ]
     },
@@ -834,12 +1142,12 @@
         },
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 231,
+          "line": 223,
           "column": 22
         },
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 258,
+          "line": 250,
           "column": 58
         }
       ]
@@ -868,15 +1176,15 @@
         }
       ]
     },
-    "1d27f02ed278ebc9": {
-      "source": "配置文件",
+    "1e0f0cd59c5e1a8f": {
+      "source": "HTTP 协议说明",
       "kind": "text",
       "placeholders": [],
       "refs": [
         {
-          "file": "features/models/LegacyModelImport.tsx",
-          "line": 65,
-          "column": 20
+          "file": "features/tutorial/TutorialPage.tsx",
+          "line": 27,
+          "column": 24
         }
       ]
     },
@@ -887,25 +1195,13 @@
       "refs": [
         {
           "file": "features/models/CursorSettingsPage.tsx",
-          "line": 343,
-          "column": 22
+          "line": 434,
+          "column": 24
         },
         {
           "file": "features/models/CursorSettingsPage.tsx",
-          "line": 349,
-          "column": 26
-        }
-      ]
-    },
-    "1ebb21cacc986caf": {
-      "source": "开启后 Cursor 的 Auto 入口按默认模型路由到你的 BYOK 模型；关闭则保持服务器默认行为。",
-      "kind": "text",
-      "placeholders": [],
-      "refs": [
-        {
-          "file": "features/models/CursorSettingsPage.tsx",
-          "line": 332,
-          "column": 21
+          "line": 440,
+          "column": 28
         }
       ]
     },
@@ -931,18 +1227,25 @@
       "refs": [
         {
           "file": "features/models/CursorModelEditor.tsx",
-          "line": 163,
-          "column": 49
-        },
-        {
-          "file": "features/models/CursorModelEditor.tsx",
-          "line": 165,
+          "line": 174,
           "column": 50
         },
         {
           "file": "features/models/CursorModelEditor.tsx",
-          "line": 168,
+          "line": 177,
           "column": 50
+        }
+      ]
+    },
+    "20c7171f0163772a": {
+      "source": "需要 Agent 3.21.16 或更高版本。保持本机 Grok Build 运行，并先完成本地 CA 和模型配置。",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/models/RemoteSshHelp.tsx",
+          "line": 24,
+          "column": 11
         }
       ]
     },
@@ -955,7 +1258,7 @@
       "refs": [
         {
           "file": "features/models/CursorSettingsPage.tsx",
-          "line": 466,
+          "line": 605,
           "column": 89
         }
       ]
@@ -967,7 +1270,7 @@
       "refs": [
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 299,
+          "line": 281,
           "column": 43
         }
       ]
@@ -977,6 +1280,11 @@
       "kind": "text",
       "placeholders": [],
       "refs": [
+        {
+          "file": "features/diagnostics/DiagnosticsPage.tsx",
+          "line": 75,
+          "column": 28
+        },
         {
           "file": "features/plugins/PluginResourcePanels.tsx",
           "line": 426,
@@ -1003,7 +1311,7 @@
       "refs": [
         {
           "file": "features/models/CursorSettingsPage.tsx",
-          "line": 390,
+          "line": 529,
           "column": 136
         }
       ]
@@ -1015,7 +1323,7 @@
       "refs": [
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 349,
+          "line": 332,
           "column": 24
         }
       ]
@@ -1029,7 +1337,7 @@
       "refs": [
         {
           "file": "features/settings/AppLifecycleSettingsCard.tsx",
-          "line": 96,
+          "line": 127,
           "column": 29
         }
       ]
@@ -1043,20 +1351,8 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 298,
+          "line": 380,
           "column": 122
-        }
-      ]
-    },
-    "24a0a24864454575": {
-      "source": "已存在，跳过",
-      "kind": "text",
-      "placeholders": [],
-      "refs": [
-        {
-          "file": "features/models/LegacyModelImport.tsx",
-          "line": 80,
-          "column": 33
         }
       ]
     },
@@ -1067,8 +1363,68 @@
       "refs": [
         {
           "file": "features/models/CursorModelEditor.tsx",
-          "line": 159,
+          "line": 168,
           "column": 42
+        }
+      ]
+    },
+    "2588b5b9bacc1df6": {
+      "source": "均衡",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/models/CursorSettingsPage.tsx",
+          "line": 487,
+          "column": 51
+        }
+      ]
+    },
+    "259124a63841284c": {
+      "source": "应用修复",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/models/CursorSettingsPage.tsx",
+          "line": 402,
+          "column": 37
+        }
+      ]
+    },
+    "26600d67e5eada9f": {
+      "source": "0-2，越低越确定。",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/settings/TabSettingsCard.tsx",
+          "line": 115,
+          "column": 23
+        }
+      ]
+    },
+    "277b91e92493c6f6": {
+      "source": "点击「测试」确认连通后保存，再在 Cursor 对话中手动选择该模型。",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/tutorial/TutorialPage.tsx",
+          "line": 40,
+          "column": 9
+        }
+      ]
+    },
+    "293b74110f45ebec": {
+      "source": "可留空",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/settings/TabSettingsCard.tsx",
+          "line": 80,
+          "column": 28
         }
       ]
     },
@@ -1081,19 +1437,19 @@
       "refs": [
         {
           "file": "features/settings/AppLifecycleSettingsCard.tsx",
-          "line": 154,
-          "column": 13
+          "line": 214,
+          "column": 15
         }
       ]
     },
-    "29fbbef32a6eb58b": {
-      "source": "不再显示此广告",
+    "296de0e31f8c22d9": {
+      "source": "正常",
       "kind": "text",
       "placeholders": [],
       "refs": [
         {
-          "file": "shell/AppLayout.tsx",
-          "line": 200,
+          "file": "features/aliases/AliasesPage.tsx",
+          "line": 109,
           "column": 14
         }
       ]
@@ -1117,12 +1473,12 @@
       "refs": [
         {
           "file": "features/models/CursorModelEditor.tsx",
-          "line": 170,
+          "line": 179,
           "column": 27
         },
         {
           "file": "features/models/CursorSettingsPage.tsx",
-          "line": 465,
+          "line": 604,
           "column": 186
         }
       ]
@@ -1151,23 +1507,23 @@
         },
         {
           "file": "features/models/CursorSettingsPage.tsx",
-          "line": 405,
+          "line": 544,
           "column": 20
         },
         {
           "file": "features/models/CursorSettingsPage.tsx",
-          "line": 436,
+          "line": 575,
           "column": 76
         },
         {
-          "file": "features/models/LegacyModelImport.tsx",
-          "line": 58,
-          "column": 20
+          "file": "features/plugins/PluginManagementPage.tsx",
+          "line": 360,
+          "column": 70
         },
         {
-          "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 278,
-          "column": 70
+          "file": "features/settings/AutoReviewSettingsCard.tsx",
+          "line": 146,
+          "column": 78
         },
         {
           "file": "features/settings/CommitSettingsCard.tsx",
@@ -1191,27 +1547,22 @@
         },
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 192,
+          "line": 184,
           "column": 92
         },
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 222,
+          "line": 214,
           "column": 81
         },
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 341,
+          "line": 324,
           "column": 22
         },
         {
-          "file": "features/settings/SystemPromptSettingsCard.tsx",
-          "line": 77,
-          "column": 21
-        },
-        {
           "file": "features/settings/TabSettingsCard.tsx",
-          "line": 36,
+          "line": 32,
           "column": 66
         },
         {
@@ -1223,23 +1574,6 @@
           "file": "shared/ui/Modal.tsx",
           "line": 42,
           "column": 200
-        },
-        {
-          "file": "shell/AppLayout.tsx",
-          "line": 201,
-          "column": 20
-        }
-      ]
-    },
-    "2cdf7d3275016cc2": {
-      "source": "关闭接管Cursor？",
-      "kind": "text",
-      "placeholders": [],
-      "refs": [
-        {
-          "file": "features/models/CursorSettingsPage.tsx",
-          "line": 404,
-          "column": 14
         }
       ]
     },
@@ -1269,7 +1603,7 @@
         },
         {
           "file": "features/calls/CallTable.tsx",
-          "line": 142,
+          "line": 146,
           "column": 15
         }
       ]
@@ -1281,7 +1615,7 @@
       "refs": [
         {
           "file": "features/models/CursorModelEditor.tsx",
-          "line": 160,
+          "line": 169,
           "column": 42
         }
       ]
@@ -1295,7 +1629,7 @@
       "refs": [
         {
           "file": "features/models/CursorSettingsPage.tsx",
-          "line": 479,
+          "line": 618,
           "column": 70
         }
       ]
@@ -1312,37 +1646,20 @@
         }
       ]
     },
-    "2f4d3c1c35da2d24": {
-      "source": "压缩预留 tokens",
-      "kind": "text",
-      "placeholders": [],
-      "refs": [
-        {
-          "file": "features/settings/SettingsPage.tsx",
-          "line": 200,
-          "column": 22
-        },
-        {
-          "file": "features/settings/SettingsPage.tsx",
-          "line": 206,
-          "column": 29
-        }
-      ]
-    },
     "2f5f1d6fbfb061ed": {
       "source": "未设置",
       "kind": "text",
       "placeholders": [],
       "refs": [
         {
+          "file": "features/models/CursorSettingsPage.tsx",
+          "line": 485,
+          "column": 43
+        },
+        {
           "file": "features/settings/ProxySettingsCard.tsx",
           "line": 75,
           "column": 134
-        },
-        {
-          "file": "features/settings/SystemPromptSettingsCard.tsx",
-          "line": 62,
-          "column": 53
         }
       ]
     },
@@ -1358,11 +1675,40 @@
         }
       ]
     },
+    "2f913f341a41908f": {
+      "source": "Cursor 本地路由修复已撤销",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/models/CursorSettingsPage.tsx",
+          "line": 363,
+          "column": 15
+        }
+      ]
+    },
+    "2f9bd68a1a161129": {
+      "source": "模型别名",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "shell/AppLayout.tsx",
+          "line": 34,
+          "column": 46
+        }
+      ]
+    },
     "2f9daa828907b93f": {
       "source": "删除",
       "kind": "text",
       "placeholders": [],
       "refs": [
+        {
+          "file": "features/aliases/AliasesPage.tsx",
+          "line": 161,
+          "column": 71
+        },
         {
           "file": "features/models/CursorModelCards.tsx",
           "line": 173,
@@ -1375,7 +1721,7 @@
         },
         {
           "file": "features/models/CursorSettingsPage.tsx",
-          "line": 436,
+          "line": 575,
           "column": 99
         },
         {
@@ -1433,12 +1779,12 @@
       "refs": [
         {
           "file": "features/models/CursorSettingsPage.tsx",
-          "line": 429,
+          "line": 568,
           "column": 35
         },
         {
           "file": "features/models/CursorSettingsPage.tsx",
-          "line": 432,
+          "line": 571,
           "column": 41
         }
       ]
@@ -1455,20 +1801,15 @@
         }
       ]
     },
-    "346ff60e6c7c5181": {
-      "source": "读取中…",
+    "3503865d44cf9939": {
+      "source": "火山引擎方舟",
       "kind": "text",
       "placeholders": [],
       "refs": [
         {
-          "file": "features/models/CursorGates.tsx",
-          "line": 40,
-          "column": 101
-        },
-        {
-          "file": "features/settings/SettingsPage.tsx",
-          "line": 284,
-          "column": 27
+          "file": "shared/utils/modelPresets.ts",
+          "line": 110,
+          "column": 14
         }
       ]
     },
@@ -1481,11 +1822,6 @@
           "file": "shared/ui/ConfirmDialog.tsx",
           "line": 4,
           "column": 110
-        },
-        {
-          "file": "shell/AppLayout.tsx",
-          "line": 202,
-          "column": 21
         }
       ]
     },
@@ -1496,8 +1832,49 @@
       "refs": [
         {
           "file": "features/models/CursorSettingsPage.tsx",
-          "line": 464,
+          "line": 603,
           "column": 123
+        }
+      ]
+    },
+    "3732e264dfa95cae": {
+      "source": "温度",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/settings/TabSettingsCard.tsx",
+          "line": 114,
+          "column": 24
+        },
+        {
+          "file": "features/settings/TabSettingsCard.tsx",
+          "line": 123,
+          "column": 27
+        }
+      ]
+    },
+    "37398d6a93171c7a": {
+      "source": "bigmodel.cn → GLM Coding Plan → API Key（套餐 Key 与普通 Key 不通用）",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "shared/utils/modelPresets.ts",
+          "line": 65,
+          "column": 14
+        }
+      ]
+    },
+    "3777d3667de2368a": {
+      "source": "智谱 GLM",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "shared/utils/modelPresets.ts",
+          "line": 61,
+          "column": 14
         }
       ]
     },
@@ -1540,7 +1917,7 @@
       "refs": [
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 351,
+          "line": 334,
           "column": 42
         }
       ]
@@ -1552,8 +1929,8 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 246,
-          "column": 32
+          "line": 326,
+          "column": 36
         }
       ]
     },
@@ -1605,7 +1982,7 @@
       "refs": [
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 333,
+          "line": 316,
           "column": 14
         }
       ]
@@ -1624,18 +2001,6 @@
           "file": "shared/ui/ModelSelect.tsx",
           "line": 232,
           "column": 102
-        }
-      ]
-    },
-    "3a8c76b2ce785f96": {
-      "source": "查看并导入",
-      "kind": "text",
-      "placeholders": [],
-      "refs": [
-        {
-          "file": "features/settings/SettingsPage.tsx",
-          "line": 284,
-          "column": 39
         }
       ]
     },
@@ -1663,8 +2028,20 @@
       "refs": [
         {
           "file": "features/settings/AppLifecycleSettingsCard.tsx",
-          "line": 85,
+          "line": 96,
           "column": 45
+        }
+      ]
+    },
+    "3ba8491fcb7a0d91": {
+      "source": "这段提示词会追加到 Agent 的系统提示词之后；留空表示不添加。",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/plugins/PluginSystemPromptPanel.tsx",
+          "line": 63,
+          "column": 22
         }
       ]
     },
@@ -1701,37 +2078,97 @@
       "refs": [
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 291,
+          "line": 273,
           "column": 22
         },
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 297,
+          "line": 279,
           "column": 26
         }
       ]
     },
-    "3da0bf1610ff5db5": {
-      "source": "推荐内容",
+    "3da54715e6ddf778": {
+      "source": "FIM 自定义：本地服务接管 TAB，把光标前后的代码作为 prompt 和 suffix，调用你配置的 completions 服务。",
       "kind": "text",
       "placeholders": [],
       "refs": [
         {
-          "file": "shell/ads/AdMenu.tsx",
-          "line": 62,
-          "column": 56
+          "file": "features/tutorial/TutorialPage.tsx",
+          "line": 54,
+          "column": 9
         }
       ]
     },
-    "3f6c25aa329163a4": {
-      "source": "原接口路径会追加到此服务地址。",
+    "3dc120b67965583f": {
+      "source": "开启后关闭客户端自动更新并锁定安装包。",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/plugins/PluginVersionKeeperPanel.tsx",
+          "line": 40,
+          "column": 58
+        }
+      ]
+    },
+    "3e266988c5ae3686": {
+      "source": "Agent 接管已生效；添加模型配置后即可使用 BYOK 模型。",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/models/CursorGates.tsx",
+          "line": 37,
+          "column": 12
+        }
+      ]
+    },
+    "3e908c283c22c451": {
+      "source": "删除报告",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/diagnostics/DiagnosticsPage.tsx",
+          "line": 99,
+          "column": 122
+        }
+      ]
+    },
+    "3f22c413a745b6c2": {
+      "source": "打开「Cursor」页面，点击「初始化 CA」。",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/tutorial/TutorialPage.tsx",
+          "line": 19,
+          "column": 9
+        }
+      ]
+    },
+    "3f695a3dc345bfb6": {
+      "source": "DeepSeek 使用 deepseek-flash；其他服务填写其 completions 模型名。",
       "kind": "text",
       "placeholders": [],
       "refs": [
         {
           "file": "features/settings/TabSettingsCard.tsx",
-          "line": 68,
-          "column": 21
+          "line": 88,
+          "column": 23
+        }
+      ]
+    },
+    "3f9ce33b17ea8068": {
+      "source": "TAB 设置只有两种：直连和 FIM 自定义。",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/tutorial/TutorialPage.tsx",
+          "line": 52,
+          "column": 9
         }
       ]
     },
@@ -1742,7 +2179,7 @@
       "refs": [
         {
           "file": "features/models/CursorSettingsPage.tsx",
-          "line": 392,
+          "line": 531,
           "column": 199
         }
       ]
@@ -1754,7 +2191,7 @@
       "refs": [
         {
           "file": "features/models/CursorSettingsPage.tsx",
-          "line": 420,
+          "line": 559,
           "column": 80
         },
         {
@@ -1764,13 +2201,49 @@
         },
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 278,
+          "line": 127,
+          "column": 81
+        },
+        {
+          "file": "features/plugins/PluginManagementPage.tsx",
+          "line": 360,
           "column": 80
         },
         {
           "file": "features/plugins/PluginResourcePanels.tsx",
           "line": 423,
           "column": 82
+        }
+      ]
+    },
+    "40097c3d5aa71d4e": {
+      "source": "更新镜像",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/settings/AppLifecycleSettingsCard.tsx",
+          "line": 182,
+          "column": 18
+        },
+        {
+          "file": "features/settings/AppLifecycleSettingsCard.tsx",
+          "line": 189,
+          "column": 20
+        }
+      ]
+    },
+    "4016462e9a83fd25": {
+      "source": "插件 {name} 已安装",
+      "kind": "template",
+      "placeholders": [
+        "name"
+      ],
+      "refs": [
+        {
+          "file": "features/plugins/PluginManagementPage.tsx",
+          "line": 78,
+          "column": 15
         }
       ]
     },
@@ -1781,7 +2254,7 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 112,
+          "line": 162,
           "column": 68
         }
       ]
@@ -1805,20 +2278,8 @@
       "refs": [
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 317,
+          "line": 300,
           "column": 52
-        }
-      ]
-    },
-    "4214d2b836dcc4a7": {
-      "source": "压缩预留设置已保存",
-      "kind": "text",
-      "placeholders": [],
-      "refs": [
-        {
-          "file": "features/settings/SettingsPage.tsx",
-          "line": 158,
-          "column": 15
         }
       ]
     },
@@ -1875,12 +2336,12 @@
       "refs": [
         {
           "file": "features/models/CursorSettingsPage.tsx",
-          "line": 374,
+          "line": 513,
           "column": 32
         },
         {
           "file": "shell/AppLayout.tsx",
-          "line": 185,
+          "line": 65,
           "column": 24
         }
       ]
@@ -1909,6 +2370,47 @@
         }
       ]
     },
+    "44022b9af7a07f02": {
+      "source": "Kimi Code 编程套餐页获取 API Key（api.kimi.com/coding 端点）",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "shared/utils/modelPresets.ts",
+          "line": 82,
+          "column": 14
+        }
+      ]
+    },
+    "4479e053f70001be": {
+      "source": "启用 Auto-review",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/settings/AutoReviewSettingsCard.tsx",
+          "line": 162,
+          "column": 22
+        },
+        {
+          "file": "features/settings/AutoReviewSettingsCard.tsx",
+          "line": 166,
+          "column": 20
+        }
+      ]
+    },
+    "460b3574e4bdb8ca": {
+      "source": "不可用",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/aliases/AliasesPage.tsx",
+          "line": 111,
+          "column": 18
+        }
+      ]
+    },
     "461d6a57900c2ed7": {
       "source": "连通性测试失败：{error}",
       "kind": "template",
@@ -1918,7 +2420,7 @@
       "refs": [
         {
           "file": "features/models/CursorSettingsPage.tsx",
-          "line": 197,
+          "line": 218,
           "column": 27
         }
       ]
@@ -1956,8 +2458,20 @@
       "refs": [
         {
           "file": "features/settings/AppLifecycleSettingsCard.tsx",
-          "line": 128,
+          "line": 159,
           "column": 17
+        }
+      ]
+    },
+    "47f9c99bf34fcab5": {
+      "source": "FIM 服务地址和模型不能为空",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/settings/TabPage.tsx",
+          "line": 34,
+          "column": 117
         }
       ]
     },
@@ -1999,6 +2513,18 @@
         }
       ]
     },
+    "4902bf3341e54c1a": {
+      "source": "正在加载报告…",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/diagnostics/DiagnosticsPage.tsx",
+          "line": 102,
+          "column": 51
+        }
+      ]
+    },
     "492042ed1fdc29ed": {
       "source": "版本 {version} 可以安装",
       "kind": "template",
@@ -2008,8 +2534,8 @@
       "refs": [
         {
           "file": "features/settings/AppLifecycleSettingsCard.tsx",
-          "line": 153,
-          "column": 13
+          "line": 213,
+          "column": 15
         }
       ]
     },
@@ -2020,8 +2546,13 @@
       "refs": [
         {
           "file": "features/models/CursorSettingsPage.tsx",
-          "line": 351,
-          "column": 94
+          "line": 442,
+          "column": 96
+        },
+        {
+          "file": "features/plugins/PluginSystemPromptPanel.tsx",
+          "line": 53,
+          "column": 45
         },
         {
           "file": "features/settings/CommitSettingsCard.tsx",
@@ -2035,23 +2566,37 @@
         },
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 216,
-          "column": 126
-        },
-        {
-          "file": "features/settings/SystemPromptSettingsCard.tsx",
-          "line": 58,
-          "column": 21
-        },
-        {
-          "file": "features/settings/SystemPromptSettingsCard.tsx",
-          "line": 62,
-          "column": 65
+          "line": 208,
+          "column": 119
         },
         {
           "file": "features/settings/TabSettingsCard.tsx",
-          "line": 81,
+          "line": 131,
           "column": 81
+        }
+      ]
+    },
+    "49521f0e52fe20d3": {
+      "source": "编辑路由组",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/aliases/AliasesPage.tsx",
+          "line": 174,
+          "column": 28
+        }
+      ]
+    },
+    "497457e451595092": {
+      "source": "路径与应用内部管理接口一致，例如 /models、/plugins、/settings 和 /harness/cursor。关闭时，这个地址拒绝访问。应用窗口仍使用内部管理接口。",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/settings/AppApiSettingsCard.tsx",
+          "line": 105,
+          "column": 39
         }
       ]
     },
@@ -2079,12 +2624,12 @@
       "refs": [
         {
           "file": "features/models/CursorModelEditor.tsx",
-          "line": 163,
+          "line": 172,
           "column": 25
         },
         {
           "file": "features/models/CursorSettingsPage.tsx",
-          "line": 465,
+          "line": 604,
           "column": 34
         }
       ]
@@ -2111,7 +2656,7 @@
         },
         {
           "file": "features/models/CursorSettingsPage.tsx",
-          "line": 415,
+          "line": 554,
           "column": 703
         }
       ]
@@ -2123,20 +2668,8 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 277,
+          "line": 359,
           "column": 12
-        }
-      ]
-    },
-    "4a8d6841b4023edf": {
-      "source": "确认导入",
-      "kind": "text",
-      "placeholders": [],
-      "refs": [
-        {
-          "file": "features/models/LegacyModelImport.tsx",
-          "line": 59,
-          "column": 21
         }
       ]
     },
@@ -2147,8 +2680,20 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 112,
+          "line": 162,
           "column": 46
+        }
+      ]
+    },
+    "4b34769e78896675": {
+      "source": "默认路由固定使用默认模型；智能路由按问题复杂度在标注了档位的模型间选择。",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/models/CursorSettingsPage.tsx",
+          "line": 450,
+          "column": 23
         }
       ]
     },
@@ -2159,20 +2704,25 @@
       "refs": [
         {
           "file": "features/models/CursorModelEditor.tsx",
-          "line": 154,
+          "line": 163,
           "column": 145
         }
       ]
     },
-    "4d0680f9efaef147": {
-      "source": "未读",
+    "4b91c0c165d58c4f": {
+      "source": "需要授权",
       "kind": "text",
       "placeholders": [],
       "refs": [
         {
-          "file": "shell/ads/AdMenu.tsx",
-          "line": 72,
-          "column": 99
+          "file": "features/settings/AppApiSettingsCard.tsx",
+          "line": 77,
+          "column": 20
+        },
+        {
+          "file": "features/settings/AppApiSettingsCard.tsx",
+          "line": 80,
+          "column": 24
         }
       ]
     },
@@ -2200,7 +2750,7 @@
       "refs": [
         {
           "file": "features/models/CursorModelEditor.tsx",
-          "line": 212,
+          "line": 221,
           "column": 41
         }
       ]
@@ -2224,16 +2774,18 @@
           "file": "features/settings/ProxySettingsCard.tsx",
           "line": 46,
           "column": 166
-        },
+        }
+      ]
+    },
+    "4fca21653cc118eb": {
+      "source": "成员模型（按优先级排序）",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
         {
-          "file": "features/settings/TabSettingsCard.tsx",
-          "line": 32,
-          "column": 12
-        },
-        {
-          "file": "features/settings/TabSettingsCard.tsx",
-          "line": 60,
-          "column": 41
+          "file": "features/aliases/AliasesPage.tsx",
+          "line": 192,
+          "column": 29
         }
       ]
     },
@@ -2258,7 +2810,7 @@
       "refs": [
         {
           "file": "features/models/CursorSettingsPage.tsx",
-          "line": 234,
+          "line": 255,
           "column": 13
         }
       ]
@@ -2275,6 +2827,54 @@
         }
       ]
     },
+    "527a21d6d5bbb586": {
+      "source": "在 Cursor 的 Auto-review 模式下，由审查模型先判断 Shell、网页抓取和 MCP 调用能否自动执行；未通过时展示 Cursor 原生审批卡片。",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/settings/AutoReviewSettingsCard.tsx",
+          "line": 163,
+          "column": 21
+        }
+      ]
+    },
+    "52e4328bc0f049f0": {
+      "source": "删除路由组",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/aliases/AliasesPage.tsx",
+          "line": 234,
+          "column": 16
+        }
+      ]
+    },
+    "52f5637dd33512a8": {
+      "source": "GitHub 直连",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/settings/AppLifecycleSettingsCard.tsx",
+          "line": 24,
+          "column": 29
+        }
+      ]
+    },
+    "53a7e2795e2c47f9": {
+      "source": "未找到 Cursor 安装，无法保持版本。",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/plugins/PluginVersionKeeperPanel.tsx",
+          "line": 53,
+          "column": 69
+        }
+      ]
+    },
     "5401344227e49e2f": {
       "source": "TAB 设置",
       "kind": "text",
@@ -2282,7 +2882,7 @@
       "refs": [
         {
           "file": "features/settings/TabSettingsCard.tsx",
-          "line": 44,
+          "line": 40,
           "column": 90
         }
       ]
@@ -2294,7 +2894,7 @@
       "refs": [
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 220,
+          "line": 212,
           "column": 26
         }
       ]
@@ -2335,20 +2935,8 @@
       "refs": [
         {
           "file": "features/models/CursorSettingsPage.tsx",
-          "line": 292,
+          "line": 313,
           "column": 47
-        }
-      ]
-    },
-    "550eddc3c7fefa99": {
-      "source": "推广",
-      "kind": "text",
-      "placeholders": [],
-      "refs": [
-        {
-          "file": "shell/ads/FloatingAd.tsx",
-          "line": 63,
-          "column": 48
         }
       ]
     },
@@ -2364,6 +2952,18 @@
         }
       ]
     },
+    "55eab4d9d2dbd218": {
+      "source": "Cursor 的 Agent 循环在云端执行，本地安装的只是界面。保持当前版本不会影响 Agent 能力，还能避免客户端更新后本地后端失效。",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/plugins/PluginVersionKeeperPanel.tsx",
+          "line": 35,
+          "column": 8
+        }
+      ]
+    },
     "56432ba297009bdc": {
       "source": "请先初始化 CA",
       "kind": "text",
@@ -2371,7 +2971,7 @@
       "refs": [
         {
           "file": "features/models/CursorSettingsPage.tsx",
-          "line": 398,
+          "line": 537,
           "column": 52
         }
       ]
@@ -2395,17 +2995,17 @@
       "refs": [
         {
           "file": "features/models/CursorModelEditor.tsx",
-          "line": 165,
+          "line": 174,
           "column": 27
         },
         {
           "file": "features/models/CursorModelEditor.tsx",
-          "line": 168,
+          "line": 177,
           "column": 27
         },
         {
           "file": "features/models/CursorSettingsPage.tsx",
-          "line": 465,
+          "line": 604,
           "column": 83
         }
       ]
@@ -2422,15 +3022,32 @@
         }
       ]
     },
-    "576d81bb0631b165": {
-      "source": "导入",
+    "571309fc10e63110": {
+      "source": "FIM API 密钥",
       "kind": "text",
       "placeholders": [],
       "refs": [
         {
-          "file": "features/settings/SettingsPage.tsx",
-          "line": 277,
-          "column": 78
+          "file": "features/settings/TabSettingsCard.tsx",
+          "line": 75,
+          "column": 24
+        },
+        {
+          "file": "features/settings/TabSettingsCard.tsx",
+          "line": 81,
+          "column": 27
+        }
+      ]
+    },
+    "587e3c52c1cb90ba": {
+      "source": "当前 Cursor 版本无需修复",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/models/CursorSettingsPage.tsx",
+          "line": 390,
+          "column": 21
         }
       ]
     },
@@ -2441,7 +3058,7 @@
       "refs": [
         {
           "file": "features/models/CursorModelEditor.tsx",
-          "line": 161,
+          "line": 170,
           "column": 69
         }
       ]
@@ -2455,57 +3072,6 @@
           "file": "features/models/RemoteSshHelp.tsx",
           "line": 31,
           "column": 14
-        }
-      ]
-    },
-    "59346e82b3dd2998": {
-      "source": "TAB 服务地址",
-      "kind": "text",
-      "placeholders": [],
-      "refs": [
-        {
-          "file": "features/settings/TabSettingsCard.tsx",
-          "line": 67,
-          "column": 22
-        },
-        {
-          "file": "features/settings/TabSettingsCard.tsx",
-          "line": 73,
-          "column": 25
-        },
-        {
-          "file": "features/settings/TabSettingsCard.tsx",
-          "line": 84,
-          "column": 20
-        }
-      ]
-    },
-    "5a284a1a2be8da0e": {
-      "source": "从本机旧版配置读取模型；确认前会显示新增和已存在的模型。",
-      "kind": "text",
-      "placeholders": [],
-      "refs": [
-        {
-          "file": "features/settings/SettingsPage.tsx",
-          "line": 281,
-          "column": 21
-        }
-      ]
-    },
-    "5a3bd99fa69a40c1": {
-      "source": "使用公益服务",
-      "kind": "text",
-      "placeholders": [],
-      "refs": [
-        {
-          "file": "features/settings/TabSettingsCard.tsx",
-          "line": 30,
-          "column": 35
-        },
-        {
-          "file": "features/settings/TabSettingsCard.tsx",
-          "line": 58,
-          "column": 41
         }
       ]
     },
@@ -2542,7 +3108,7 @@
       "refs": [
         {
           "file": "features/models/CursorSettingsPage.tsx",
-          "line": 391,
+          "line": 530,
           "column": 124
         }
       ]
@@ -2566,22 +3132,102 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 270,
+          "line": 352,
           "column": 7
         }
       ]
     },
-    "5d59857bf039cac9": {
-      "source": "Cursor 助手 v{version}",
-      "kind": "template",
-      "placeholders": [
-        "version"
-      ],
+    "5c9e8c423a2f7fec": {
+      "source": "登录系统后自动启动 Grok Build BYOK。",
+      "kind": "text",
+      "placeholders": [],
       "refs": [
         {
-          "file": "shell/AppHeader.tsx",
-          "line": 34,
+          "file": "features/settings/AppLifecycleSettingsCard.tsx",
+          "line": 147,
+          "column": 17
+        }
+      ]
+    },
+    "5ce6704c0c9cea44": {
+      "source": "智能路由",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/models/CursorSettingsPage.tsx",
+          "line": 467,
           "column": 18
+        }
+      ]
+    },
+    "5d740068dca4c104": {
+      "source": "最大补全 Tokens",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/settings/TabSettingsCard.tsx",
+          "line": 99,
+          "column": 24
+        },
+        {
+          "file": "features/settings/TabSettingsCard.tsx",
+          "line": 108,
+          "column": 27
+        }
+      ]
+    },
+    "5da414ec43b6e33c": {
+      "source": "Cursor 本地路由修复已应用",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/models/CursorSettingsPage.tsx",
+          "line": 348,
+          "column": 15
+        }
+      ]
+    },
+    "5e2ed8ce3cef25b3": {
+      "source": "该设置让远程推理经 Agent 客户端回到本机 Grok Build，无需 SSH 隧道，也无需在远程主机安装本地 CA。工具仍在 SSH 工作区执行。",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/models/RemoteSshHelp.tsx",
+          "line": 43,
+          "column": 11
+        }
+      ]
+    },
+    "5ef7fd84210420a0": {
+      "source": "FIM 自定义",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/settings/TabSettingsCard.tsx",
+          "line": 29,
+          "column": 70
+        },
+        {
+          "file": "features/settings/TabSettingsCard.tsx",
+          "line": 55,
+          "column": 38
+        }
+      ]
+    },
+    "5f08939c41bd4a46": {
+      "source": "Cursor 3.32 不再把测试后端地址传给渲染进程，BYOK 模型会消失、Agent 会报模型错误。应用补丁时会弹出系统密码框。",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/models/CursorSettingsPage.tsx",
+          "line": 395,
+          "column": 19
         }
       ]
     },
@@ -2590,6 +3236,11 @@
       "kind": "text",
       "placeholders": [],
       "refs": [
+        {
+          "file": "features/settings/AppApiSettingsCard.tsx",
+          "line": 93,
+          "column": 29
+        },
         {
           "file": "features/settings/ExternalApiSettingsCard.tsx",
           "line": 52,
@@ -2604,20 +3255,20 @@
       "refs": [
         {
           "file": "features/settings/AppLifecycleSettingsCard.tsx",
-          "line": 59,
+          "line": 70,
           "column": 40
         }
       ]
     },
-    "5f9acfb945229062": {
-      "source": "你确认不想再看到此广告吗？",
+    "5f9a2e9ced54b3b3": {
+      "source": "由宿主在每个 Agent 回合注入系统提示词",
       "kind": "text",
       "placeholders": [],
       "refs": [
         {
-          "file": "shell/AppLayout.tsx",
-          "line": 206,
-          "column": 11
+          "file": "features/plugins/PluginManagementPage.tsx",
+          "line": 201,
+          "column": 7
         }
       ]
     },
@@ -2632,6 +3283,18 @@
           "file": "features/home/metrics/HomeMetrics.tsx",
           "line": 133,
           "column": 5
+        }
+      ]
+    },
+    "5fd66d11aac879e4": {
+      "source": "请求先走第一个可用目标；上游失败时在输出前自动切换到下一个目标。",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/aliases/AliasesPage.tsx",
+          "line": 192,
+          "column": 54
         }
       ]
     },
@@ -2688,6 +3351,18 @@
         }
       ]
     },
+    "6135d4159e892541": {
+      "source": "移除",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/aliases/AliasesPage.tsx",
+          "line": 213,
+          "column": 73
+        }
+      ]
+    },
     "61a4c7bac12dc125": {
       "source": "异常调用：{count}",
       "kind": "template",
@@ -2721,25 +3396,13 @@
       "refs": [
         {
           "file": "features/models/CursorSettingsPage.tsx",
-          "line": 331,
+          "line": 421,
           "column": 22
         },
         {
           "file": "features/models/CursorSettingsPage.tsx",
-          "line": 337,
+          "line": 427,
           "column": 20
-        }
-      ]
-    },
-    "621d2ee8299b65a8": {
-      "source": "关闭本地接管Cursor",
-      "kind": "text",
-      "placeholders": [],
-      "refs": [
-        {
-          "file": "features/models/CursorSettingsPage.tsx",
-          "line": 55,
-          "column": 43
         }
       ]
     },
@@ -2757,6 +3420,18 @@
         }
       ]
     },
+    "629ec1da53aac526": {
+      "source": "只用于补全服务；留空表示服务端不需要鉴权。",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/settings/TabSettingsCard.tsx",
+          "line": 76,
+          "column": 23
+        }
+      ]
+    },
     "6320b4a8722a851f": {
       "source": "状态",
       "kind": "text",
@@ -2771,6 +3446,18 @@
           "file": "features/calls/CallTable.tsx",
           "line": 16,
           "column": 15
+        }
+      ]
+    },
+    "63a5650ba840b1ee": {
+      "source": "关闭时，能访问本机端口的程序可以直接调用。开启后，请求必须使用所选方式携带密钥。",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/settings/AppApiSettingsCard.tsx",
+          "line": 78,
+          "column": 19
         }
       ]
     },
@@ -2829,8 +3516,20 @@
       "refs": [
         {
           "file": "shared/api.ts",
-          "line": 544,
+          "line": 631,
           "column": 43
+        }
+      ]
+    },
+    "64964c11ac0890e2": {
+      "source": "智能路由按请求复杂度选择：短问答用快速档，多文件或带 diff 用推理档，其余用均衡档。未标注的模型不参与智能路由。",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/models/CursorSettingsPage.tsx",
+          "line": 474,
+          "column": 23
         }
       ]
     },
@@ -2841,7 +3540,7 @@
       "refs": [
         {
           "file": "features/settings/AppLifecycleSettingsCard.tsx",
-          "line": 151,
+          "line": 209,
           "column": 18
         }
       ]
@@ -2877,18 +3576,6 @@
         }
       ]
     },
-    "656ab25e264cc4e4": {
-      "source": "还没有可供 Cursor 使用的模型",
-      "kind": "text",
-      "placeholders": [],
-      "refs": [
-        {
-          "file": "features/models/CursorGates.tsx",
-          "line": 36,
-          "column": 14
-        }
-      ]
-    },
     "65a6318e07ec1e07": {
       "source": "工具数",
       "kind": "text",
@@ -2901,7 +3588,7 @@
         },
         {
           "file": "features/calls/CallTable.tsx",
-          "line": 137,
+          "line": 141,
           "column": 15
         }
       ]
@@ -2920,6 +3607,30 @@
         }
       ]
     },
+    "66312fc1e8b0f06b": {
+      "source": "应用控制",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/settings/AppApiSettingsCard.tsx",
+          "line": 63,
+          "column": 29
+        }
+      ]
+    },
+    "66f6304e48e0ef07": {
+      "source": "选择下载更新包时使用的镜像源。",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/settings/AppLifecycleSettingsCard.tsx",
+          "line": 183,
+          "column": 17
+        }
+      ]
+    },
     "66f7ceff962da68c": {
       "source": "用于首页价值估算的 Token 单价，单位：美元 / 百万 Token。",
       "kind": "text",
@@ -2932,20 +3643,27 @@
         }
       ]
     },
-    "67c9a53879aeedd7": {
-      "source": "追加到每个 Agent 回合的系统指令末尾；留空表示不附加。",
+    "6703817002c92361": {
+      "source": "应用中…",
       "kind": "text",
       "placeholders": [],
       "refs": [
         {
-          "file": "features/settings/SystemPromptSettingsCard.tsx",
-          "line": 57,
-          "column": 21
-        },
+          "file": "features/models/CursorSettingsPage.tsx",
+          "line": 402,
+          "column": 25
+        }
+      ]
+    },
+    "67b1c1bd8ac59f1b": {
+      "source": "可生成新密钥，也可粘贴已有密钥。保存后生效。",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
         {
-          "file": "features/settings/SystemPromptSettingsCard.tsx",
-          "line": 84,
-          "column": 24
+          "file": "features/settings/AppApiSettingsCard.tsx",
+          "line": 93,
+          "column": 48
         }
       ]
     },
@@ -2956,12 +3674,12 @@
       "refs": [
         {
           "file": "features/settings/AppLifecycleSettingsCard.tsx",
-          "line": 139,
+          "line": 170,
           "column": 18
         },
         {
           "file": "features/settings/AppLifecycleSettingsCard.tsx",
-          "line": 145,
+          "line": 176,
           "column": 16
         }
       ]
@@ -2978,18 +3696,6 @@
         }
       ]
     },
-    "68ad603fafe4e0d6": {
-      "source": "导入旧版配置",
-      "kind": "text",
-      "placeholders": [],
-      "refs": [
-        {
-          "file": "features/models/CursorGates.tsx",
-          "line": 40,
-          "column": 113
-        }
-      ]
-    },
     "68ea5dd4d7af20e6": {
       "source": "系统设置",
       "kind": "text",
@@ -2997,20 +3703,25 @@
       "refs": [
         {
           "file": "shell/AppLayout.tsx",
-          "line": 71,
+          "line": 41,
           "column": 47
         }
       ]
     },
-    "691184a5503cb144": {
-      "source": "全局系统提示词已保存",
+    "69784364fcc98b2d": {
+      "source": "模型路由组",
       "kind": "text",
       "placeholders": [],
       "refs": [
         {
-          "file": "features/settings/SystemPromptSettingsCard.tsx",
-          "line": 37,
-          "column": 15
+          "file": "features/aliases/AliasesPage.tsx",
+          "line": 131,
+          "column": 26
+        },
+        {
+          "file": "features/aliases/AliasesPage.tsx",
+          "line": 242,
+          "column": 30
         }
       ]
     },
@@ -3065,15 +3776,15 @@
         }
       ]
     },
-    "6b7a5f1174cbfb07": {
-      "source": "连接 SSH 主机，在 Cursor 设置中选择 Remote [SSH: 主机]，打开该主机的远程设置 JSON。每个 SSH 主机需单独设置。",
+    "6cd3059fd414eee1": {
+      "source": "修改后完全退出并重启 Cursor，新开对话，在编辑器中正常输入即可看到底部补全。",
       "kind": "text",
       "placeholders": [],
       "refs": [
         {
-          "file": "features/models/RemoteSshHelp.tsx",
-          "line": 26,
-          "column": 14
+          "file": "features/tutorial/TutorialPage.tsx",
+          "line": 57,
+          "column": 9
         }
       ]
     },
@@ -3106,12 +3817,12 @@
       "refs": [
         {
           "file": "features/models/CursorSettingsPage.tsx",
-          "line": 375,
+          "line": 514,
           "column": 83
         },
         {
           "file": "shell/AppLayout.tsx",
-          "line": 187,
+          "line": 67,
           "column": 64
         }
       ]
@@ -3123,8 +3834,37 @@
       "refs": [
         {
           "file": "features/settings/AppLifecycleSettingsCard.tsx",
-          "line": 96,
+          "line": 127,
           "column": 78
+        }
+      ]
+    },
+    "6ead8df8aff3909f": {
+      "source": "授权方式",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/settings/AppApiSettingsCard.tsx",
+          "line": 84,
+          "column": 27
+        },
+        {
+          "file": "features/settings/AppApiSettingsCard.tsx",
+          "line": 85,
+          "column": 30
+        }
+      ]
+    },
+    "6f4ac04de3fe0501": {
+      "source": "OpenAI 兼容的 completions 基础地址，请求时会追加 /completions。DeepSeek 使用 https://api.deepseek.com/beta。",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/settings/TabSettingsCard.tsx",
+          "line": 64,
+          "column": 23
         }
       ]
     },
@@ -3142,6 +3882,42 @@
         }
       ]
     },
+    "70b7b39366f09b8f": {
+      "source": "直连：TAB 请求原样交给 Cursor 官方服务，使用当前 Cursor 账号。",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/tutorial/TutorialPage.tsx",
+          "line": 53,
+          "column": 9
+        }
+      ]
+    },
+    "70c18805376f3f13": {
+      "source": "platform.minimaxi.com → 订阅 Coding Plan → API Key",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "shared/utils/modelPresets.ts",
+          "line": 127,
+          "column": 14
+        }
+      ]
+    },
+    "7115e3b746d8cb68": {
+      "source": "数据与卸载",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/tutorial/TutorialPage.tsx",
+          "line": 67,
+          "column": 24
+        }
+      ]
+    },
     "72644ec4389da2f7": {
       "source": "默认平铺",
       "kind": "text",
@@ -3149,8 +3925,37 @@
       "refs": [
         {
           "file": "features/models/CursorSettingsPage.tsx",
-          "line": 389,
+          "line": 528,
           "column": 105
+        }
+      ]
+    },
+    "7291036c879250cd": {
+      "source": "完全退出并重新启动 Cursor，新开一个对话后再选择模型。",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/tutorial/TutorialPage.tsx",
+          "line": 23,
+          "column": 9
+        }
+      ]
+    },
+    "73686cb94d4d6873": {
+      "source": "从目录安装",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/plugins/PluginManagementPage.tsx",
+          "line": 95,
+          "column": 45
+        },
+        {
+          "file": "features/plugins/PluginManagementPage.tsx",
+          "line": 99,
+          "column": 23
         }
       ]
     },
@@ -3161,25 +3966,13 @@
       "refs": [
         {
           "file": "shared/store/appStore.ts",
-          "line": 218,
+          "line": 207,
           "column": 23
         },
         {
           "file": "shared/store/appStore.ts",
-          "line": 225,
+          "line": 214,
           "column": 25
-        }
-      ]
-    },
-    "73773a535fb8a746": {
-      "source": "在所选上下文上限前预留空间并提前压缩；可设置 50000–150000，默认 100000。",
-      "kind": "text",
-      "placeholders": [],
-      "refs": [
-        {
-          "file": "features/settings/SettingsPage.tsx",
-          "line": 201,
-          "column": 21
         }
       ]
     },
@@ -3190,8 +3983,20 @@
       "refs": [
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 180,
+          "line": 172,
           "column": 16
+        }
+      ]
+    },
+    "7470e514f7394c5d": {
+      "source": "更新镜像已更新",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/settings/AppLifecycleSettingsCard.tsx",
+          "line": 118,
+          "column": 15
         }
       ]
     },
@@ -3201,14 +4006,36 @@
       "placeholders": [],
       "refs": [
         {
+          "file": "features/calls/CallTable.tsx",
+          "line": 34,
+          "column": 37
+        },
+        {
           "file": "features/settings/TabPage.tsx",
           "line": 62,
           "column": 30
         },
         {
+          "file": "features/tutorial/TutorialPage.tsx",
+          "line": 50,
+          "column": 24
+        },
+        {
           "file": "shell/AppLayout.tsx",
-          "line": 69,
+          "line": 37,
           "column": 42
+        }
+      ]
+    },
+    "754a8d8eb4997ec5": {
+      "source": "网页抓取",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/settings/AutoReviewSettingsCard.tsx",
+          "line": 184,
+          "column": 22
         }
       ]
     },
@@ -3231,8 +4058,20 @@
       "refs": [
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 309,
+          "line": 292,
           "column": 26
+        }
+      ]
+    },
+    "789eea7427547170": {
+      "source": "撤销修复",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/models/CursorSettingsPage.tsx",
+          "line": 380,
+          "column": 12
         }
       ]
     },
@@ -3255,7 +4094,7 @@
       "refs": [
         {
           "file": "shared/api.ts",
-          "line": 539,
+          "line": 626,
           "column": 43
         }
       ]
@@ -3272,6 +4111,18 @@
         }
       ]
     },
+    "7a493345811b913b": {
+      "source": "在「Cursor」页面点击添加模型，选择 OpenAI 或 Anthropic 类型。",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/tutorial/TutorialPage.tsx",
+          "line": 38,
+          "column": 9
+        }
+      ]
+    },
     "7ba2d6728fe2531b": {
       "source": "确认清理",
       "kind": "text",
@@ -3279,20 +4130,8 @@
       "refs": [
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 342,
+          "line": 325,
           "column": 23
-        }
-      ]
-    },
-    "7bd3b620131ab458": {
-      "source": "压缩预留 tokens 必须是 50000–150000 之间的整数",
-      "kind": "text",
-      "placeholders": [],
-      "refs": [
-        {
-          "file": "features/settings/SettingsPage.tsx",
-          "line": 151,
-          "column": 25
         }
       ]
     },
@@ -3303,8 +4142,20 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 313,
+          "line": 395,
           "column": 31
+        }
+      ]
+    },
+    "7c947621cbe69f1d": {
+      "source": "开启「Auto 使用自定义模型」后，Cursor 选择器顶部的 Auto 会解析到你的模型。",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/tutorial/TutorialPage.tsx",
+          "line": 45,
+          "column": 9
         }
       ]
     },
@@ -3320,6 +4171,18 @@
         }
       ]
     },
+    "7cd099240e7749cf": {
+      "source": "未找到 Cursor 安装",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/models/CursorSettingsPage.tsx",
+          "line": 391,
+          "column": 21
+        }
+      ]
+    },
     "7cea2f3c46565d29": {
       "source": "OpenAI 额外参数",
       "kind": "text",
@@ -3327,12 +4190,12 @@
       "refs": [
         {
           "file": "features/models/CursorModelEditor.tsx",
-          "line": 181,
+          "line": 190,
           "column": 16
         },
         {
           "file": "features/models/CursorSettingsPage.tsx",
-          "line": 460,
+          "line": 599,
           "column": 67
         }
       ]
@@ -3346,32 +4209,20 @@
       "refs": [
         {
           "file": "App.tsx",
-          "line": 64,
+          "line": 70,
           "column": 21
         }
       ]
     },
-    "7e0891860c9e6374": {
-      "source": "TAB 服务地址不能为空",
+    "7e469b7a105a64b4": {
+      "source": "选项保存在插件数据中，下一回合即时生效",
       "kind": "text",
       "placeholders": [],
       "refs": [
         {
-          "file": "features/settings/TabPage.tsx",
-          "line": 34,
-          "column": 83
-        }
-      ]
-    },
-    "7e7df68f2a82e09e": {
-      "source": "重复导入相同配置不会创建重复模型；已经存在的模型会自动跳过。",
-      "kind": "text",
-      "placeholders": [],
-      "refs": [
-        {
-          "file": "features/models/LegacyModelImport.tsx",
-          "line": 84,
-          "column": 41
+          "file": "features/plugins/PluginManagementPage.tsx",
+          "line": 282,
+          "column": 15
         }
       ]
     },
@@ -3406,8 +4257,8 @@
       "refs": [
         {
           "file": "features/settings/AppLifecycleSettingsCard.tsx",
-          "line": 162,
-          "column": 37
+          "line": 222,
+          "column": 66
         }
       ]
     },
@@ -3433,8 +4284,8 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 216,
-          "column": 36
+          "line": 276,
+          "column": 59
         }
       ]
     },
@@ -3445,8 +4296,20 @@
       "refs": [
         {
           "file": "shared/api.ts",
-          "line": 473,
+          "line": 557,
           "column": 21
+        }
+      ]
+    },
+    "81456828f8d10156": {
+      "source": "Shell 命令",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/settings/AutoReviewSettingsCard.tsx",
+          "line": 178,
+          "column": 22
         }
       ]
     },
@@ -3457,8 +4320,66 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 105,
+          "line": 155,
           "column": 25
+        }
+      ]
+    },
+    "823758e1ac30cccb": {
+      "source": "标题生成",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/calls/CallTable.tsx",
+          "line": 32,
+          "column": 35
+        }
+      ]
+    },
+    "82e08ff82dd61521": {
+      "source": "FIM 服务地址",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/settings/TabSettingsCard.tsx",
+          "line": 63,
+          "column": 24
+        },
+        {
+          "file": "features/settings/TabSettingsCard.tsx",
+          "line": 69,
+          "column": 27
+        },
+        {
+          "file": "features/settings/TabSettingsCard.tsx",
+          "line": 135,
+          "column": 22
+        }
+      ]
+    },
+    "83081065deea5999": {
+      "source": "更新与镜像",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/tutorial/TutorialPage.tsx",
+          "line": 60,
+          "column": 24
+        }
+      ]
+    },
+    "830a4daf642b47d9": {
+      "source": "安装 CA 证书（必需）",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/tutorial/TutorialPage.tsx",
+          "line": 17,
+          "column": 24
         }
       ]
     },
@@ -3472,7 +4393,7 @@
       "refs": [
         {
           "file": "features/models/CursorSettingsPage.tsx",
-          "line": 232,
+          "line": 253,
           "column": 11
         }
       ]
@@ -3487,7 +4408,7 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 298,
+          "line": 380,
           "column": 20
         }
       ]
@@ -3499,7 +4420,7 @@
       "refs": [
         {
           "file": "features/models/CursorModelEditor.tsx",
-          "line": 159,
+          "line": 168,
           "column": 334
         }
       ]
@@ -3511,25 +4432,13 @@
       "refs": [
         {
           "file": "features/settings/AppLifecycleSettingsCard.tsx",
-          "line": 115,
+          "line": 146,
           "column": 18
         },
         {
           "file": "features/settings/AppLifecycleSettingsCard.tsx",
-          "line": 121,
+          "line": 152,
           "column": 16
-        }
-      ]
-    },
-    "843ac7e15a5047a7": {
-      "source": "确认导入旧版模型配置",
-      "kind": "text",
-      "placeholders": [],
-      "refs": [
-        {
-          "file": "features/models/LegacyModelImport.tsx",
-          "line": 55,
-          "column": 14
         }
       ]
     },
@@ -3557,12 +4466,12 @@
       "refs": [
         {
           "file": "features/models/CursorSettingsPage.tsx",
-          "line": 375,
+          "line": 514,
           "column": 70
         },
         {
           "file": "shell/AppLayout.tsx",
-          "line": 187,
+          "line": 67,
           "column": 51
         }
       ]
@@ -3586,7 +4495,7 @@
       "refs": [
         {
           "file": "features/settings/AppLifecycleSettingsCard.tsx",
-          "line": 72,
+          "line": 83,
           "column": 25
         }
       ]
@@ -3620,12 +4529,12 @@
         },
         {
           "file": "features/calls/CallTable.tsx",
-          "line": 60,
+          "line": 64,
           "column": 48
         },
         {
           "file": "features/calls/CallTable.tsx",
-          "line": 66,
+          "line": 70,
           "column": 44
         }
       ]
@@ -3649,7 +4558,7 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 310,
+          "line": 392,
           "column": 32
         }
       ]
@@ -3661,7 +4570,7 @@
       "refs": [
         {
           "file": "features/models/CursorModelEditor.tsx",
-          "line": 154,
+          "line": 163,
           "column": 115
         }
       ]
@@ -3695,8 +4604,25 @@
       "refs": [
         {
           "file": "features/calls/CallTable.tsx",
-          "line": 36,
+          "line": 40,
           "column": 15
+        }
+      ]
+    },
+    "8c78e736df180bf3": {
+      "source": "暂停更新",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/settings/AppLifecycleSettingsCard.tsx",
+          "line": 195,
+          "column": 18
+        },
+        {
+          "file": "features/settings/AppLifecycleSettingsCard.tsx",
+          "line": 203,
+          "column": 16
         }
       ]
     },
@@ -3707,20 +4633,8 @@
       "refs": [
         {
           "file": "shell/AppLayout.tsx",
-          "line": 66,
+          "line": 33,
           "column": 29
-        }
-      ]
-    },
-    "8ccaf87ddb9ca3f4": {
-      "source": "旧版配置",
-      "kind": "text",
-      "placeholders": [],
-      "refs": [
-        {
-          "file": "features/settings/SettingsPage.tsx",
-          "line": 280,
-          "column": 22
         }
       ]
     },
@@ -3736,20 +4650,20 @@
         },
         {
           "file": "features/calls/CallTable.tsx",
-          "line": 58,
+          "line": 62,
           "column": 15
         }
       ]
     },
-    "8df48894086d6fbd": {
-      "source": "原因（可选）",
+    "8d44beca98570390": {
+      "source": "还没有路由组。路由组是一个稳定的模型名称，包含多个已配置的模型成员；按顺序尝试成员，首个可用且成功的成员生效。",
       "kind": "text",
       "placeholders": [],
       "refs": [
         {
-          "file": "shell/AppLayout.tsx",
-          "line": 208,
-          "column": 16
+          "file": "features/aliases/AliasesPage.tsx",
+          "line": 168,
+          "column": 83
         }
       ]
     },
@@ -3760,7 +4674,7 @@
       "refs": [
         {
           "file": "features/models/CursorModelEditor.tsx",
-          "line": 148,
+          "line": 157,
           "column": 76
         }
       ]
@@ -3777,15 +4691,15 @@
         }
       ]
     },
-    "8f9b0d6cc477d334": {
-      "source": "控制 Cursor TAB 相关接口的连接方式。",
+    "90525af475f3112f": {
+      "source": "BYOK 模型目录和 Agent 请求会回到本地后端。Cursor 更新后需要重新应用。",
       "kind": "text",
       "placeholders": [],
       "refs": [
         {
-          "file": "features/settings/TabSettingsCard.tsx",
-          "line": 52,
-          "column": 21
+          "file": "features/models/CursorSettingsPage.tsx",
+          "line": 393,
+          "column": 17
         }
       ]
     },
@@ -3801,6 +4715,18 @@
         }
       ]
     },
+    "90746e958f15b7d2": {
+      "source": "单次补全的长度上限，建议 64-256。",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/settings/TabSettingsCard.tsx",
+          "line": 100,
+          "column": 23
+        }
+      ]
+    },
     "90800c48a1dd0655": {
       "source": "{label} 必须是 JSON 对象",
       "kind": "template",
@@ -3810,8 +4736,20 @@
       "refs": [
         {
           "file": "features/models/CursorSettingsPage.tsx",
-          "line": 480,
+          "line": 619,
           "column": 87
+        }
+      ]
+    },
+    "908db63fbe943863": {
+      "source": "FIM 说明",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/settings/TabPage.tsx",
+          "line": 50,
+          "column": 26
         }
       ]
     },
@@ -3834,7 +4772,7 @@
       "refs": [
         {
           "file": "shell/AppLayout.tsx",
-          "line": 64,
+          "line": 31,
           "column": 39
         }
       ]
@@ -3846,8 +4784,8 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 234,
-          "column": 18
+          "line": 314,
+          "column": 22
         }
       ]
     },
@@ -3863,6 +4801,18 @@
         }
       ]
     },
+    "926577fd5b1b72ab": {
+      "source": "模型档位",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/models/CursorSettingsPage.tsx",
+          "line": 473,
+          "column": 24
+        }
+      ]
+    },
     "92e26b27d5ea8f0e": {
       "source": "检查更新失败：{error}",
       "kind": "template",
@@ -3872,20 +4822,32 @@
       "refs": [
         {
           "file": "features/settings/AppLifecycleSettingsCard.tsx",
-          "line": 99,
+          "line": 130,
           "column": 15
         }
       ]
     },
-    "9402895e613a9cb9": {
-      "source": "cursor-tab-server 自定义模式",
+    "932996720dc43168": {
+      "source": "部分可用",
       "kind": "text",
       "placeholders": [],
       "refs": [
         {
-          "file": "features/settings/TabPage.tsx",
-          "line": 53,
-          "column": 22
+          "file": "features/aliases/AliasesPage.tsx",
+          "line": 110,
+          "column": 14
+        }
+      ]
+    },
+    "9380f22c7d4631fc": {
+      "source": "还没有可供 Agent 使用的模型",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/models/CursorGates.tsx",
+          "line": 36,
+          "column": 14
         }
       ]
     },
@@ -3908,7 +4870,7 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 312,
+          "line": 394,
           "column": 31
         }
       ]
@@ -3920,8 +4882,22 @@
       "refs": [
         {
           "file": "features/models/CursorSettingsPage.tsx",
-          "line": 436,
+          "line": 575,
           "column": 250
+        }
+      ]
+    },
+    "947fe5b102cb2884": {
+      "source": "删除路由组 {name}？删除后 Cursor 中该名称将不再可用。",
+      "kind": "template",
+      "placeholders": [
+        "name"
+      ],
+      "refs": [
+        {
+          "file": "features/aliases/AliasesPage.tsx",
+          "line": 238,
+          "column": 26
         }
       ]
     },
@@ -3937,6 +4913,18 @@
         }
       ]
     },
+    "95e35aabd9a9ffa8": {
+      "source": "内置",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/plugins/PluginManagementPage.tsx",
+          "line": 276,
+          "column": 25
+        }
+      ]
+    },
     "966498853d801a52": {
       "source": "TAB 选择",
       "kind": "text",
@@ -3944,17 +4932,17 @@
       "refs": [
         {
           "file": "features/settings/TabSettingsCard.tsx",
-          "line": 51,
+          "line": 47,
           "column": 22
         },
         {
           "file": "features/settings/TabSettingsCard.tsx",
-          "line": 56,
+          "line": 52,
           "column": 24
         },
         {
           "file": "features/settings/TabSettingsCard.tsx",
-          "line": 80,
+          "line": 130,
           "column": 20
         }
       ]
@@ -3982,28 +4970,6 @@
           "file": "shared/ui/ModelSelect.tsx",
           "line": 120,
           "column": 44
-        }
-      ]
-    },
-    "99103fb20ec8ce16": {
-      "source": "全局系统提示词",
-      "kind": "text",
-      "placeholders": [],
-      "refs": [
-        {
-          "file": "features/settings/SystemPromptSettingsCard.tsx",
-          "line": 48,
-          "column": 16
-        },
-        {
-          "file": "features/settings/SystemPromptSettingsCard.tsx",
-          "line": 70,
-          "column": 16
-        },
-        {
-          "file": "features/settings/SystemPromptSettingsCard.tsx",
-          "line": 83,
-          "column": 23
         }
       ]
     },
@@ -4055,6 +5021,18 @@
         }
       ]
     },
+    "9be39247a64a5a1d": {
+      "source": "调用时设置请求头 Authorization: Bearer，值为上方密钥。",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/settings/AppApiSettingsCard.tsx",
+          "line": 60,
+          "column": 7
+        }
+      ]
+    },
     "9c41b3a9e12ac994": {
       "source": "思考强度",
       "kind": "text",
@@ -4067,18 +5045,42 @@
         },
         {
           "file": "features/calls/CallTable.tsx",
-          "line": 47,
+          "line": 51,
           "column": 15
         },
         {
           "file": "features/models/CursorModelEditor.tsx",
-          "line": 169,
+          "line": 178,
           "column": 27
         },
         {
           "file": "features/models/CursorModelEditor.tsx",
-          "line": 169,
+          "line": 178,
           "column": 58
+        }
+      ]
+    },
+    "9cc93e5401dc3be6": {
+      "source": "Linux 会弹出系统密码框并执行 apt-mark hold cursor；关闭保持时执行 apt-mark unhold cursor。",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/plugins/PluginVersionKeeperPanel.tsx",
+          "line": 50,
+          "column": 8
+        }
+      ]
+    },
+    "9da1918cdc89e6cc": {
+      "source": "复制报告",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/diagnostics/DiagnosticsPage.tsx",
+          "line": 98,
+          "column": 111
         }
       ]
     },
@@ -4089,12 +5091,12 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 98,
+          "line": 148,
           "column": 9
         },
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 272,
+          "line": 354,
           "column": 9
         }
       ]
@@ -4106,7 +5108,7 @@
       "refs": [
         {
           "file": "features/settings/AppLifecycleSettingsCard.tsx",
-          "line": 72,
+          "line": 83,
           "column": 40
         }
       ]
@@ -4132,8 +5134,8 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 78,
-          "column": 11
+          "line": 125,
+          "column": 15
         }
       ]
     },
@@ -4144,7 +5146,7 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 124,
+          "line": 174,
           "column": 14
         }
       ]
@@ -4156,7 +5158,7 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 311,
+          "line": 393,
           "column": 30
         }
       ]
@@ -4170,13 +5172,25 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 159,
+          "line": 219,
           "column": 17
         },
         {
           "file": "features/plugins/PluginResourcePanels.tsx",
           "line": 92,
           "column": 22
+        }
+      ]
+    },
+    "9f492aae88f2183b": {
+      "source": "默认路由：Auto 固定使用所选默认模型。",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/tutorial/TutorialPage.tsx",
+          "line": 46,
+          "column": 9
         }
       ]
     },
@@ -4187,7 +5201,7 @@
       "refs": [
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 288,
+          "line": 270,
           "column": 26
         }
       ]
@@ -4249,7 +5263,7 @@
       "refs": [
         {
           "file": "features/models/CursorSettingsPage.tsx",
-          "line": 243,
+          "line": 264,
           "column": 22
         }
       ]
@@ -4273,7 +5287,7 @@
       "refs": [
         {
           "file": "features/settings/AppLifecycleSettingsCard.tsx",
-          "line": 112,
+          "line": 143,
           "column": 29
         }
       ]
@@ -4285,13 +5299,25 @@
       "refs": [
         {
           "file": "features/settings/AppLifecycleSettingsCard.tsx",
-          "line": 127,
+          "line": 158,
           "column": 18
         },
         {
           "file": "features/settings/AppLifecycleSettingsCard.tsx",
-          "line": 133,
+          "line": 164,
           "column": 16
+        }
+      ]
+    },
+    "a2cb62e41ff68ec5": {
+      "source": "没有诊断报告",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/diagnostics/DiagnosticsPage.tsx",
+          "line": 75,
+          "column": 41
         }
       ]
     },
@@ -4302,13 +5328,28 @@
       "refs": [
         {
           "file": "features/models/CursorSettingsPage.tsx",
-          "line": 415,
+          "line": 554,
           "column": 432
         },
         {
           "file": "features/models/CursorSettingsPage.tsx",
-          "line": 423,
+          "line": 562,
           "column": 193
+        },
+        {
+          "file": "features/plugins/PluginSystemPromptPanel.tsx",
+          "line": 69,
+          "column": 31
+        },
+        {
+          "file": "features/settings/AppApiSettingsCard.tsx",
+          "line": 64,
+          "column": 27
+        },
+        {
+          "file": "features/settings/AutoReviewSettingsCard.tsx",
+          "line": 148,
+          "column": 36
         },
         {
           "file": "features/settings/CommitSettingsCard.tsx",
@@ -4337,42 +5378,23 @@
         },
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 193,
+          "line": 185,
           "column": 148
         },
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 223,
+          "line": 215,
           "column": 133
         },
         {
-          "file": "features/settings/SystemPromptSettingsCard.tsx",
-          "line": 76,
-          "column": 22
-        },
-        {
           "file": "features/settings/TabSettingsCard.tsx",
-          "line": 37,
+          "line": 33,
           "column": 103
         },
         {
           "file": "shared/ui/Modal.tsx",
           "line": 42,
           "column": 223
-        }
-      ]
-    },
-    "a340bdf12a15fd80": {
-      "source": "配置中的 {count} 个模型均已存在，无需重复导入",
-      "kind": "template",
-      "placeholders": [
-        "count"
-      ],
-      "refs": [
-        {
-          "file": "features/models/LegacyModelImport.tsx",
-          "line": 43,
-          "column": 11
         }
       ]
     },
@@ -4421,8 +5443,20 @@
       "refs": [
         {
           "file": "features/models/CursorSettingsPage.tsx",
-          "line": 171,
+          "line": 192,
           "column": 15
+        }
+      ]
+    },
+    "a538f78939774740": {
+      "source": "关闭接管Agent？",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/models/CursorSettingsPage.tsx",
+          "line": 543,
+          "column": 14
         }
       ]
     },
@@ -4464,8 +5498,8 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 79,
-          "column": 11
+          "line": 126,
+          "column": 15
         }
       ]
     },
@@ -4476,7 +5510,7 @@
       "refs": [
         {
           "file": "features/models/CursorSettingsPage.tsx",
-          "line": 415,
+          "line": 554,
           "column": 715
         }
       ]
@@ -4488,12 +5522,12 @@
       "refs": [
         {
           "file": "features/calls/CallTable.tsx",
-          "line": 186,
+          "line": 190,
           "column": 32
         },
         {
           "file": "features/calls/CallTable.tsx",
-          "line": 189,
+          "line": 193,
           "column": 25
         },
         {
@@ -4510,7 +5544,7 @@
       "refs": [
         {
           "file": "features/models/CursorModelEditor.tsx",
-          "line": 155,
+          "line": 164,
           "column": 61
         }
       ]
@@ -4541,20 +5575,32 @@
       "refs": [
         {
           "file": "features/settings/AppLifecycleSettingsCard.tsx",
-          "line": 108,
+          "line": 139,
           "column": 15
         }
       ]
     },
-    "a830f99da39d74c0": {
-      "source": "需要 Cursor 3.21.16 或更高版本。保持本机 cursor-byok 运行，并先完成本地 CA 和模型配置。",
+    "a8c3698b5b8c485d": {
+      "source": "已停用",
       "kind": "text",
       "placeholders": [],
       "refs": [
         {
-          "file": "features/models/RemoteSshHelp.tsx",
-          "line": 24,
-          "column": 11
+          "file": "features/aliases/AliasesPage.tsx",
+          "line": 112,
+          "column": 15
+        }
+      ]
+    },
+    "a90a4a03c15c2078": {
+      "source": "锁定安装包并关闭客户端内更新",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/plugins/PluginManagementPage.tsx",
+          "line": 284,
+          "column": 17
         }
       ]
     },
@@ -4575,20 +5621,20 @@
         },
         {
           "file": "features/models/CursorModelEditor.tsx",
-          "line": 160,
+          "line": 169,
           "column": 25
         }
       ]
     },
-    "ab3be18194d61a85": {
-      "source": "附加系统指令",
+    "aaa68eed76bceb29": {
+      "source": "下载并运行 grok-build 可执行文件，桌面窗口会同时启动本地服务。",
       "kind": "text",
       "placeholders": [],
       "refs": [
         {
-          "file": "features/settings/SystemPromptSettingsCard.tsx",
-          "line": 54,
-          "column": 24
+          "file": "features/tutorial/TutorialPage.tsx",
+          "line": 13,
+          "column": 9
         }
       ]
     },
@@ -4609,6 +5655,18 @@
         }
       ]
     },
+    "abb3d1967f43b894": {
+      "source": "审查范围",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/settings/AutoReviewSettingsCard.tsx",
+          "line": 174,
+          "column": 22
+        }
+      ]
+    },
     "abecab6701177721": {
       "source": "已开启开机启动",
       "kind": "text",
@@ -4616,7 +5674,7 @@
       "refs": [
         {
           "file": "features/settings/AppLifecycleSettingsCard.tsx",
-          "line": 59,
+          "line": 70,
           "column": 25
         }
       ]
@@ -4628,8 +5686,32 @@
       "refs": [
         {
           "file": "features/models/CursorModelEditor.tsx",
-          "line": 161,
+          "line": 170,
           "column": 118
+        }
+      ]
+    },
+    "ac5bd4e2d774b305": {
+      "source": "请在桌面应用中选择插件目录",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "shared/api.ts",
+          "line": 604,
+          "column": 43
+        }
+      ]
+    },
+    "ac68de98e8cfe3c5": {
+      "source": "关闭本地接管Agent",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/models/CursorSettingsPage.tsx",
+          "line": 58,
+          "column": 43
         }
       ]
     },
@@ -4640,8 +5722,20 @@
       "refs": [
         {
           "file": "features/settings/AppLifecycleSettingsCard.tsx",
-          "line": 158,
+          "line": 218,
           "column": 39
+        }
+      ]
+    },
+    "aca05813537ff851": {
+      "source": "暂停后应用不会自动检查更新。",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/settings/AppLifecycleSettingsCard.tsx",
+          "line": 198,
+          "column": 13
         }
       ]
     },
@@ -4654,6 +5748,47 @@
           "file": "features/calls/CallDetailsPage.tsx",
           "line": 32,
           "column": 69
+        }
+      ]
+    },
+    "ad9737dafdbfbc00": {
+      "source": "添加成员",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/aliases/AliasesPage.tsx",
+          "line": 225,
+          "column": 18
+        }
+      ]
+    },
+    "adf5ab2704078dff": {
+      "source": "更新已暂停",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/settings/AppLifecycleSettingsCard.tsx",
+          "line": 211,
+          "column": 13
+        },
+        {
+          "file": "features/settings/AppLifecycleSettingsCard.tsx",
+          "line": 222,
+          "column": 53
+        }
+      ]
+    },
+    "adf8b8778963c1ff": {
+      "source": "仅限小写字母、数字、点、下划线和连字符；Cursor 中直接选择该名称即可使用。",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/aliases/AliasesPage.tsx",
+          "line": 182,
+          "column": 44
         }
       ]
     },
@@ -4680,7 +5815,7 @@
       "refs": [
         {
           "file": "features/settings/AppLifecycleSettingsCard.tsx",
-          "line": 140,
+          "line": 171,
           "column": 17
         }
       ]
@@ -4690,6 +5825,11 @@
       "kind": "text",
       "placeholders": [],
       "refs": [
+        {
+          "file": "features/diagnostics/DiagnosticsPage.tsx",
+          "line": 110,
+          "column": 73
+        },
         {
           "file": "features/home/overview/OverviewTimeRangeFilter.tsx",
           "line": 94,
@@ -4707,13 +5847,37 @@
         },
         {
           "file": "shell/AppLayout.tsx",
-          "line": 222,
-          "column": 64
+          "line": 79,
+          "column": 104
         },
         {
           "file": "shell/AppLayout.tsx",
-          "line": 222,
-          "column": 125
+          "line": 79,
+          "column": 165
+        }
+      ]
+    },
+    "af706e998a16da39": {
+      "source": "版本保持器",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/plugins/PluginManagementPage.tsx",
+          "line": 123,
+          "column": 13
+        }
+      ]
+    },
+    "afd4b783536b8297": {
+      "source": "收起",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/models/CursorSettingsPage.tsx",
+          "line": 415,
+          "column": 29
         }
       ]
     },
@@ -4731,6 +5895,18 @@
         }
       ]
     },
+    "b02036b5a66a8461": {
+      "source": "所有数据保存在用户目录的 grok-build-db 目录中，首次启动会创建新数据库。",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/tutorial/TutorialPage.tsx",
+          "line": 14,
+          "column": 9
+        }
+      ]
+    },
     "b06325c5660f0c29": {
       "source": "直连",
       "kind": "text",
@@ -4743,25 +5919,27 @@
         },
         {
           "file": "features/settings/TabSettingsCard.tsx",
-          "line": 31,
-          "column": 35
+          "line": 29,
+          "column": 60
         },
         {
           "file": "features/settings/TabSettingsCard.tsx",
-          "line": 59,
+          "line": 54,
           "column": 41
         }
       ]
     },
-    "b16c3b2ecedd6fe1": {
-      "source": "Cursor 接管已生效；添加模型配置后即可使用 BYOK 模型。",
-      "kind": "text",
-      "placeholders": [],
+    "b11e8267127a6e5c": {
+      "source": "Cursor {version} 已修复",
+      "kind": "template",
+      "placeholders": [
+        "version"
+      ],
       "refs": [
         {
-          "file": "features/models/CursorGates.tsx",
-          "line": 37,
-          "column": 12
+          "file": "features/models/CursorSettingsPage.tsx",
+          "line": 386,
+          "column": 17
         }
       ]
     },
@@ -4770,6 +5948,11 @@
       "kind": "text",
       "placeholders": [],
       "refs": [
+        {
+          "file": "features/settings/AppApiSettingsCard.tsx",
+          "line": 102,
+          "column": 18
+        },
         {
           "file": "features/settings/ExternalApiSettingsCard.tsx",
           "line": 57,
@@ -4784,12 +5967,12 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 103,
+          "line": 153,
           "column": 7
         },
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 301,
+          "line": 383,
           "column": 70
         }
       ]
@@ -4806,8 +5989,32 @@
         },
         {
           "file": "features/models/CursorSettingsPage.tsx",
-          "line": 423,
+          "line": 562,
           "column": 49
+        }
+      ]
+    },
+    "b32d659b61002695": {
+      "source": "所选模型已不存在，审查会失败并回退到审批卡片。",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/settings/AutoReviewSettingsCard.tsx",
+          "line": 200,
+          "column": 54
+        }
+      ]
+    },
+    "b34e230fc37125cf": {
+      "source": "Agent 本地路由",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/models/CursorSettingsPage.tsx",
+          "line": 378,
+          "column": 16
         }
       ]
     },
@@ -4830,7 +6037,12 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 101,
+          "line": 95,
+          "column": 58
+        },
+        {
+          "file": "features/plugins/PluginManagementPage.tsx",
+          "line": 151,
           "column": 11
         }
       ]
@@ -4866,13 +6078,37 @@
         },
         {
           "file": "features/calls/CallTable.tsx",
-          "line": 53,
+          "line": 57,
           "column": 63
         },
         {
           "file": "features/calls/CallTable.tsx",
-          "line": 143,
+          "line": 147,
           "column": 42
+        }
+      ]
+    },
+    "b52f59e63937b56b": {
+      "source": "编辑提示词",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/plugins/PluginManagementPage.tsx",
+          "line": 299,
+          "column": 20
+        }
+      ]
+    },
+    "b6096c8a36bc400f": {
+      "source": "网络不佳时可选择 ghproxy.net 或 gh-proxy.com 镜像。",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/tutorial/TutorialPage.tsx",
+          "line": 63,
+          "column": 9
         }
       ]
     },
@@ -4883,7 +6119,7 @@
       "refs": [
         {
           "file": "features/settings/AppLifecycleSettingsCard.tsx",
-          "line": 85,
+          "line": 96,
           "column": 25
         }
       ]
@@ -4921,8 +6157,25 @@
       "refs": [
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 325,
+          "line": 308,
           "column": 22
+        }
+      ]
+    },
+    "b7bf7e3aa93fc847": {
+      "source": "保持当前版本",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/plugins/PluginVersionKeeperPanel.tsx",
+          "line": 39,
+          "column": 18
+        },
+        {
+          "file": "features/plugins/PluginVersionKeeperPanel.tsx",
+          "line": 43,
+          "column": 16
         }
       ]
     },
@@ -4945,20 +6198,8 @@
       "refs": [
         {
           "file": "features/models/CursorSettingsPage.tsx",
-          "line": 420,
+          "line": 559,
           "column": 103
-        }
-      ]
-    },
-    "b8c9b486c83b5778": {
-      "source": "不再显示广告",
-      "kind": "text",
-      "placeholders": [],
-      "refs": [
-        {
-          "file": "shell/ads/AdMenu.tsx",
-          "line": 88,
-          "column": 24
         }
       ]
     },
@@ -4974,7 +6215,7 @@
         },
         {
           "file": "features/calls/CallTable.tsx",
-          "line": 64,
+          "line": 68,
           "column": 15
         }
       ]
@@ -5020,7 +6261,7 @@
       "refs": [
         {
           "file": "features/models/CursorModelEditor.tsx",
-          "line": 160,
+          "line": 169,
           "column": 99
         }
       ]
@@ -5047,7 +6288,7 @@
       "refs": [
         {
           "file": "features/models/CursorSettingsPage.tsx",
-          "line": 235,
+          "line": 256,
           "column": 13
         }
       ]
@@ -5079,7 +6320,7 @@
       "refs": [
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 326,
+          "line": 309,
           "column": 31
         }
       ]
@@ -5091,20 +6332,8 @@
       "refs": [
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 317,
+          "line": 300,
           "column": 40
-        }
-      ]
-    },
-    "bda62ce1d5e4ace9": {
-      "source": "可以告诉我们原因",
-      "kind": "text",
-      "placeholders": [],
-      "refs": [
-        {
-          "file": "shell/AppLayout.tsx",
-          "line": 213,
-          "column": 24
         }
       ]
     },
@@ -5115,7 +6344,7 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 112,
+          "line": 162,
           "column": 83
         }
       ]
@@ -5127,7 +6356,7 @@
       "refs": [
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 190,
+          "line": 182,
           "column": 26
         }
       ]
@@ -5139,25 +6368,13 @@
       "refs": [
         {
           "file": "features/models/CursorSettingsPage.tsx",
-          "line": 428,
+          "line": 567,
           "column": 45
         },
         {
           "file": "features/models/CursorSettingsPage.tsx",
-          "line": 431,
+          "line": 570,
           "column": 42
-        }
-      ]
-    },
-    "bede6c29569ec9f1": {
-      "source": "该设置让远程推理经 Cursor 客户端回到本机 cursor-byok，无需 SSH 隧道，也无需在远程主机安装本地 CA。工具仍在 SSH 工作区执行。",
-      "kind": "text",
-      "placeholders": [],
-      "refs": [
-        {
-          "file": "features/models/RemoteSshHelp.tsx",
-          "line": 43,
-          "column": 11
         }
       ]
     },
@@ -5194,7 +6411,7 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 278,
+          "line": 360,
           "column": 45
         }
       ]
@@ -5210,6 +6427,30 @@
           "file": "shared/ui/Pagination.tsx",
           "line": 22,
           "column": 159
+        }
+      ]
+    },
+    "c237aee5112ba3d6": {
+      "source": "MCP 调用",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/settings/AutoReviewSettingsCard.tsx",
+          "line": 190,
+          "column": 22
+        }
+      ]
+    },
+    "c23bb36006698466": {
+      "source": "系统提示词已保存，下一回合生效",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/plugins/PluginSystemPromptPanel.tsx",
+          "line": 44,
+          "column": 15
         }
       ]
     },
@@ -5230,15 +6471,15 @@
         }
       ]
     },
-    "c3de6d4a5f3b9038": {
-      "source": "选择“自定义”并填写你自部署的 cursor-tab-server 地址；服务只需兼容 Cursor 的 TAB 接口路径，原始接口路径会追加到该地址之后。",
+    "c3c3f5d9fe42c1e5": {
+      "source": "允许本机代理配置应用、接入模型，并调用桌面端使用的管理接口。",
       "kind": "text",
       "placeholders": [],
       "refs": [
         {
-          "file": "features/settings/TabPage.tsx",
-          "line": 55,
-          "column": 16
+          "file": "features/settings/AppApiSettingsCard.tsx",
+          "line": 70,
+          "column": 19
         }
       ]
     },
@@ -5249,8 +6490,32 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 100,
+          "line": 150,
           "column": 11
+        }
+      ]
+    },
+    "c5f8cc658e0ed7bf": {
+      "source": "已暂停更新",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/settings/AppLifecycleSettingsCard.tsx",
+          "line": 108,
+          "column": 24
+        }
+      ]
+    },
+    "c6af4503136c6f88": {
+      "source": "Cursor 的两个协议开关 cursor.general.disableHttp2 和 cursor.general.disableHttp1SSE 都必须保持默认 false。打开它们会让 Agent 绕过本地后端，直接报 Unknown model ID。",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/tutorial/TutorialPage.tsx",
+          "line": 31,
+          "column": 9
         }
       ]
     },
@@ -5278,6 +6543,42 @@
         }
       ]
     },
+    "c76df797dc19599f": {
+      "source": "直连把 TAB 请求原样交给 Cursor 官方服务，使用当前 Cursor 账号。FIM 自定义由本地服务接管 TAB，调用你配置的 completions 服务（默认 DeepSeek），补全内容直接显示在 Cursor 编辑器底部。",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/settings/TabPage.tsx",
+          "line": 55,
+          "column": 16
+        }
+      ]
+    },
+    "c771248e511fbf93": {
+      "source": "打开",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/plugins/PluginManagementPage.tsx",
+          "line": 306,
+          "column": 20
+        }
+      ]
+    },
+    "c7e461c8d5a90767": {
+      "source": "协议由本地服务的 GetServerConfig 决定：Cursor 自动用 HTTP/2 连接本地 Agent；只有本地监听不可用时服务端才回退到 HTTP/1.1 SSE。",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/tutorial/TutorialPage.tsx",
+          "line": 30,
+          "column": 9
+        }
+      ]
+    },
     "c7ea2c9bc43134bd": {
       "source": "编辑模型",
       "kind": "text",
@@ -5285,8 +6586,20 @@
       "refs": [
         {
           "file": "features/models/CursorSettingsPage.tsx",
-          "line": 415,
+          "line": 554,
           "column": 62
+        }
+      ]
+    },
+    "c7f1eff363ac0046": {
+      "source": "更新从本项目 GitHub Releases 获取，可在系统设置中检查更新。",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/tutorial/TutorialPage.tsx",
+          "line": 62,
+          "column": 9
         }
       ]
     },
@@ -5302,6 +6615,18 @@
         }
       ]
     },
+    "c8a23ac310e7e8cc": {
+      "source": "其他 OpenAI 兼容服务填写基础地址、模型和 Key；请求路径固定追加 /completions。",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/tutorial/TutorialPage.tsx",
+          "line": 56,
+          "column": 9
+        }
+      ]
+    },
     "c8c14507b2d37395": {
       "source": "推理强度",
       "kind": "text",
@@ -5309,12 +6634,12 @@
       "refs": [
         {
           "file": "features/models/CursorModelEditor.tsx",
-          "line": 166,
+          "line": 175,
           "column": 27
         },
         {
           "file": "features/models/CursorModelEditor.tsx",
-          "line": 166,
+          "line": 175,
           "column": 58
         }
       ]
@@ -5391,6 +6716,42 @@
         }
       ]
     },
+    "ca0cb90ec5da402d": {
+      "source": "默认路由使用的模型，也是智能路由的兜底模型。",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/models/CursorSettingsPage.tsx",
+          "line": 435,
+          "column": 23
+        }
+      ]
+    },
+    "caf9b4c94097a333": {
+      "source": "选择插件目录",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/plugins/PluginManagementPage.tsx",
+          "line": 74,
+          "column": 50
+        }
+      ]
+    },
+    "cb1cc3483d19c2f1": {
+      "source": "已恢复自动更新",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/plugins/PluginVersionKeeperPanel.tsx",
+          "line": 21,
+          "column": 37
+        }
+      ]
+    },
     "cb2f1709f983d2f4": {
       "source": "模型名称",
       "kind": "text",
@@ -5398,12 +6759,12 @@
       "refs": [
         {
           "file": "features/calls/CallTable.tsx",
-          "line": 41,
+          "line": 45,
           "column": 15
         },
         {
           "file": "features/models/CursorModelEditor.tsx",
-          "line": 159,
+          "line": 168,
           "column": 25
         },
         {
@@ -5420,8 +6781,49 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 106,
+          "line": 156,
           "column": 9
+        }
+      ]
+    },
+    "cbe4770f663dc70e": {
+      "source": "压缩阈值必须是 50–99 之间的整数",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/settings/SettingsPage.tsx",
+          "line": 151,
+          "column": 25
+        }
+      ]
+    },
+    "ce4bfdedd6007cfa": {
+      "source": "Auto-review 审查设置",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/settings/AutoReviewSettingsCard.tsx",
+          "line": 158,
+          "column": 24
+        }
+      ]
+    },
+    "ce9f943b21d2beea": {
+      "source": "新建路由组",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/aliases/AliasesPage.tsx",
+          "line": 128,
+          "column": 12
+        },
+        {
+          "file": "features/aliases/AliasesPage.tsx",
+          "line": 174,
+          "column": 41
         }
       ]
     },
@@ -5449,12 +6851,12 @@
       "refs": [
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 178,
+          "line": 170,
           "column": 22
         },
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 184,
+          "line": 176,
           "column": 20
         }
       ]
@@ -5466,7 +6868,7 @@
       "refs": [
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 245,
+          "line": 237,
           "column": 21
         }
       ]
@@ -5478,7 +6880,7 @@
       "refs": [
         {
           "file": "features/models/CursorSettingsPage.tsx",
-          "line": 397,
+          "line": 536,
           "column": 127
         }
       ]
@@ -5495,6 +6897,18 @@
         }
       ]
     },
+    "d10a2feb664c8f1a": {
+      "source": "ghproxy.net 镜像",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/settings/AppLifecycleSettingsCard.tsx",
+          "line": 25,
+          "column": 30
+        }
+      ]
+    },
     "d1251cd752d4ec25": {
       "source": "留空时使用 adaptive thinking。",
       "kind": "text",
@@ -5502,7 +6916,7 @@
       "refs": [
         {
           "file": "features/models/CursorModelEditor.tsx",
-          "line": 170,
+          "line": 179,
           "column": 50
         }
       ]
@@ -5516,6 +6930,30 @@
           "file": "features/settings/SettingsPage.tsx",
           "line": 134,
           "column": 7
+        }
+      ]
+    },
+    "d1aaf13026e0a905": {
+      "source": "跟随当前运行的模型",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/settings/AutoReviewSettingsCard.tsx",
+          "line": 143,
+          "column": 8
+        }
+      ]
+    },
+    "d28fe9cce4589b35": {
+      "source": "火山方舟 Coding Plan（ark-code-latest 路由多款代码模型）",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "shared/utils/modelPresets.ts",
+          "line": 114,
+          "column": 14
         }
       ]
     },
@@ -5543,20 +6981,8 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 188,
+          "line": 248,
           "column": 20
-        }
-      ]
-    },
-    "d34335433395cd3a": {
-      "source": "登录系统后自动启动 Cursor BYOK。",
-      "kind": "text",
-      "placeholders": [],
-      "refs": [
-        {
-          "file": "features/settings/AppLifecycleSettingsCard.tsx",
-          "line": 116,
-          "column": 17
         }
       ]
     },
@@ -5567,12 +6993,12 @@
       "refs": [
         {
           "file": "features/models/CursorModelEditor.tsx",
-          "line": 154,
+          "line": 163,
           "column": 70
         },
         {
           "file": "features/models/CursorSettingsPage.tsx",
-          "line": 428,
+          "line": 567,
           "column": 27
         }
       ]
@@ -5584,13 +7010,37 @@
       "refs": [
         {
           "file": "features/models/CursorSettingsPage.tsx",
-          "line": 415,
+          "line": 554,
           "column": 675
         },
         {
           "file": "shared/ui/Modal.tsx",
           "line": 100,
           "column": 153
+        }
+      ]
+    },
+    "d40821898f2f36ef": {
+      "source": "完全退出程序后删除该目录即可清空全部数据；删除可执行文件即完成卸载。",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/tutorial/TutorialPage.tsx",
+          "line": 70,
+          "column": 9
+        }
+      ]
+    },
+    "d44e9b3d3b31d37b": {
+      "source": "名称",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/aliases/AliasesPage.tsx",
+          "line": 182,
+          "column": 29
         }
       ]
     },
@@ -5603,6 +7053,18 @@
           "file": "shared/ui/FormControls.tsx",
           "line": 15,
           "column": 95
+        }
+      ]
+    },
+    "d579543c7fdbbc35": {
+      "source": "按提示输入系统密码，等待证书安装完成。",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/tutorial/TutorialPage.tsx",
+          "line": 21,
+          "column": 9
         }
       ]
     },
@@ -5637,17 +7099,17 @@
       "refs": [
         {
           "file": "features/models/CursorModelEditor.tsx",
-          "line": 163,
-          "column": 121
+          "line": 172,
+          "column": 151
         },
         {
           "file": "features/models/CursorModelEditor.tsx",
-          "line": 165,
+          "line": 174,
           "column": 122
         },
         {
           "file": "features/models/CursorModelEditor.tsx",
-          "line": 168,
+          "line": 177,
           "column": 122
         }
       ]
@@ -5659,7 +7121,7 @@
       "refs": [
         {
           "file": "features/models/CursorModelEditor.tsx",
-          "line": 170,
+          "line": 179,
           "column": 137
         }
       ]
@@ -5671,7 +7133,7 @@
       "refs": [
         {
           "file": "features/models/CursorSettingsPage.tsx",
-          "line": 413,
+          "line": 552,
           "column": 11
         }
       ]
@@ -5685,8 +7147,20 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 302,
+          "line": 384,
           "column": 44
+        }
+      ]
+    },
+    "d7bf9279da4e5925": {
+      "source": "调用时设置请求头 X-Api-Key，值为上方密钥。",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/settings/AppApiSettingsCard.tsx",
+          "line": 61,
+          "column": 7
         }
       ]
     },
@@ -5697,8 +7171,20 @@
       "refs": [
         {
           "file": "features/models/CursorSettingsPage.tsx",
-          "line": 425,
+          "line": 564,
           "column": 27
+        }
+      ]
+    },
+    "d83a494d6bd66b5e": {
+      "source": "（缺失）",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/aliases/AliasesPage.tsx",
+          "line": 152,
+          "column": 116
         }
       ]
     },
@@ -5723,7 +7209,7 @@
       "refs": [
         {
           "file": "shell/AppLayout.tsx",
-          "line": 166,
+          "line": 46,
           "column": 54
         }
       ]
@@ -5740,6 +7226,18 @@
         }
       ]
     },
+    "d941416938321163": {
+      "source": "智能路由：为模型标注快速、均衡、推理档位，服务端按问题复杂度选择对应档位。",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/tutorial/TutorialPage.tsx",
+          "line": 47,
+          "column": 9
+        }
+      ]
+    },
     "da521d1c1cbd36af": {
       "source": "需要授权安装证书",
       "kind": "text",
@@ -5747,7 +7245,7 @@
       "refs": [
         {
           "file": "features/models/CursorSettingsPage.tsx",
-          "line": 421,
+          "line": 560,
           "column": 47
         }
       ]
@@ -5764,19 +7262,53 @@
         }
       ]
     },
+    "dac6ae295cbec503": {
+      "source": "开启应用控制 API",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/settings/AppApiSettingsCard.tsx",
+          "line": 69,
+          "column": 20
+        },
+        {
+          "file": "features/settings/AppApiSettingsCard.tsx",
+          "line": 72,
+          "column": 24
+        }
+      ]
+    },
+    "dae31933490472c3": {
+      "source": "应用控制 API 设置已保存",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/settings/AppApiSettingsCard.tsx",
+          "line": 37,
+          "column": 15
+        }
+      ]
+    },
     "daede9881787abe7": {
       "source": "备注",
       "kind": "text",
       "placeholders": [],
       "refs": [
         {
+          "file": "features/aliases/AliasesPage.tsx",
+          "line": 185,
+          "column": 29
+        },
+        {
           "file": "features/models/CursorModelEditor.tsx",
-          "line": 116,
+          "line": 125,
           "column": 88
         },
         {
           "file": "features/models/CursorModelEditor.tsx",
-          "line": 161,
+          "line": 170,
           "column": 54
         }
       ]
@@ -5798,15 +7330,51 @@
         }
       ]
     },
+    "db945cfe9f9f8ffe": {
+      "source": "快速",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/models/CursorSettingsPage.tsx",
+          "line": 486,
+          "column": 47
+        }
+      ]
+    },
     "dbd3596e4a86f3c2": {
       "source": "配置模型",
       "kind": "text",
       "placeholders": [],
       "refs": [
         {
-          "file": "features/models/LegacyModelImport.tsx",
-          "line": 69,
-          "column": 56
+          "file": "features/tutorial/TutorialPage.tsx",
+          "line": 36,
+          "column": 24
+        }
+      ]
+    },
+    "dd7f752cbd2aa41e": {
+      "source": "更新已暂停：不会自动检查更新，也无法手动检查。",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/settings/AppLifecycleSettingsCard.tsx",
+          "line": 197,
+          "column": 13
+        }
+      ]
+    },
+    "ddb4998653c3c560": {
+      "source": "成员模型",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/aliases/AliasesPage.tsx",
+          "line": 199,
+          "column": 32
         }
       ]
     },
@@ -5829,8 +7397,8 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 216,
-          "column": 25
+          "line": 276,
+          "column": 48
         }
       ]
     },
@@ -5870,18 +7438,6 @@
         }
       ]
     },
-    "df1baa9f706d970b": {
-      "source": "将新增",
-      "kind": "text",
-      "placeholders": [],
-      "refs": [
-        {
-          "file": "features/models/LegacyModelImport.tsx",
-          "line": 70,
-          "column": 61
-        }
-      ]
-    },
     "df3d58c7d84b85f2": {
       "source": "设置",
       "kind": "text",
@@ -5894,13 +7450,25 @@
         },
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 361,
+          "line": 344,
           "column": 30
         },
         {
           "file": "shell/AppLayout.tsx",
-          "line": 68,
+          "line": 36,
           "column": 29
+        }
+      ]
+    },
+    "df644d7e9a3373a9": {
+      "source": "直连与 FIM 自定义",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/settings/TabPage.tsx",
+          "line": 53,
+          "column": 22
         }
       ]
     },
@@ -5930,11 +7498,6 @@
           "file": "features/settings/ProxySettingsCard.tsx",
           "line": 72,
           "column": 121
-        },
-        {
-          "file": "features/settings/SystemPromptSettingsCard.tsx",
-          "line": 62,
-          "column": 42
         }
       ]
     },
@@ -5962,6 +7525,18 @@
         }
       ]
     },
+    "e06341503fc47296": {
+      "source": "CA 未安装或被系统更新移除时，Cursor 的推理请求会直连官方，表现为「Unknown model ID」或 Auto 使用官方额度。",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/tutorial/TutorialPage.tsx",
+          "line": 25,
+          "column": 35
+        }
+      ]
+    },
     "e0fae77446a389a3": {
       "source": "速度：{speed} tokens/s",
       "kind": "template",
@@ -5973,18 +7548,6 @@
           "file": "features/models/CursorModelTestResult.tsx",
           "line": 34,
           "column": 7
-        }
-      ]
-    },
-    "e1295adecbb77755": {
-      "source": "关闭广告",
-      "kind": "text",
-      "placeholders": [],
-      "refs": [
-        {
-          "file": "shell/ads/FloatingAd.tsx",
-          "line": 64,
-          "column": 66
         }
       ]
     },
@@ -6019,7 +7582,7 @@
       "refs": [
         {
           "file": "features/models/CursorSettingsPage.tsx",
-          "line": 255,
+          "line": 276,
           "column": 26
         }
       ]
@@ -6033,6 +7596,18 @@
           "file": "features/home/charts/DailyTokenUsageChart.tsx",
           "line": 135,
           "column": 15
+        }
+      ]
+    },
+    "e1fbe3f163401256": {
+      "source": "模型配置、调用记录和会话数据全部保存在 grok-build-db 目录。",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/tutorial/TutorialPage.tsx",
+          "line": 69,
+          "column": 9
         }
       ]
     },
@@ -6081,7 +7656,7 @@
       "refs": [
         {
           "file": "shell/AppLayout.tsx",
-          "line": 65,
+          "line": 32,
           "column": 44
         }
       ]
@@ -6100,18 +7675,6 @@
           "file": "features/settings/CommitSettingsCard.tsx",
           "line": 197,
           "column": 24
-        }
-      ]
-    },
-    "e30d16326627a168": {
-      "source": "Auto 与默认模型入口使用的模型。",
-      "kind": "text",
-      "placeholders": [],
-      "refs": [
-        {
-          "file": "features/models/CursorSettingsPage.tsx",
-          "line": 344,
-          "column": 21
         }
       ]
     },
@@ -6134,7 +7697,7 @@
       "refs": [
         {
           "file": "features/models/CursorModelEditor.tsx",
-          "line": 154,
+          "line": 163,
           "column": 54
         }
       ]
@@ -6148,6 +7711,18 @@
           "file": "features/home/overview/OverviewTimeRangeFilter.tsx",
           "line": 36,
           "column": 36
+        }
+      ]
+    },
+    "e53e5b856be1010d": {
+      "source": "生成密钥",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/settings/AppApiSettingsCard.tsx",
+          "line": 97,
+          "column": 83
         }
       ]
     },
@@ -6192,6 +7767,18 @@
         }
       ]
     },
+    "e75e8b4e5c971227": {
+      "source": "下移",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/aliases/AliasesPage.tsx",
+          "line": 210,
+          "column": 73
+        }
+      ]
+    },
     "e77e3d58b0dcffaa": {
       "source": "耗时",
       "kind": "text",
@@ -6204,7 +7791,7 @@
         },
         {
           "file": "features/calls/CallTable.tsx",
-          "line": 82,
+          "line": 86,
           "column": 15
         }
       ]
@@ -6216,12 +7803,12 @@
       "refs": [
         {
           "file": "features/models/CursorModelEditor.tsx",
-          "line": 147,
+          "line": 156,
           "column": 25
         },
         {
           "file": "features/models/CursorModelEditor.tsx",
-          "line": 147,
+          "line": 156,
           "column": 55
         }
       ]
@@ -6238,15 +7825,17 @@
         }
       ]
     },
-    "e8b1268c1e3610f2": {
-      "source": "已存在",
-      "kind": "text",
-      "placeholders": [],
+    "e884f534727aa4f5": {
+      "source": "Grok Build 助手 v{version}",
+      "kind": "template",
+      "placeholders": [
+        "version"
+      ],
       "refs": [
         {
-          "file": "features/models/LegacyModelImport.tsx",
-          "line": 71,
-          "column": 66
+          "file": "shell/AppHeader.tsx",
+          "line": 34,
+          "column": 18
         }
       ]
     },
@@ -6269,7 +7858,7 @@
       "refs": [
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 175,
+          "line": 167,
           "column": 26
         }
       ]
@@ -6293,7 +7882,7 @@
       "refs": [
         {
           "file": "features/models/CursorSettingsPage.tsx",
-          "line": 425,
+          "line": 564,
           "column": 44
         }
       ]
@@ -6305,7 +7894,7 @@
       "refs": [
         {
           "file": "features/models/CursorSettingsPage.tsx",
-          "line": 421,
+          "line": 560,
           "column": 77
         }
       ]
@@ -6317,20 +7906,32 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 240,
-          "column": 20
+          "line": 320,
+          "column": 24
         }
       ]
     },
-    "ec1460cb4f1fa2a2": {
-      "source": "自部署说明",
+    "eba93443ea99f0a0": {
+      "source": "连接 SSH 主机，在 Agent 设置中选择 Remote [SSH: 主机]，打开该主机的远程设置 JSON。每个 SSH 主机需单独设置。",
       "kind": "text",
       "placeholders": [],
       "refs": [
         {
-          "file": "features/settings/TabPage.tsx",
-          "line": 50,
-          "column": 26
+          "file": "features/models/RemoteSshHelp.tsx",
+          "line": 26,
+          "column": 14
+        }
+      ]
+    },
+    "ec8b631448ed6030": {
+      "source": "报告已复制",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/diagnostics/DiagnosticsPage.tsx",
+          "line": 67,
+          "column": 15
         }
       ]
     },
@@ -6348,6 +7949,23 @@
         }
       ]
     },
+    "ecca2a5bcc3194b9": {
+      "source": "路由方式",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/models/CursorSettingsPage.tsx",
+          "line": 449,
+          "column": 24
+        },
+        {
+          "file": "features/models/CursorSettingsPage.tsx",
+          "line": 452,
+          "column": 76
+        }
+      ]
+    },
     "ed31fbb483ee1b0a": {
       "source": "操作",
       "kind": "text",
@@ -6355,13 +7973,27 @@
       "refs": [
         {
           "file": "features/calls/CallTable.tsx",
-          "line": 183,
+          "line": 187,
           "column": 15
         },
         {
           "file": "features/models/CursorSettingsPage.tsx",
-          "line": 388,
+          "line": 527,
           "column": 98
+        }
+      ]
+    },
+    "eda07856061008cc": {
+      "source": "Cursor 用户设置：{path}",
+      "kind": "template",
+      "placeholders": [
+        "path"
+      ],
+      "refs": [
+        {
+          "file": "features/plugins/PluginVersionKeeperPanel.tsx",
+          "line": 52,
+          "column": 63
         }
       ]
     },
@@ -6372,7 +8004,7 @@
       "refs": [
         {
           "file": "features/models/CursorSettingsPage.tsx",
-          "line": 420,
+          "line": 559,
           "column": 53
         }
       ]
@@ -6389,6 +8021,18 @@
         }
       ]
     },
+    "ee2a01b4e7baa3e0": {
+      "source": "默认 FIM 为 DeepSeek：地址 https://api.deepseek.com/beta，模型 deepseek-flash，填入你自己的 API Key。",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/tutorial/TutorialPage.tsx",
+          "line": 55,
+          "column": 9
+        }
+      ]
+    },
     "ee6b89a6a740a4c4": {
       "source": "端口被占用时会自动选择新的随机端口并保存。修改后需要重启软件才会生效。",
       "kind": "text",
@@ -6396,7 +8040,7 @@
       "refs": [
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 264,
+          "line": 256,
           "column": 16
         }
       ]
@@ -6432,6 +8076,18 @@
         }
       ]
     },
+    "f29104bf527ab132": {
+      "source": "当前 grok-build 版本",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/plugins/PluginVersionKeeperPanel.tsx",
+          "line": 31,
+          "column": 14
+        }
+      ]
+    },
     "f4694c46b1e19602": {
       "source": "最终请求类型",
       "kind": "text",
@@ -6456,6 +8112,18 @@
         }
       ]
     },
+    "f4a7a25ae769b425": {
+      "source": "运行失败和被忽略的错误会自动记录在这里。",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/diagnostics/DiagnosticsPage.tsx",
+          "line": 76,
+          "column": 29
+        }
+      ]
+    },
     "f4dcb6a3ceb32247": {
       "source": "第 {page} / {count} 页",
       "kind": "template",
@@ -6476,6 +8144,16 @@
       "kind": "text",
       "placeholders": [],
       "refs": [
+        {
+          "file": "features/aliases/AliasesPage.tsx",
+          "line": 189,
+          "column": 20
+        },
+        {
+          "file": "features/aliases/AliasesPage.tsx",
+          "line": 190,
+          "column": 52
+        },
         {
           "file": "features/plugins/PluginResourcePanels.tsx",
           "line": 312,
@@ -6526,8 +8204,20 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 178,
+          "line": 238,
           "column": 32
+        }
+      ]
+    },
+    "f74ffaa55fc4f7ae": {
+      "source": "留空时使用当前对话正在运行的模型进行审查。",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/settings/AutoReviewSettingsCard.tsx",
+          "line": 200,
+          "column": 85
         }
       ]
     },
@@ -6538,12 +8228,12 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 65,
+          "line": 108,
           "column": 14
         },
         {
           "file": "shell/AppLayout.tsx",
-          "line": 70,
+          "line": 39,
           "column": 46
         }
       ]
@@ -6557,7 +8247,7 @@
       "refs": [
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 292,
+          "line": 274,
           "column": 21
         }
       ]
@@ -6574,6 +8264,40 @@
         }
       ]
     },
+    "f803b5b273074e6d": {
+      "source": "FIM 模型",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/settings/TabSettingsCard.tsx",
+          "line": 87,
+          "column": 24
+        },
+        {
+          "file": "features/settings/TabSettingsCard.tsx",
+          "line": 93,
+          "column": 27
+        },
+        {
+          "file": "features/settings/TabSettingsCard.tsx",
+          "line": 139,
+          "column": 22
+        }
+      ]
+    },
+    "f853a70b120418be": {
+      "source": "上移",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/aliases/AliasesPage.tsx",
+          "line": 207,
+          "column": 73
+        }
+      ]
+    },
     "f85537d1fd2ef6f6": {
       "source": "自定义概览筛选",
       "kind": "text",
@@ -6583,6 +8307,18 @@
           "file": "features/home/overview/OverviewTimeRangeFilter.tsx",
           "line": 102,
           "column": 19
+        }
+      ]
+    },
+    "f8931b2cca95f5df": {
+      "source": "gh-proxy.com 镜像",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/settings/AppLifecycleSettingsCard.tsx",
+          "line": 26,
+          "column": 35
         }
       ]
     },
@@ -6636,6 +8372,18 @@
         }
       ]
     },
+    "f9c5f143fa5e7ad0": {
+      "source": "开启本地接管Agent",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/models/CursorSettingsPage.tsx",
+          "line": 58,
+          "column": 62
+        }
+      ]
+    },
     "fa5b4b8a751c7d1b": {
       "source": "Cursor 使用的本地代理端口；填写 0 时启动时随机选择。",
       "kind": "text",
@@ -6643,7 +8391,7 @@
       "refs": [
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 232,
+          "line": 224,
           "column": 21
         }
       ]
@@ -6655,7 +8403,7 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 82,
+          "line": 130,
           "column": 20
         },
         {
@@ -6672,7 +8420,7 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 287,
+          "line": 369,
           "column": 23
         }
       ]
@@ -6684,13 +8432,25 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 112,
+          "line": 162,
           "column": 19
         },
         {
           "file": "features/settings/AppLifecycleSettingsCard.tsx",
-          "line": 162,
+          "line": 222,
           "column": 25
+        }
+      ]
+    },
+    "fb556a8381844945": {
+      "source": "当前 Cursor 版本无需修复。",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/models/CursorSettingsPage.tsx",
+          "line": 397,
+          "column": 21
         }
       ]
     },
@@ -6713,12 +8473,12 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 96,
+          "line": 146,
           "column": 7
         },
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 309,
+          "line": 391,
           "column": 29
         }
       ]
@@ -6745,7 +8505,7 @@
       "refs": [
         {
           "file": "features/models/CursorSettingsPage.tsx",
-          "line": 406,
+          "line": 545,
           "column": 21
         }
       ]
@@ -6793,20 +8553,8 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 178,
+          "line": 238,
           "column": 45
-        }
-      ]
-    },
-    "fd883e6e75de13c9": {
-      "source": "开启本地接管Cursor",
-      "kind": "text",
-      "placeholders": [],
-      "refs": [
-        {
-          "file": "features/models/CursorSettingsPage.tsx",
-          "line": 55,
-          "column": 63
         }
       ]
     },
@@ -6819,6 +8567,30 @@
           "file": "shared/ui/ModelSelect.tsx",
           "line": 194,
           "column": 49
+        }
+      ]
+    },
+    "fdee92ae52514def": {
+      "source": "Cursor 3.32 需要本地路由修复",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/models/CursorSettingsPage.tsx",
+          "line": 388,
+          "column": 19
+        }
+      ]
+    },
+    "fe31cf775ecdeb89": {
+      "source": "需要停止自动更新时打开「暂停更新」，或运行 grok-build --updates-paused；恢复使用 --updates-resume。",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/tutorial/TutorialPage.tsx",
+          "line": 64,
+          "column": 9
         }
       ]
     },
@@ -6846,6 +8618,23 @@
         }
       ]
     },
+    "fec45092945f8790": {
+      "source": "使用教程",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/tutorial/TutorialPage.tsx",
+          "line": 75,
+          "column": 30
+        },
+        {
+          "file": "shell/AppLayout.tsx",
+          "line": 38,
+          "column": 47
+        }
+      ]
+    },
     "fec7210590309465": {
       "source": "清理全部统计数据",
       "kind": "text",
@@ -6853,7 +8642,7 @@
       "refs": [
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 352,
+          "line": 335,
           "column": 38
         }
       ]
@@ -6863,6 +8652,21 @@
       "kind": "text",
       "placeholders": [],
       "refs": [
+        {
+          "file": "features/plugins/PluginSystemPromptPanel.tsx",
+          "line": 69,
+          "column": 19
+        },
+        {
+          "file": "features/settings/AppApiSettingsCard.tsx",
+          "line": 64,
+          "column": 15
+        },
+        {
+          "file": "features/settings/AutoReviewSettingsCard.tsx",
+          "line": 148,
+          "column": 24
+        },
         {
           "file": "features/settings/CommitSettingsCard.tsx",
           "line": 169,
@@ -6885,17 +8689,17 @@
         },
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 193,
+          "line": 185,
           "column": 136
         },
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 223,
+          "line": 215,
           "column": 121
         },
         {
           "file": "features/settings/TabSettingsCard.tsx",
-          "line": 37,
+          "line": 33,
           "column": 91
         }
       ]
@@ -6924,12 +8728,12 @@
         },
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 244,
+          "line": 236,
           "column": 22
         },
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 259,
+          "line": 251,
           "column": 58
         }
       ]

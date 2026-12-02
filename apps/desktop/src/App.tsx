@@ -5,13 +5,16 @@ import { MessageProvider } from "./shared/ui/MessageProvider";
 import { useMessage } from "./shared/ui/message";
 import { AppFrame } from "./shell/AppFrame";
 import { AppLayout } from "./shell/AppLayout";
+import { AliasesPage } from "./features/aliases/AliasesPage";
 import { CallsPage } from "./features/calls/CallsPage";
 import { CallDetailsPage } from "./features/calls/CallDetailsPage";
+import { DiagnosticsPage } from "./features/diagnostics/DiagnosticsPage";
 import { CursorSettingsPage } from "./features/models/CursorSettingsPage";
 import { HomePage } from "./features/home/HomePage";
 import { PluginManagementPage } from "./features/plugins/PluginManagementPage";
 import { SettingsPage } from "./features/settings/SettingsPage";
 import { TabPage } from "./features/settings/TabPage";
+import { TutorialPage } from "./features/tutorial/TutorialPage";
 import { useAppStore } from "./shared/store/appStore";
 import { updateStore } from "./shared/store/updateStore";
 
@@ -27,10 +30,13 @@ export function App() {
             <Route element={<AppLayout />}>
               <Route index element={<HomePage />} />
               <Route path="calls" element={<CallsPage />} />
+              <Route path="aliases" element={<AliasesPage />} />
               <Route path="harness/cursor" element={<CursorSettingsPage />} />
               <Route path="plugins" element={<PluginManagementPage />} />
               <Route path="settings" element={<SettingsPage />} />
+              <Route path="diagnostics" element={<DiagnosticsPage />} />
               <Route path="tab" element={<TabPage />} />
+              <Route path="tutorial" element={<TutorialPage />} />
             </Route>
             <Route path="*" element={<Navigate to="/" replace />} />
           </Route>

@@ -26,3 +26,57 @@ pub async fn set_enabled(
         service.cursor_harness().set_enabled(input.enabled).await?,
     ))
 }
+
+pub async fn sync_model_cache(State(service): State<ControlService>) -> Result<Json<()>> {
+    service.sync_cursor_model_cache().await?;
+    Ok(Json(()))
+}
+
+pub async fn restart_cursor(
+    State(service): State<ControlService>,
+) -> Result<Json<CursorHarnessStatus>> {
+    service.cursor_harness().restart_cursor().await?;
+    Ok(Json(service.cursor_harness().status().await?))
+}
+
+pub async fn cursor_patch_status() -> Json<crate::local_app::cursor_patch::CursorPatchStatus> {
+    Json(crate::local_app::cursor_patch::status())
+}
+
+pub async fn apply_cursor_patch() -> Result<Json<crate::local_app::cursor_patch::CursorPatchStatus>>
+{
+    let status = tokio::task::spawn_blocking(crate::local_app::cursor_patch::apply_elevated)
+        .await
+        .map_err(|error| crate::Error::Config(format!("cursor patch task failed: {error}")))??;
+    Ok(Json(status))
+}
+
+pub async fn remove_cursor_patch() -> Result<Json<crate::local_app::cursor_patch::CursorPatchStatus>>
+{
+    let status = tokio::task::spawn_blocking(crate::local_app::cursor_patch::unpatch_elevated)
+        .await
+        .map_err(|error| crate::Error::Config(format!("cursor patch task failed: {error}")))??;
+    Ok(Json(status))
+}
+
+pub async fn version_keeper_status() -> Json<crate::local_app::version_keeper::VersionKeeperStatus>
+{
+    Json(crate::local_app::version_keeper::status())
+}
+
+#[derive(serde::Deserialize)]
+pub struct VersionKeeperInput {
+    pub held: bool,
+}
+
+pub async fn set_version_keeper(
+    Json(input): Json<VersionKeeperInput>,
+) -> Result<Json<crate::local_app::version_keeper::VersionKeeperStatus>> {
+    let status =
+        tokio::task::spawn_blocking(move || crate::local_app::version_keeper::set_held(input.held))
+            .await
+            .map_err(|error| {
+                crate::Error::Config(format!("version keeper task failed: {error}"))
+            })??;
+    Ok(Json(status))
+}

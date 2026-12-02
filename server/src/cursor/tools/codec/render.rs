@@ -225,7 +225,10 @@ pub fn tool_placeholder(name: &str, call_id: &str) -> Result<pb::ToolCall> {
         "creategoal" => Tool::CreateGoalToolCall(pb::CreateGoalToolCall::default()),
         "updategoal" => Tool::UpdateGoalToolCall(pb::UpdateGoalToolCall::default()),
         "websearch" => Tool::WebSearchToolCall(pb::WebSearchToolCall::default()),
-        "task" => Tool::TaskToolCall(pb::TaskToolCall::default()),
+        "task" | "createagent" | "sendmessagetoagent" => {
+            Tool::TaskToolCall(pb::TaskToolCall::default())
+        }
+        "await" => Tool::AwaitToolCall(pb::AwaitToolCall::default()),
         "fetchmcpresource" => Tool::ReadMcpResourceToolCall(pb::ReadMcpResourceToolCall::default()),
         "askquestion" => Tool::AskQuestionToolCall(pb::AskQuestionToolCall::default()),
         "webfetch" => Tool::WebFetchToolCall(pb::WebFetchToolCall::default()),
@@ -450,13 +453,23 @@ pub fn render_tool_call(call: &ToolCall, completed: bool) -> Result<pb::ToolCall
             })
         }
         Some(pb::tool_call::Tool::TaskToolCall(tool)) => {
+            let statement = normalized(&call.name);
+            let description = if statement == "createagent" {
+                aliased(&["title", "description"])
+            } else if statement == "sendmessagetoagent" {
+                optional("agent_id").unwrap_or_default()
+            } else {
+                string("description")
+            };
             tool.args = Some(pb::TaskArgs {
-                description: string("description"),
+                description,
                 prompt: string("prompt"),
-                subagent_type: Some(subagent_type(&string("subagent_type"))),
+                subagent_type: Some(subagent_type(
+                    &optional("subagent_type").unwrap_or_default(),
+                )),
                 model: optional("model"),
                 resume: optional("resume"),
-                agent_id: None,
+                agent_id: optional("agent_id"),
                 attachments: call
                     .arguments
                     .get("file_attachments")
@@ -467,9 +480,29 @@ pub fn render_tool_call(call: &ToolCall, completed: bool) -> Result<pb::ToolCall
                     .map(str::to_string)
                     .collect(),
                 mode: 0,
-                responding_to_message_ids: Vec::new(),
+                responding_to_message_ids: call
+                    .arguments
+                    .get("responding_to_message_ids")
+                    .and_then(Value::as_array)
+                    .into_iter()
+                    .flatten()
+                    .filter_map(Value::as_str)
+                    .map(str::to_string)
+                    .collect(),
                 environment: execution_environment(optional("environment").as_deref()),
                 machine: None,
+            })
+        }
+        Some(pb::tool_call::Tool::AwaitToolCall(tool)) => {
+            tool.args = Some(pb::AwaitArgs {
+                task_id: aliased(&["task_id", "taskId", "agent_id", "agentId"]),
+                block_until_ms: call
+                    .arguments
+                    .get("block_until_ms")
+                    .or_else(|| call.arguments.get("blockUntilMs"))
+                    .and_then(Value::as_u64)
+                    .map(|value| value.min(u32::MAX as u64) as u32),
+                regex: optional("regex"),
             })
         }
         Some(pb::tool_call::Tool::ReadMcpResourceToolCall(tool)) => {

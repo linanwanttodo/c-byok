@@ -22,7 +22,7 @@ use crate::{
     },
     network::NetworkClients,
     provider::{FinishReason, ModelEvent, Provider, ProviderStream},
-    store::Store,
+    store::{AutoRoutingMode, AutoRoutingSettings, ModelTier, ModelTierTag, Store},
 };
 use axum::{
     body::{Body, Bytes},
@@ -35,6 +35,93 @@ use futures_util::{stream, StreamExt};
 use prost::Message;
 use tokio_util::sync::CancellationToken;
 use tower::ServiceExt;
+
+fn auto_agent_message(requested: &str) -> agent::AgentClientMessage {
+    agent::AgentClientMessage {
+        message: Some(agent::agent_client_message::Message::RunRequest(
+            agent::AgentRunRequest {
+                requested_model: Some(agent::RequestedModel {
+                    model_id: requested.into(),
+                    ..Default::default()
+                }),
+                ..Default::default()
+            },
+        )),
+    }
+}
+
+fn auto_settings(mode: AutoRoutingMode, tiers: &[(&str, ModelTier)]) -> AutoRoutingSettings {
+    AutoRoutingSettings {
+        auto_uses_custom: true,
+        mode,
+        model_tiers: tiers
+            .iter()
+            .map(|(model_id, tier)| ModelTierTag {
+                model_id: (*model_id).into(),
+                tier: *tier,
+            })
+            .collect(),
+    }
+}
+
+fn named_model_input(name: &str, sort_order: i64) -> ModelConfigInput {
+    let mut input = model_input();
+    input.sort_order = sort_order;
+    input.display_name = name.into();
+    input.tooltip_data = name.into();
+    input.model_id = name.to_ascii_lowercase();
+    input
+}
+
+#[tokio::test]
+async fn bidi_auto_resolves_before_locality_check() {
+    let (_directory, store) = temp_store().await;
+    let models = vec![
+        store.create_model(&named_model_input("Default", 1)).await.unwrap(),
+        store.create_model(&named_model_input("Fast", 2)).await.unwrap(),
+    ];
+    store
+        .set_auto_routing_settings(auto_settings(AutoRoutingMode::Smart, &[
+            (models[1].model_hash.as_str(), ModelTier::Fast),
+        ]))
+        .await
+        .unwrap();
+    store
+        .set_default_model_id(Some(models[0].model_hash.as_str()))
+        .await
+        .unwrap();
+    let mut message = auto_agent_message("auto");
+    let resolved = crate::api::cursor::handlers::resolve_agent_intent(&store, None, &message)
+        .await
+        .unwrap()
+        .expect("Auto should resolve locally");
+    assert_eq!(resolved, models[1].model_hash);
+    crate::api::cursor::handlers::rewrite_agent_run_model(&mut message, "auto", &resolved);
+    let Some(agent::agent_client_message::Message::RunRequest(request)) = message.message.as_ref()
+    else {
+        panic!("expected run request");
+    };
+    assert_eq!(
+        request.requested_model.as_ref().unwrap().model_id,
+        models[1].model_hash
+    );
+    assert!(crate::api::cursor::handlers::is_local_model(&store, &resolved).await.unwrap());
+    assert!(!crate::api::cursor::handlers::is_local_model(&store, "auto").await.unwrap());
+}
+
+#[tokio::test]
+async fn malformed_custom_auto_does_not_fail_open_upstream() {
+    let (_directory, store) = temp_store().await;
+    store
+        .set_auto_routing_settings(auto_settings(AutoRoutingMode::Default, &[]))
+        .await
+        .unwrap();
+    store.set_default_model_id(None).await.unwrap();
+    let message = auto_agent_message("auto");
+    assert!(crate::api::cursor::handlers::resolve_agent_intent(&store, None, &message)
+        .await
+        .is_err());
+}
 
 #[tokio::test]
 async fn client_loop_receives_ready_text_tool_call_and_completion() {
@@ -955,3 +1042,4 @@ fn model_input() -> ModelConfigInput {
         thinking_budget_tokens: None,
     }
 }
+

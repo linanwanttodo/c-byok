@@ -1,24 +1,38 @@
 import { useEffect, useRef, useState } from "react";
 import { api, pluginText, type PluginDescriptor, type PluginImportFile, type PluginRuntimePhase, type PluginRuntimeStatus } from "../../shared/api";
 import { useI18n } from "../../i18n/store";
+import { PageActions } from "../../shell/PageActions";
 import { PageContent } from "../../shell/layout/PageContent";
 import { appStore, useAppStore } from "../../shared/store/appStore";
 import { ActionMenu, type ActionMenuItem } from "../../shared/ui/ActionMenu";
 import { Button } from "../../shared/ui/Button";
 import { Card } from "../../shared/ui/Card";
+import controls from "../../shared/ui/Controls.module.scss";
+import { Icon } from "../../shared/ui/Icon";
+import { addIcon } from "../../shared/ui/icons";
 import { Modal } from "../../shared/ui/Modal";
 import { useMessage } from "../../shared/ui/message";
+import { TooltipTrigger } from "../../shared/ui/TooltipTrigger";
 import { TruncatedButton } from "../../shared/ui/TruncatedButton";
 import { PluginAddPanel, PluginSettingsPanel } from "./PluginResourcePanels";
+import { SystemPromptPluginPanel } from "./PluginSystemPromptPanel";
+import { PluginVersionKeeperPanel } from "./PluginVersionKeeperPanel";
 import styles from "./PluginManagementPage.module.scss";
+
+const SYSTEM_PROMPT_PLUGIN_ID = "system-prompt";
+const VERSION_KEEPER_PLUGIN_ID = "version-keeper";
+type PluginPanelMode = "add" | "settings" | "prompt" | "version";
 
 export function PluginManagementPage() {
   const { pluginRuntime, plugins } = useAppStore();
   const [progressOpen, setProgressOpen] = useState(false);
   const [starting, setStarting] = useState(false);
-  const [selected, setSelected] = useState<{ pluginId: string; mode: "add" | "settings" } | null>(null);
+  const [selected, setSelected] = useState<{ pluginId: string; mode: PluginPanelMode } | null>(null);
+  const [importing, setImporting] = useState(false);
   const cancelRequested = useRef(false);
+  const message = useMessage();
   const selectedPlugin = selected ? plugins.find((plugin) => plugin.id === selected.pluginId) ?? null : null;
+  const runtimeReady = pluginRuntime?.state === "ready";
 
   useEffect(() => {
     if (!pluginRuntime) void appStore.refreshPluginRuntime();
@@ -53,6 +67,22 @@ export function PluginManagementPage() {
     }
   };
 
+  const importFromDirectory = async () => {
+    if (!runtimeReady || importing) return;
+    setImporting(true);
+    try {
+      const path = await api.pickPluginDirectory(t("选择插件目录"));
+      if (!path) return;
+      const result = await api.importPluginFromDirectory(path);
+      await appStore.refreshPlugins();
+      message(t("插件 {name} 已安装", { name: result.name }));
+    } catch (cause) {
+      message(cause instanceof Error ? cause.message : String(cause), { duration: 5000 });
+    } finally {
+      setImporting(false);
+    }
+  };
+
   const content = pluginRuntime?.state === "ready"
     ? <PluginCards plugins={plugins} onOpen={(pluginId, mode) => setSelected({ pluginId, mode })} />
     : <RuntimeGate status={pluginRuntime} starting={starting} onInitialize={() => void initialize()} />;
@@ -61,6 +91,19 @@ export function PluginManagementPage() {
     : 320;
 
   return <>
+    <PageActions>
+      <TooltipTrigger label={runtimeReady ? t("从目录安装") : t("需要先初始化插件运行时")}>
+        <button
+          type="button"
+          className={controls.iconButton}
+          aria-label={t("从目录安装")}
+          disabled={!runtimeReady || importing}
+          onClick={() => void importFromDirectory()}
+        >
+          <Icon icon={addIcon} size="1.1em" />
+        </button>
+      </TooltipTrigger>
+    </PageActions>
     <PageContent
       title={t("插件配置")}
       sections={[{ key: "installed-plugins", estimatedHeight, content }]}
@@ -74,15 +117,22 @@ export function PluginManagementPage() {
     <Modal
       fullHeight
       open={selectedPlugin !== null}
-      title={selected?.mode === "settings"
-        ? t("{name} 账号管理", { name: selectedPlugin?.name ?? "" })
-        : t("添加 {name} 账号", { name: selectedPlugin?.name ?? "" })}
+      title={selected?.mode === "prompt"
+        ? t("系统提示词")
+        : selected?.mode === "version"
+          ? t("版本保持器")
+          : selected?.mode === "settings"
+            ? t("{name} 账号管理", { name: selectedPlugin?.name ?? "" })
+            : t("添加 {name} 账号", { name: selectedPlugin?.name ?? "" })}
+      closeLabel={selected?.mode === "prompt" || selected?.mode === "version" ? t("关闭") : undefined}
       onClose={() => setSelected(null)}
-      onSubmit={() => setSelected(null)}
+      onSubmit={selected?.mode === "prompt" || selected?.mode === "version" ? undefined : () => setSelected(null)}
       submitLabel={t("确定")}
     >
       {selected?.mode === "add" && selectedPlugin && <PluginAddPanel plugin={selectedPlugin} onConfigured={() => setSelected(null)} />}
       {selected?.mode === "settings" && selectedPlugin && <PluginSettingsPanel plugin={selectedPlugin} />}
+      {selected?.mode === "prompt" && <SystemPromptPluginPanel />}
+      {selected?.mode === "version" && <PluginVersionKeeperPanel />}
     </Modal>
   </>;
 }
@@ -116,7 +166,7 @@ function RuntimeGate({ status, starting, onInitialize }: { status: PluginRuntime
 
 function PluginCards({ plugins, onOpen }: {
   plugins: PluginDescriptor[];
-  onOpen: (pluginId: string, mode: "add" | "settings") => void;
+  onOpen: (pluginId: string, mode: PluginPanelMode) => void;
 }) {
   if (plugins.length === 0) {
     return <div className={styles.empty}>
@@ -131,17 +181,27 @@ function PluginCards({ plugins, onOpen }: {
 
 function PluginCard({ plugin, onOpen }: {
   plugin: PluginDescriptor;
-  onOpen: (pluginId: string, mode: "add" | "settings") => void;
+  onOpen: (pluginId: string, mode: PluginPanelMode) => void;
 }) {
   const { locale } = useI18n();
   const { ports } = useAppStore();
   const message = useMessage();
   const importInput = useRef<HTMLInputElement>(null);
   const [importing, setImporting] = useState(false);
+  const systemPrompt = plugin.id === SYSTEM_PROMPT_PLUGIN_ID;
+  const versionKeeper = plugin.id === VERSION_KEEPER_PLUGIN_ID
+    || plugin.id.includes("version-keeper")
+    || plugin.name.includes("版本保持器")
+    || plugin.name.toLowerCase().includes("version keeper");
+  const hostDriven = systemPrompt || versionKeeper;
   const configured = plugin.providers.some((provider) => provider.configured);
   const accountCount = plugin.resources.reduce((count, resource) => count + resource.resources.length, 0);
   const modelCount = plugin.providers.reduce((count, provider) => count + provider.models.length, 0);
-  const subtitle = plugin.providers.map((provider) => pluginText(provider.displayName, locale)).join(" · ") || plugin.id;
+  const subtitle = systemPrompt
+    ? t("由宿主在每个 Agent 回合注入系统提示词")
+    : versionKeeper
+      ? t("查看并保持当前 grok-build 版本")
+      : plugin.providers.map((provider) => pluginText(provider.displayName, locale)).join(" · ") || plugin.id;
   const importResource = plugin.resources.find((resource) => resource.import);
   const exportResource = plugin.resources.find((resource) => resource.resources.length > 0);
 
@@ -211,50 +271,72 @@ function PluginCard({ plugin, onOpen }: {
           <span className={styles.pluginId}>{subtitle}</span>
         </div>
         <span
-          className={`${styles.stateBadge} ${configured ? styles.stateReady : ""}`}
+          className={`${styles.stateBadge} ${configured || hostDriven ? styles.stateReady : ""}`}
         >
-          {configured ? t("已配置") : t("未配置")}
+          {hostDriven ? t("内置") : configured ? t("已配置") : t("未配置")}
         </span>
       </div>
       <div className={styles.pluginMeta}>
         <span>
-          {t("{accounts} 个账号 · {models} 个模型", {
-            accounts: accountCount,
-            models: modelCount,
-          })}
+          {systemPrompt
+            ? t("选项保存在插件数据中，下一回合即时生效")
+            : versionKeeper
+              ? t("锁定安装包并关闭客户端内更新")
+              : t("{accounts} 个账号 · {models} 个模型", {
+                  accounts: accountCount,
+                  models: modelCount,
+                })}
         </span>
         {plugin.author && (
           <span className={styles.pluginAuthor}>{plugin.author}</span>
         )}
       </div>
       <div className={styles.cardActions}>
-        <TruncatedButton
-          size="small"
-          variant="primary"
-          label={t("添加账号")}
-          onClick={() => onOpen(plugin.id, "add")}
-        />
-        {configured && (
+        {systemPrompt ? (
           <TruncatedButton
             size="small"
-            label={t("账号管理")}
-            onClick={() => onOpen(plugin.id, "settings")}
+            variant="primary"
+            label={t("编辑提示词")}
+            onClick={() => onOpen(plugin.id, "prompt")}
           />
-        )}
-        {moreItems.length > 0 && (
-          <span className={styles.moreAction}>
-            <ActionMenu label={t("更多")} items={moreItems} />
-          </span>
-        )}
-        {importResource && (
-          <input
-            ref={importInput}
-            type="file"
-            hidden
-            accept={importResource.import?.accept.join(",")}
-            multiple={importResource.import?.multiple ?? false}
-            onChange={(event) => void importFiles(event.target.files)}
+        ) : versionKeeper ? (
+          <TruncatedButton
+            size="small"
+            variant="primary"
+            label={t("打开")}
+            onClick={() => onOpen(plugin.id, "version")}
           />
+        ) : (
+          <>
+            <TruncatedButton
+              size="small"
+              variant="primary"
+              label={t("添加账号")}
+              onClick={() => onOpen(plugin.id, "add")}
+            />
+            {configured && (
+              <TruncatedButton
+                size="small"
+                label={t("账号管理")}
+                onClick={() => onOpen(plugin.id, "settings")}
+              />
+            )}
+            {moreItems.length > 0 && (
+              <span className={styles.moreAction}>
+                <ActionMenu label={t("更多")} items={moreItems} />
+              </span>
+            )}
+            {importResource && (
+              <input
+                ref={importInput}
+                type="file"
+                hidden
+                accept={importResource.import?.accept.join(",")}
+                multiple={importResource.import?.multiple ?? false}
+                onChange={(event) => void importFiles(event.target.files)}
+              />
+            )}
+          </>
         )}
       </div>
     </Card>

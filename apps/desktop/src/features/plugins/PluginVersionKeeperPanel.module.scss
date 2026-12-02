@@ -1,0 +1,37 @@
+@use "../../styles/typography" as type;
+
+.content {
+  display: grid;
+  gap: 14px;
+  padding: 16px;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.description {
+  display: grid;
+  gap: 4px;
+
+  small {
+    color: var(--vscode-descriptionForeground);
+    font-size: type.$font-size-xs;
+  }
+}
+
+.explanation {
+  margin: 0;
+  color: var(--vscode-descriptionForeground);
+  font-size: type.$font-size-base;
+  line-height: 1.6;
+}
+
+.hint {
+  color: var(--vscode-descriptionForeground);
+  font-size: type.$font-size-xs;
+  overflow-wrap: anywhere;
+}

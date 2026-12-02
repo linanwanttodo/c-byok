@@ -1,13 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { api, configuredPluginModels, type AutoRoutingSettings, type Model, type ModelInput } from "../../shared/api";
+import { api, configuredPluginModels, type AutoModelTier, type AutoRoutingSettings, type CursorPatchStatus, type Model, type ModelInput } from "../../shared/api";
 import { CursorCaGate, CursorCaProvider, CursorModelGate, CursorModelProvider } from "./CursorGates";
 import { CursorModelCards, cursorModelGroups, type CursorModelGroup, type CursorModelGrouping } from "./CursorModelCards";
 import { CursorModelEditor, emptyCursorModelDraft, type CursorModelDraft } from "./CursorModelEditor";
 import { CursorModelTestResult, type CursorModelTestState } from "./CursorModelTestResult";
 import styles from "./CursorSettings.module.scss";
 import { PageContent } from "../../shell/layout/PageContent";
-import { LegacyModelImport } from "./LegacyModelImport";
 import { RemoteSshHelp } from "./RemoteSshHelp";
 import { ConfirmDialog } from "../../shared/ui/ConfirmDialog";
 import { FormField, SecretTextInput, TextInput } from "../../shared/ui/FormControls";
@@ -47,12 +46,16 @@ export function CursorSettingsPage() {
   const [groupApiKeyDraft, setGroupApiKeyDraft] = useState("");
   const [groupSettingsBusy, setGroupSettingsBusy] = useState(false);
   const [autoRouting, setAutoRouting] = useState<AutoRoutingSettings | null>(null);
+  const [routingGroups, setRoutingGroups] = useState<string[]>([]);
   const [defaultModel, setDefaultModel] = useState<string | null>(null);
   const [autoSaving, setAutoSaving] = useState(false);
+  const [autoExpanded, setAutoExpanded] = useState(false);
+  const [patchStatus, setPatchStatus] = useState<CursorPatchStatus | null>(null);
+  const [patching, setPatching] = useState(false);
   const activeModelTests = useRef(new Map<string, { testId: string; controller: AbortController; cancelling: boolean }>());
   const caReady = cursorHarness?.ca === "ready";
   const cursorTakenOver = cursorHarness?.settings_applied ?? false;
-  const takeoverLabel = cursorTakenOver ? t("关闭本地接管Cursor") : t("开启本地接管Cursor");
+  const takeoverLabel = cursorTakenOver ? t("关闭本地接管Agent") : t("开启本地接管Agent");
   const pluginModels = configuredPluginModels(plugins);
   const testTargets = [
     ...models.map((model) => ({ model_hash: model.model_hash, display_name: model.display_name })),
@@ -77,6 +80,10 @@ export function CursorSettingsPage() {
     const report = (cause: unknown) => message(cause instanceof Error ? cause.message : String(cause));
     void api.autoRoutingSettings().then(setAutoRouting).catch(report);
     void api.defaultModel().then(setDefaultModel).catch(report);
+    void api.aliases().then((aliases) => setRoutingGroups(
+      aliases.filter((alias) => alias.enabled && alias.available).map((alias) => alias.name),
+    )).catch(report);
+    void api.cursorPatchStatus().then(setPatchStatus).catch(report);
   }, [message]);
 
   const saveAutoRouting = async (settings: AutoRoutingSettings) => {
@@ -88,6 +95,20 @@ export function CursorSettingsPage() {
     } finally {
       setAutoSaving(false);
     }
+  };
+
+  const updateAutoRouting = (patch: Partial<AutoRoutingSettings>) => {
+    if (!autoRouting) return;
+    void saveAutoRouting({ ...autoRouting, ...patch });
+  };
+
+  const autoTierOf = (modelId: string) =>
+    autoRouting?.model_tiers.find((tag) => tag.model_id === modelId)?.tier ?? "";
+  const setAutoTier = (modelId: string, tier: string) => {
+    if (!autoRouting) return;
+    const rest = autoRouting.model_tiers.filter((tag) => tag.model_id !== modelId);
+    const next = tier ? [...rest, { model_id: modelId, tier: tier as AutoModelTier }] : rest;
+    void saveAutoRouting({ ...autoRouting, model_tiers: next });
   };
 
   const saveDefaultModel = async (modelId: string) => {
@@ -123,7 +144,7 @@ export function CursorSettingsPage() {
       anthropicExtraParamsText: JSON.stringify(model.anthropic_extra_params, null, 2),
     });
   };
-  const discover = async (): Promise<boolean> => {
+  const discover = async (silent = false): Promise<boolean> => {
     if (!draft) return false;
     setDiscovering(true);
     try {
@@ -138,7 +159,7 @@ export function CursorSettingsPage() {
       setModelOptions([...new Set(result.models)]);
       return true;
     } catch (cause) {
-      message(errorText(cause));
+      if (!silent) message(errorText(cause));
       return false;
     } finally {
       setDiscovering(false);
@@ -319,44 +340,162 @@ export function CursorSettingsPage() {
     setCaCommand(null);
     setWaitingForCaRefresh(true);
   };
+  const applyCursorPatch = async () => {
+    try {
+      setPatching(true);
+      const next = await api.applyCursorPatch();
+      setPatchStatus(next);
+      message(t("Cursor 本地路由修复已应用"));
+      if (next.applied && cursorTakenOver) {
+        await api.restartCursor();
+        await appStore.refresh();
+      }
+    } catch (cause) {
+      message(errorText(cause));
+    } finally {
+      setPatching(false);
+    }
+  };
+  const removeCursorPatch = async () => {
+    try {
+      setPatching(true);
+      setPatchStatus(await api.removeCursorPatch());
+      message(t("Cursor 本地路由修复已撤销"));
+    } catch (cause) {
+      message(errorText(cause));
+    } finally {
+      setPatching(false);
+    }
+  };
   const autoModelOptions = [
     ...models.map((model) => ({ value: model.model_hash, label: model.display_name })),
     ...pluginModels.map((model) => ({ value: model.id, label: model.displayName })),
+    ...routingGroups.map((name) => ({ value: name, label: name })),
   ];
   const content = <CursorCaProvider><CursorCaGate busy={cursorBusy} waitingForRefresh={waitingForCaRefresh} onInitialize={() => void initializeCa()} onRefresh={() => void refreshCa()}>
     <div className={styles.page}>
-      <TitledCard title={t("Auto 路由")}>
+      <TitledCard
+        title={t("Agent 本地路由")}
+        action={patchStatus?.applied ? <button type="button" className={controls.secondary} disabled={patching} onClick={() => void removeCursorPatch()}>
+          {t("撤销修复")}
+        </button> : undefined}
+      >
+        <div className={styles.autoRow}>
+          <div>
+            <strong>{patchStatus?.applied
+              ? t("Cursor {version} 已修复", { version: patchStatus.version ?? "" })
+              : patchStatus?.needs_patch
+                ? t("Cursor 3.32 需要本地路由修复")
+                : patchStatus?.supported
+                  ? t("当前 Cursor 版本无需修复")
+                  : t("未找到 Cursor 安装")}</strong>
+            <small>{patchStatus?.applied
+              ? t("BYOK 模型目录和 Agent 请求会回到本地后端。Cursor 更新后需要重新应用。")
+              : patchStatus?.needs_patch
+                ? t("Cursor 3.32 不再把测试后端地址传给渲染进程，BYOK 模型会消失、Agent 会报模型错误。应用补丁时会弹出系统密码框。")
+                : patchStatus?.supported
+                  ? t("当前 Cursor 版本无需修复。")
+                  : t("未找到 Cursor 安装。")}</small>
+            {patchStatus?.error && <small>{patchStatus.error}</small>}
+          </div>
+          {patchStatus?.needs_patch && <button type="button" className={controls.primary} disabled={patching} onClick={() => void applyCursorPatch()}>
+            {patching ? t("应用中…") : t("应用修复")}
+          </button>}
+        </div>
+      </TitledCard>
+      <TitledCard
+        title={t("Auto 路由")}
+        action={
+          <button
+            type="button"
+            className={controls.secondary}
+            aria-expanded={autoExpanded}
+            onClick={() => setAutoExpanded((expanded) => !expanded)}
+          >
+            {autoExpanded ? t("收起") : t("展开")}
+          </button>
+        }
+      >
         <div className={styles.autoRow}>
           <div>
             <strong>{t("Auto 使用自定义模型")}</strong>
-            <small>{t("开启后 Cursor 的 Auto 入口按默认模型路由到你的 BYOK 模型；关闭则保持服务器默认行为。")}</small>
+            <small>{t("开启后 Cursor 的 Auto 入口按所选路由方式使用你的 BYOK 模型；关闭则保持服务器默认行为。")}</small>
           </div>
           <Switch
             checked={autoRouting?.auto_uses_custom ?? false}
             disabled={autoSaving || autoRouting === null}
             label={t("Auto 使用自定义模型")}
-            onChange={(enabled) => void saveAutoRouting({ auto_uses_custom: enabled })}
+            onChange={(enabled) => updateAutoRouting({ auto_uses_custom: enabled })}
           />
         </div>
-        <div className={styles.autoRow}>
-          <div>
-            <strong>{t("默认模型")}</strong>
-            <small>{t("Auto 与默认模型入口使用的模型。")}</small>
+        {autoExpanded && <>
+          <div className={styles.autoRow}>
+            <div>
+              <strong>{t("默认模型")}</strong>
+              <small>{t("默认路由使用的模型，也是智能路由的兜底模型。")}</small>
+            </div>
+            <div className={styles.autoSelect}>
+              <Select
+                value={defaultModel ?? ""}
+                ariaLabel={t("默认模型")}
+                disabled={autoSaving || autoModelOptions.length === 0}
+                options={autoModelOptions.length > 0 ? autoModelOptions : [{ value: "", label: t("加载中…") }]}
+                onChange={(modelId) => void saveDefaultModel(modelId)}
+              />
+            </div>
           </div>
-          <div className={styles.autoSelect}>
-            <Select
-              value={defaultModel ?? ""}
-              ariaLabel={t("默认模型")}
-              disabled={autoSaving || autoModelOptions.length === 0}
-              options={autoModelOptions.length > 0 ? autoModelOptions : [{ value: "", label: t("加载中…") }]}
-              onChange={(modelId) => void saveDefaultModel(modelId)}
-            />
+          <div className={styles.autoRow}>
+            <div>
+              <strong>{t("路由方式")}</strong>
+              <small>{t("默认路由固定使用默认模型；智能路由按问题复杂度在标注了档位的模型间选择。")}</small>
+            </div>
+            <div className={styles.autoModeGroup} role="group" aria-label={t("路由方式")}>
+              <button
+                type="button"
+                aria-pressed={autoRouting?.mode !== "smart"}
+                disabled={autoSaving || autoRouting === null}
+                onClick={() => updateAutoRouting({ mode: "default" })}
+              >
+                {t("默认路由")}
+              </button>
+              <button
+                type="button"
+                aria-pressed={autoRouting?.mode === "smart"}
+                disabled={autoSaving || autoRouting === null}
+                onClick={() => updateAutoRouting({ mode: "smart" })}
+              >
+                {t("智能路由")}
+              </button>
+            </div>
           </div>
-        </div>
+          {autoRouting?.mode === "smart" && <div className={styles.autoTiers}>
+            <div className={styles.autoTierHeader}>
+              <strong>{t("模型档位")}</strong>
+              <small>{t("智能路由按请求复杂度选择：短问答用快速档，多文件或带 diff 用推理档，其余用均衡档。未标注的模型不参与智能路由。")}</small>
+            </div>
+            {autoModelOptions.map((option) => (
+              <div className={styles.autoTierRow} key={option.value}>
+                <span>{option.label}</span>
+                <div className={styles.autoSelect}>
+                  <Select
+                    value={autoTierOf(option.value)}
+                    ariaLabel={option.label}
+                    disabled={autoSaving}
+                    options={[
+                      { value: "", label: t("未设置") },
+                      { value: "fast", label: t("快速") },
+                      { value: "balanced", label: t("均衡") },
+                      { value: "reasoning", label: t("推理") },
+                    ]}
+                    onChange={(tier) => setAutoTier(option.value, tier)}
+                  />
+                </div>
+              </div>
+            ))}
+          </div>}
+        </>}
       </TitledCard>
-      <LegacyModelImport>{({ busy: importingLegacyModels, previewing, open }) =>
-        <CursorModelProvider><CursorModelGate busy={cursorBusy || importingLegacyModels} previewingImport={previewing} onAdd={openNew} onImport={open}>{list}</CursorModelGate></CursorModelProvider>
-      }</LegacyModelImport>
+      <CursorModelProvider><CursorModelGate busy={cursorBusy} onAdd={openNew}>{list}</CursorModelGate></CursorModelProvider>
     </div>
   </CursorCaGate></CursorCaProvider>;
 
@@ -398,10 +537,10 @@ export function CursorSettingsPage() {
       <TooltipTrigger label={caReady ? t("添加模型") : t("请先初始化 CA")}><button className={controls.iconButton} aria-label={t("添加模型")} disabled={!caReady || cursorBusy} onClick={openNew}><Icon icon={addIcon} size="1.1em" /></button></TooltipTrigger>
     </PageActions>
     {remoteSshHelpOpen && <RemoteSshHelp onClose={() => setRemoteSshHelpOpen(false)} />}
-    <PageContent title="Cursor" sections={[{ key: "cursor-settings", estimatedHeight: estimatedModelHeight, content }]} />
+    <PageContent title="Agent" sections={[{ key: "cursor-settings", estimatedHeight: estimatedModelHeight, content }]} />
     <ConfirmDialog
       open={confirmDisableTakeover}
-      title={t("关闭接管Cursor？")}
+      title={t("关闭接管Agent？")}
       cancelLabel={t("取消")}
       confirmLabel={t("关闭接管")}
       onCancel={() => setConfirmDisableTakeover(false)}

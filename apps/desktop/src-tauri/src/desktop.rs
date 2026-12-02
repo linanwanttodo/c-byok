@@ -15,7 +15,7 @@ use axum::{
 };
 use tauri::{
     async_runtime::JoinHandle, webview::Color, AppHandle, Manager, RunEvent, WebviewUrl,
-    WebviewWindow, WebviewWindowBuilder,
+    WebviewWindow, WebviewWindowBuilder, WindowEvent,
 };
 use tauri_plugin_opener::OpenerExt;
 use tokio_util::sync::CancellationToken;
@@ -123,7 +123,7 @@ fn create_main_window(
         .parse()
         .expect("local frontend URL");
     let builder = WebviewWindowBuilder::new(app, MAIN_WINDOW_LABEL, WebviewUrl::External(url))
-        .title("Cursor BYOK")
+        .title("Grok Build BYOK")
         .inner_size(820.0, 558.0)
         .min_inner_size(820.0, 558.0)
         .center()
@@ -196,6 +196,8 @@ pub fn run() -> ExitCode {
             open_terminal_with_command,
             crate::update::check_portable_update,
             crate::update::install_portable_update,
+            crate::update::check_update,
+            crate::update::install_update,
         ])
         .plugin(tauri_plugin_single_instance::init(|app, args, _| {
             if !args.iter().any(|arg| arg == AUTOSTART_ARG) {
@@ -204,13 +206,16 @@ pub fn run() -> ExitCode {
         }))
         .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(move |app| {
-            app.handle().plugin(tauri_plugin_autostart::init(
-                tauri_plugin_autostart::MacosLauncher::LaunchAgent,
-                Some(vec![AUTOSTART_ARG]),
-            ))?;
+            app.handle().plugin(
+                tauri_plugin_autostart::Builder::new()
+                    .app_name("Grok Build BYOK")
+                    .arg(AUTOSTART_ARG)
+                    .build(),
+            )?;
             let config = {
                 let mut config = Config::desktop()?;
                 // 插件的 minAppVersion 按桌面应用版本判定,而不是内嵌 server 库的版本。
@@ -237,6 +242,9 @@ pub fn run() -> ExitCode {
             let desktop_settings =
                 tauri::async_runtime::block_on(server.store().desktop_settings())
                     .unwrap_or_default();
+            app.manage(crate::update::UpdateSettingsHandle(std::sync::Arc::new(
+                server.store(),
+            )));
             #[cfg(target_os = "macos")]
             app.handle()
                 .set_dock_visibility(desktop_settings.show_dock_icon)?;
@@ -276,6 +284,17 @@ pub fn run() -> ExitCode {
     };
 
     app.run(|app, event| match event {
+        // 关闭窗口即销毁 webview:托盘轻量模式下后台只保留 BYOK 服务。
+        // 不显式销毁时 WebKit 子进程会在关窗后驻留,占用数百 MB。
+        RunEvent::WindowEvent {
+            event: WindowEvent::CloseRequested { .. },
+            ..
+        } => {
+            tracing::info!("close requested; destroying webview to free tray memory");
+            if let Some(window) = app.get_webview_window(MAIN_WINDOW_LABEL) {
+                let _ = window.destroy();
+            }
+        }
         // code 为 None 表示所有窗口已被关闭(轻量模式),阻止退出,
         // 转发服务继续在托盘后台运行;code 为 Some 时是显式退出请求。
         RunEvent::ExitRequested { code, api, .. } => match code {

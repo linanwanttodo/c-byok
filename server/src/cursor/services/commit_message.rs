@@ -56,15 +56,11 @@ pub async fn write_git_commit_message(
 }
 
 async fn forward_direct(
-    registry: &TransportRegistry,
+    _registry: &TransportRegistry,
     upstream: CursorProxy,
     request: Request<Body>,
 ) -> Result<Response<Body>> {
-    let settings = registry.store().tab_settings().await?;
-    match settings.service_url() {
-        Some(service_url) => proxy::forward_to_service(&upstream, request, service_url).await,
-        None => proxy::forward(Extension(upstream), request).await,
-    }
+    proxy::forward(Extension(upstream), request).await
 }
 
 async fn generate_local(
@@ -140,6 +136,7 @@ fn build_invocation(
         call_id: call_id.clone(),
         run_id: call_id.clone(),
         conversation_id: call_id,
+        prompt_cache_enabled: true,
         provider_call_index: 0,
         request: ModelRequest {
             prompt: PromptSpec {

@@ -73,6 +73,12 @@ pub(crate) fn from_exec(
         (Some(Tool::TaskToolCall(tool)), Message::SubagentResult(result)) => {
             tool.result = Some(render::task(result, call, pending.started_at_ms)?);
         }
+        (Some(Tool::TaskToolCall(tool)), Message::ForceBackgroundSubagentResult(result)) => {
+            tool.result = Some(render::force_background_subagent(result));
+        }
+        (Some(Tool::AwaitToolCall(tool)), Message::SubagentAwaitResult(result)) => {
+            tool.result = Some(render::subagent_await(result));
+        }
         (Some(Tool::EditToolCall(tool)), Message::WriteResult(result)) => {
             tool.result = Some(match (&pending.stage, result.result.as_ref()) {
                 (ExecStage::EditWrite(write), Some(pb::write_result::Result::Success(success))) => {

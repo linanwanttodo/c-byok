@@ -22,4 +22,4 @@ pub use projection::*;
 pub use run::*;
 pub(crate) use token_count::*;
 pub use tool::*;
-pub(crate) use tool_result_replay::limit_tool_result_text;
+pub(crate) use tool_result_replay::{limit_tool_result_text, project_tool_result};

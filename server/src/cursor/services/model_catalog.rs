@@ -11,6 +11,7 @@ use std::{
 
 use bytes::{BufMut, BytesMut};
 use prost::Message;
+use serde_json::{Map, Value};
 
 use crate::{
     api::cursor::proxy::{self, CursorProxy},
@@ -20,7 +21,7 @@ use crate::{
             connect::{self, COMPRESSION_FLAG},
             proto::agent::v1 as agent,
         },
-        services::official_catalog::OfficialCatalog,
+        services::{auto_router, official_catalog::OfficialCatalog},
         transport::TransportRegistry,
     },
     model::{format_token_count, parse_token_count, ModelConfig},
@@ -30,9 +31,6 @@ use crate::{
 
 const CATALOG_CACHE_DIR: &str = "cache";
 const CATALOG_CACHE_FILE: &str = "cursor-available-models.pb";
-/// 目录中 Auto 入口的模型名;只在开启 Auto 使用自定义模型时发布。
-const AUTO_MODEL_NAME: &str = "auto";
-
 /// Last successfully merged `AvailableModels` body (official models plus BYOK
 /// additions). Cursor filters `aiSettings.modelOverrideDisabled` to the IDs in
 /// each catalog response, so answering a transient upstream failure with a
@@ -71,6 +69,10 @@ struct AvailableModel {
     supports_images: Option<bool>,
     #[prost(bool, optional, tag = "14")]
     supports_max_mode: Option<bool>,
+    #[prost(int32, optional, tag = "15")]
+    context_token_limit: Option<i32>,
+    #[prost(int32, optional, tag = "16")]
+    context_token_limit_for_max_mode: Option<i32>,
     #[prost(string, optional, tag = "17")]
     client_display_name: Option<String>,
     #[prost(string, optional, tag = "18")]
@@ -101,6 +103,8 @@ struct AvailableModel {
     vendor_name: Option<String>,
     #[prost(message, optional, tag = "42")]
     vendor: Option<AvailableModelVendor>,
+    #[prost(bool, optional, tag = "45")]
+    supports_smart_mode_classifier: Option<bool>,
     #[prost(message, repeated, tag = "48")]
     model_picker_badges: Vec<ModelPickerBadge>,
 }
@@ -161,6 +165,10 @@ struct EnumParameterValue {
     value: String,
     #[prost(string, optional, tag = "2")]
     display_name: Option<String>,
+    #[prost(bool, optional, tag = "3")]
+    increases_model_cost: Option<bool>,
+    #[prost(string, optional, tag = "5")]
+    markdown_tooltip: Option<String>,
 }
 
 #[derive(Clone, PartialEq, Message)]
@@ -259,20 +267,31 @@ const EFFORTS: [(&str, &str); 5] = [
 ];
 const DEFAULT_CONTEXT: &str = "200k";
 
-fn context_options(context_window_tokens: Option<u64>) -> Vec<(String, String)> {
-    let mut contexts = CONTEXTS
+fn configured_context(tokens: Option<u64>) -> Option<(String, String)> {
+    let tokens = tokens?;
+    CONTEXTS
         .into_iter()
+        .find(|(value, _)| parse_token_count(value) == Some(tokens))
         .map(|(value, display_name)| (value.to_owned(), display_name.to_owned()))
-        .collect::<Vec<_>>();
-    if let Some(tokens) = context_window_tokens {
-        let value = tokens.to_string();
-        let duplicate = contexts
-            .iter()
-            .any(|(existing, _)| parse_token_count(existing) == Some(tokens));
-        if !duplicate {
-            contexts.push((value, format!("{} (Custom)", format_token_count(tokens))));
-        }
+        .or_else(|| Some((tokens.to_string(), format_token_count(tokens))))
+}
+
+fn context_options(context_window_tokens: Option<u64>) -> Vec<(String, String)> {
+    let configured = configured_context(context_window_tokens);
+    let mut contexts = Vec::with_capacity(CONTEXTS.len() + usize::from(configured.is_some()));
+    if let Some(context) = configured.as_ref() {
+        contexts.push(context.clone());
     }
+    contexts.extend(
+        CONTEXTS
+            .into_iter()
+            .filter(|(value, _)| {
+                configured
+                    .as_ref()
+                    .is_none_or(|(configured_value, _)| configured_value != value)
+            })
+            .map(|(value, display_name)| (value.to_owned(), display_name.to_owned())),
+    );
     contexts
 }
 
@@ -293,28 +312,18 @@ pub async fn available_models(
         plugin_model_count = plugin_models.len(),
         "appending BYOK models to Cursor AvailableModels"
     );
+    let aliases = crate::alias::catalog_entries(registry.store()).await?;
+    let local_names = models
+        .iter()
+        .map(|model| model.model_hash.clone())
+        .chain(plugin_models.iter().map(|model| model.id.clone()))
+        .chain(aliases.iter().map(|alias| alias.name.clone()))
+        .collect::<std::collections::HashSet<_>>();
     let mut available_models = models.iter().map(available_model).collect::<Vec<_>>();
     available_models.extend(plugin_models.iter().map(available_plugin_model));
-    if registry
-        .store()
-        .auto_routing_settings()
-        .await
-        .unwrap_or_default()
-        .auto_uses_custom
-    {
-        let configured = registry.store().default_model_id().await?;
-        if let Some(auto_entry) =
-            auto_available_model(&models, &plugin_models, configured.as_deref())
-        {
-            available_models.push(auto_entry);
-        }
-    }
+    available_models.extend(aliases.iter().map(available_alias));
     let local = AvailableModelsAddition {
-        model_names: models
-            .iter()
-            .map(|model| model.model_hash.clone())
-            .chain(plugin_models.iter().map(|model| model.id.clone()))
-            .collect(),
+        model_names: local_names.iter().cloned().collect(),
         models: available_models,
     }
     .encode_to_vec();
@@ -332,23 +341,32 @@ pub async fn available_models(
                     catalog.remember_available_models(token, slugs);
                 }
             }
-            match merge_response(upstream, local) {
-                Ok((response, body, upstream_models)) => {
+            let upstream_body = upstream.body.clone();
+            match merge_response(upstream, local.clone()) {
+                Ok((response, _body, upstream_models)) => {
                     if upstream_models {
-                        remember_catalog(&body);
+                        remember_catalog(&upstream_body);
                         Ok(response)
                     } else if let Some(cached) = cached_catalog() {
                         tracing::warn!(
                             "Cursor AvailableModels returned no models; serving last complete catalog"
                         );
-                        Ok(local_response(cached.to_vec()))
+                        Ok(local_response(fallback_catalog_body(
+                            Some(cached),
+                            &local,
+                            &local_names,
+                        )?))
                     } else {
                         Err(missing_catalog_error())
                     }
                 }
                 Err(error) => {
                     tracing::warn!(%error, "Cursor AvailableModels merge failed");
-                    Ok(local_response(fallback_catalog_body(cached_catalog())?))
+                    Ok(local_response(fallback_catalog_body(
+                        cached_catalog(),
+                        &local,
+                        &local_names,
+                    )?))
                 }
             }
         }
@@ -357,11 +375,19 @@ pub async fn available_models(
                 status = %upstream.status,
                 "Cursor AvailableModels upstream rejected request"
             );
-            Ok(local_response(fallback_catalog_body(cached_catalog())?))
+            Ok(local_response(fallback_catalog_body(
+                cached_catalog(),
+                &local,
+                &local_names,
+            )?))
         }
         Err(error) => {
             tracing::warn!(%error, "Cursor AvailableModels upstream unavailable");
-            Ok(local_response(fallback_catalog_body(cached_catalog())?))
+            Ok(local_response(fallback_catalog_body(
+                cached_catalog(),
+                &local,
+                &local_names,
+            )?))
         }
     }
 }
@@ -381,11 +407,13 @@ pub async fn usable_models(
         plugin_model_count = plugin_models.len(),
         "appending BYOK models to Cursor GetUsableModels"
     );
+    let aliases = crate::alias::catalog_entries(registry.store()).await?;
     let local = UsableModelsAddition {
         models: models
             .iter()
             .map(usable_model)
             .chain(plugin_models.iter().map(usable_plugin_model))
+            .chain(aliases.iter().map(usable_alias))
             .collect(),
     }
     .encode_to_vec();
@@ -411,7 +439,7 @@ pub async fn default_model_for_cli(
     State(registry): State<TransportRegistry>,
 ) -> Result<Response<Body>> {
     let models = registry.store().models().await?;
-    let configured = registry.store().default_model_id().await?;
+    let configured = resolved_default_model(&registry, &models).await?;
     let plugin_models = configured_plugin_models(&registry).await;
     Ok(local_response(
         agent::GetDefaultModelForCliResponse {
@@ -423,10 +451,25 @@ pub async fn default_model_for_cli(
 
 pub async fn default_model(State(registry): State<TransportRegistry>) -> Result<Response<Body>> {
     let models = registry.store().models().await?;
-    let configured = registry.store().default_model_id().await?;
+    let configured = resolved_default_model(&registry, &models).await?;
     let plugin_models = configured_plugin_models(&registry).await;
     Ok(local_response(
         default_model_response(&models, &plugin_models, configured.as_deref()).encode_to_vec(),
+    ))
+}
+
+/// Auto 的固定解析结果。默认模式返回配置的默认模型;智能模式返回
+/// 均衡档模型,因为 `GetDefaultModel` 没有请求上下文可用。
+async fn resolved_default_model(
+    registry: &TransportRegistry,
+    _models: &[ModelConfig],
+) -> Result<Option<String>> {
+    let configured = registry.store().default_model_id().await?;
+    let candidates =
+        auto_router::configured_model_ids(registry.store(), registry.plugins()).await?;
+    Ok(crate::model::resolve_default_model_id(
+        configured.as_deref(),
+        &candidates,
     ))
 }
 
@@ -443,11 +486,11 @@ pub async fn default_model_nudge(
 pub async fn get_allowed_model_intents(
     State(registry): State<TransportRegistry>,
 ) -> Result<Response<Body>> {
-    let models = registry.store().models().await?;
-    let plugin_models = configured_plugin_models(&registry).await;
+    let candidates =
+        auto_router::configured_model_ids(registry.store(), registry.plugins()).await?;
     Ok(local_response(
         agent::GetAllowedModelIntentsResponse {
-            model_intents: allowed_model_intents(&models, &plugin_models),
+            model_intents: allowed_model_intents(&candidates),
         }
         .encode_to_vec(),
     ))
@@ -456,20 +499,12 @@ pub async fn get_allowed_model_intents(
 /// `GetAllowedModelIntents` 的固定意图列表:三个标准意图(Cursor 客户端的
 /// Auto 快速/均衡/推理档位)加上每个 BYOK 模型的 hash,让 Auto 拾取器能
 /// 看到全部已配置模型。意图到具体模型的解析是后续服务端工作。
-fn allowed_model_intents(
-    models: &[ModelConfig],
-    plugin_models: &[PluginModelDescriptor],
-) -> Vec<String> {
+fn allowed_model_intents(candidates: &[String]) -> Vec<String> {
     const STANDARD_INTENTS: [&str; 3] = ["fast", "balanced", "reasoning"];
     STANDARD_INTENTS
         .into_iter()
         .map(str::to_owned)
-        .chain(
-            models
-                .iter()
-                .map(|model| model.model_hash.clone())
-                .chain(plugin_models.iter().map(|model| model.id.clone())),
-        )
+        .chain(candidates.iter().cloned())
         .collect()
 }
 
@@ -670,17 +705,62 @@ fn temporary_catalog_path(path: &Path) -> PathBuf {
     ))
 }
 
-fn fallback_catalog_body(cached: Option<Bytes>) -> Result<Vec<u8>> {
-    match cached {
-        Some(body) => {
-            tracing::warn!(
-                bytes = body.len(),
-                "serving the last complete Cursor catalog"
-            );
-            Ok(body.to_vec())
-        }
-        None => Err(missing_catalog_error()),
+fn fallback_catalog_body(
+    cached: Option<Bytes>,
+    local: &[u8],
+    local_names: &std::collections::HashSet<String>,
+) -> Result<Vec<u8>> {
+    let body = cached.ok_or_else(missing_catalog_error)?;
+    tracing::warn!(
+        bytes = body.len(),
+        "serving the last complete Cursor catalog with fresh BYOK entries"
+    );
+    let (framed, payload) = unary_payload(&body)?;
+    let stripped = strip_local_models(&payload, local_names)?;
+    let mut merged = Vec::with_capacity(5 + stripped.len() + local.len());
+    if framed {
+        merged.push(0);
+        merged.extend_from_slice(&((stripped.len() + local.len()) as u32).to_be_bytes());
     }
+    merged.extend_from_slice(&stripped);
+    merged.extend_from_slice(local);
+    Ok(merged)
+}
+
+/// Drops catalog entries that belong to the current local model set. The
+/// persisted catalog can outlive model edits; replaying an entry captured
+/// before a context/variant change makes Cursor reject the selection as an
+/// unknown model instead of asking the local backend.
+fn strip_local_models(
+    payload: &[u8],
+    local_names: &std::collections::HashSet<String>,
+) -> Result<Vec<u8>> {
+    let mut output = Vec::with_capacity(payload.len());
+    let mut position = 0usize;
+    while position < payload.len() {
+        let start = position;
+        let (field, value) = read_wire_field(payload, &mut position)
+            .ok_or_else(|| Error::Protocol("malformed catalog field".into()))?;
+        if field == 2 {
+            if let Some(name) = value.and_then(|value| first_string_field(value, 1)) {
+                if local_names.contains(name) {
+                    continue;
+                }
+            }
+        }
+        output.extend_from_slice(&payload[start..position]);
+    }
+    Ok(output)
+}
+
+fn first_string_field(payload: &[u8], tag: u64) -> Option<&str> {
+    let mut position = 0usize;
+    while let Some((field, value)) = read_wire_field(payload, &mut position) {
+        if field == tag {
+            return value.and_then(|value| std::str::from_utf8(value).ok());
+        }
+    }
+    None
 }
 
 /// Refuses to answer with a partial catalog. Cursor prunes every hidden model
@@ -796,14 +876,52 @@ fn unary_payload(body: &Bytes) -> Result<(bool, std::borrow::Cow<'_, [u8]>)> {
 
 fn available_model(model: &ModelConfig) -> AvailableModel {
     let contexts = context_options(model.context_window_tokens);
+    let configured = configured_context(model.context_window_tokens);
+    let normal_limit = parse_token_count(DEFAULT_CONTEXT)
+        .and_then(|tokens| i32::try_from(tokens).ok());
+    let (normal_contexts, max_contexts): (Vec<_>, Vec<_>) = contexts
+        .iter()
+        .cloned()
+        .partition(|(value, _)| parse_token_count(value).is_none_or(|tokens| tokens <= parse_token_count(DEFAULT_CONTEXT).unwrap_or(u64::MAX)));
+    let max_default = configured
+        .as_ref()
+        .map(|(value, _)| value.clone())
+        .filter(|_| !max_contexts.is_empty());
+    let context_token_limit = normal_limit.or_else(|| {
+        model
+            .context_window_tokens
+            .map(|tokens| tokens.min(i32::MAX as u64) as i32)
+    });
+    let context_token_limit_for_max_mode = max_contexts
+        .is_empty()
+        .then_some(context_token_limit)
+        .flatten()
+        .or_else(|| {
+            model
+                .context_window_tokens
+                .map(|tokens| tokens.min(i32::MAX as u64) as i32)
+        });
     let tooltip = model_tooltip(model);
-    let variants = model_variants(
+    let mut variants = model_variants(
         &model.model_hash,
         &model.display_name,
         &tooltip,
-        &contexts,
+        &normal_contexts,
         true,
+        DEFAULT_CONTEXT,
+        false,
     );
+    if let Some(max_default) = max_default.as_deref() {
+        variants.extend(model_variants(
+            &model.model_hash,
+            &model.display_name,
+            &tooltip,
+            &max_contexts,
+            true,
+            max_default,
+            true,
+        ));
+    }
     let legacy_slugs = variants
         .iter()
         .filter_map(|variant| variant.legacy_slug.clone())
@@ -816,7 +934,9 @@ fn available_model(model: &ModelConfig) -> AvailableModel {
         tooltip_data: Some(tooltip.clone()),
         supports_thinking: Some(true),
         supports_images: Some(true),
-        supports_max_mode: Some(true),
+        supports_max_mode: Some(!max_contexts.is_empty()),
+        context_token_limit,
+        context_token_limit_for_max_mode,
         client_display_name: Some(model.display_name.clone()),
         server_model_name: Some(model.model_hash.clone()),
         supports_non_max_mode: Some(true),
@@ -826,7 +946,8 @@ fn available_model(model: &ModelConfig) -> AvailableModel {
         inputbox_short_model_name: Some(model.display_name.clone()),
         supports_sandboxing: Some(true),
         supports_cmd_k: Some(false),
-        parameter_definitions: model_parameters(&contexts, true),
+        supports_smart_mode_classifier: Some(true),
+        parameter_definitions: model_parameters(&contexts, true, normal_limit),
         variants,
         legacy_slugs,
         named_model_section_index: Some(1),
@@ -855,9 +976,257 @@ fn provider_host(base_url: &str) -> String {
         .unwrap_or_else(|| base_url.trim().into())
 }
 
+/// Serializes the same catalog entries Cursor receives over the wire into the
+/// camelCase JSON shape it persists in `state.vscdb`. Used by the local model
+/// cache synchronizer so the picker keeps BYOK models after the agent-host
+/// module refreshes its own official-only catalog.
+pub(crate) fn cursor_catalog_entries(models: &[ModelConfig]) -> Vec<Value> {
+    models
+        .iter()
+        .map(|model| available_model_json(&available_model(model)))
+        .collect()
+}
+
+pub(crate) fn cursor_catalog_entry_for_alias(
+    alias: &crate::alias::AliasCatalogEntry,
+) -> Value {
+    available_model_json(&available_alias(alias))
+}
+
+fn available_model_json(model: &AvailableModel) -> Value {
+    let mut object = Map::new();
+    object.insert("name".into(), model.name.clone().into());
+    object.insert("defaultOn".into(), model.default_on.into());
+    insert_optional(&mut object, "supportsAgent", model.supports_agent);
+    insert_optional(&mut object, "degradationStatus", model.degradation_status);
+    if let Some(tooltip) = &model.tooltip_data {
+        object.insert("tooltipData".into(), tooltip_json(tooltip));
+    }
+    insert_optional(&mut object, "supportsThinking", model.supports_thinking);
+    insert_optional(&mut object, "supportsImages", model.supports_images);
+    insert_optional(&mut object, "supportsMaxMode", model.supports_max_mode);
+    insert_optional(&mut object, "contextTokenLimit", model.context_token_limit);
+    insert_optional(
+        &mut object,
+        "contextTokenLimitForMaxMode",
+        model.context_token_limit_for_max_mode,
+    );
+    if let Some(value) = &model.client_display_name {
+        object.insert("clientDisplayName".into(), value.clone().into());
+    }
+    if let Some(value) = &model.server_model_name {
+        object.insert("serverModelName".into(), value.clone().into());
+    }
+    insert_optional(
+        &mut object,
+        "supportsNonMaxMode",
+        model.supports_non_max_mode,
+    );
+    if let Some(tooltip) = &model.tooltip_data_for_max_mode {
+        object.insert("tooltipDataForMaxMode".into(), tooltip_json(tooltip));
+    }
+    insert_optional(
+        &mut object,
+        "isRecommendedForBackgroundComposer",
+        model.is_recommended_for_background_composer,
+    );
+    insert_optional(&mut object, "supportsPlanMode", model.supports_plan_mode);
+    if let Some(value) = &model.inputbox_short_model_name {
+        object.insert("inputboxShortModelName".into(), value.clone().into());
+    }
+    insert_optional(&mut object, "supportsSandboxing", model.supports_sandboxing);
+    insert_optional(&mut object, "supportsCmdK", model.supports_cmd_k);
+    insert_optional(
+        &mut object,
+        "supportsSmartModeClassifier",
+        model.supports_smart_mode_classifier,
+    );
+    object.insert(
+        "parameterDefinitions".into(),
+        parameter_definitions_json(&model.parameter_definitions),
+    );
+    object.insert("variants".into(), variants_json(&model.variants));
+    object.insert("legacySlugs".into(), string_array_json(&model.legacy_slugs));
+    insert_optional(
+        &mut object,
+        "namedModelSectionIndex",
+        model.named_model_section_index,
+    );
+    if let Some(value) = &model.vendor_name {
+        object.insert("vendorName".into(), value.clone().into());
+    }
+    if let Some(vendor) = &model.vendor {
+        object.insert(
+            "vendor".into(),
+            serde_json::json!({
+                "id": vendor.id,
+                "displayName": vendor.display_name,
+            }),
+        );
+    }
+    object.insert(
+        "modelPickerBadges".into(),
+        Value::Array(
+            model
+                .model_picker_badges
+                .iter()
+                .map(|badge| {
+                    serde_json::json!({
+                        "label": badge.label,
+                        "variant": badge.variant,
+                        "dismissOnSelection": badge.dismiss_on_selection,
+                    })
+                })
+                .collect(),
+        ),
+    );
+    Value::Object(object)
+}
+
+fn insert_optional<T: Into<Value>>(object: &mut Map<String, Value>, key: &str, value: Option<T>) {
+    if let Some(value) = value {
+        object.insert(key.into(), value.into());
+    }
+}
+
+fn string_array_json(values: &[String]) -> Value {
+    Value::Array(values.iter().cloned().map(Value::String).collect())
+}
+
+fn tooltip_json(tooltip: &TooltipData) -> Value {
+    let mut object = Map::new();
+    if let Some(value) = &tooltip.markdown_content {
+        object.insert("markdownContent".into(), value.clone().into());
+    }
+    Value::Object(object)
+}
+
+fn parameter_definitions_json(definitions: &[ModelParameterDefinition]) -> Value {
+    Value::Array(
+        definitions
+            .iter()
+            .map(|definition| {
+                let mut object = Map::new();
+                object.insert("id".into(), definition.id.clone().into());
+                object.insert("name".into(), definition.name.clone().into());
+                if let Some(value) = &definition.markdown_tooltip {
+                    object.insert("markdownTooltip".into(), value.clone().into());
+                }
+                if let Some(parameter_type) = &definition.parameter_type {
+                    object.insert("parameterType".into(), parameter_type_json(parameter_type));
+                }
+                insert_optional(
+                    &mut object,
+                    "isCycleableByHotkey",
+                    definition.is_cycleable_by_hotkey,
+                );
+                Value::Object(object)
+            })
+            .collect(),
+    )
+}
+
+fn parameter_type_json(parameter_type: &ModelParameterType) -> Value {
+    let mut object = Map::new();
+    if let Some(enum_parameter) = &parameter_type.enum_parameter {
+        object.insert(
+            "enumParameter".into(),
+            serde_json::json!({
+                "values": enum_parameter
+                    .values
+                    .iter()
+                    .map(|value| {
+                        let mut item = Map::new();
+                        item.insert("value".into(), value.value.clone().into());
+                        if let Some(display_name) = &value.display_name {
+                            item.insert("displayName".into(), display_name.clone().into());
+                        }
+                        Value::Object(item)
+                    })
+                    .collect::<Vec<_>>(),
+            }),
+        );
+    }
+    if let Some(boolean_parameter) = &parameter_type.boolean_parameter {
+        object.insert(
+            "booleanParameter".into(),
+            serde_json::json!({
+                "values": boolean_parameter
+                    .values
+                    .iter()
+                    .map(|value| {
+                        let mut item = Map::new();
+                        item.insert("value".into(), value.value.clone().into());
+                        if let Some(display_name) = &value.display_name {
+                            item.insert("displayName".into(), display_name.clone().into());
+                        }
+                        if let Some(increases) = value.increases_model_cost {
+                            item.insert("increasesModelCost".into(), increases.into());
+                        }
+                        Value::Object(item)
+                    })
+                    .collect::<Vec<_>>(),
+            }),
+        );
+    }
+    Value::Object(object)
+}
+
+fn variants_json(variants: &[ModelVariant]) -> Value {
+    Value::Array(
+        variants
+            .iter()
+            .map(|variant| {
+                let mut object = Map::new();
+                object.insert(
+                    "parameterValues".into(),
+                    Value::Array(
+                        variant
+                            .parameter_values
+                            .iter()
+                            .map(|value| {
+                                serde_json::json!({
+                                    "id": value.id,
+                                    "value": value.value,
+                                })
+                            })
+                            .collect(),
+                    ),
+                );
+                object.insert("displayName".into(), variant.display_name.clone().into());
+                object.insert("isMaxMode".into(), variant.is_max_mode.into());
+                insert_optional(
+                    &mut object,
+                    "isDefaultMaxConfig",
+                    variant.is_default_max_config,
+                );
+                insert_optional(
+                    &mut object,
+                    "isDefaultNonMaxConfig",
+                    variant.is_default_non_max_config,
+                );
+                if let Some(tooltip) = &variant.tooltip_data {
+                    object.insert("tooltipData".into(), tooltip_json(tooltip));
+                }
+                if let Some(value) = &variant.display_name_outside_picker {
+                    object.insert("displayNameOutsidePicker".into(), value.clone().into());
+                }
+                if let Some(value) = &variant.variant_string_representation {
+                    object.insert("variantStringRepresentation".into(), value.clone().into());
+                }
+                if let Some(value) = &variant.legacy_slug {
+                    object.insert("legacySlug".into(), value.clone().into());
+                }
+                Value::Object(object)
+            })
+            .collect(),
+    )
+}
+
 fn model_parameters(
     contexts: &[(String, String)],
     thinking: bool,
+    normal_limit: Option<i32>,
 ) -> Vec<ModelParameterDefinition> {
     let mut parameters = vec![ModelParameterDefinition {
         id: "context".into(),
@@ -871,6 +1240,13 @@ fn model_parameters(
                     .map(|(value, display_name)| EnumParameterValue {
                         value: value.clone(),
                         display_name: Some(display_name.clone()),
+                        increases_model_cost: Some(
+                            normal_limit.is_some_and(|limit| {
+                                parse_token_count(value)
+                                    .is_some_and(|tokens| tokens > limit as u64)
+                            }),
+                        ),
+                        markdown_tooltip: None,
                     })
                     .collect(),
             }),
@@ -890,6 +1266,8 @@ fn model_parameters(
                         .map(|(value, display_name)| EnumParameterValue {
                             value: value.into(),
                             display_name: Some(display_name.into()),
+                            increases_model_cost: None,
+                            markdown_tooltip: None,
                         })
                         .collect(),
                 }),
@@ -929,6 +1307,8 @@ fn model_variants(
     tooltip: &TooltipData,
     contexts: &[(String, String)],
     thinking: bool,
+    default_context: &str,
+    is_max_mode: bool,
 ) -> Vec<ModelVariant> {
     // 非思考模型没有 Effort 轴,变体网格只剩 Context × Fast。
     let efforts: &[Option<(&str, &str)>] = if thinking {
@@ -952,8 +1332,10 @@ fn model_variants(
                     tooltip,
                     context,
                     context_name,
+                    default_context,
                     *effort,
                     fast,
+                    is_max_mode,
                 ));
             }
         }
@@ -967,11 +1349,13 @@ fn model_variant(
     tooltip: &TooltipData,
     context: &str,
     context_name: &str,
+    default_context: &str,
     effort: Option<(&str, &str)>,
     fast: bool,
+    is_max_mode: bool,
 ) -> ModelVariant {
     let mut suffix = Vec::with_capacity(3);
-    if context != DEFAULT_CONTEXT {
+    if context != DEFAULT_CONTEXT && !is_max_mode {
         suffix.push(context_name);
     }
     if let Some((_, effort_name)) = effort {
@@ -989,7 +1373,7 @@ fn model_variant(
         )
     };
     let is_default =
-        context == DEFAULT_CONTEXT && !fast && effort.is_none_or(|(effort, _)| effort == "high");
+        context == default_context && !fast && effort.is_none_or(|(effort, _)| effort == "high");
     let mut parameter_values = vec![ModelParameterValue {
         id: "context".into(),
         value: context.into(),
@@ -1007,9 +1391,9 @@ fn model_variant(
     ModelVariant {
         parameter_values,
         display_name: display_name.clone(),
-        is_max_mode: false,
-        is_default_max_config: is_default.then_some(true),
-        is_default_non_max_config: is_default.then_some(true),
+        is_max_mode,
+        is_default_max_config: (is_max_mode && is_default).then_some(true),
+        is_default_non_max_config: (!is_max_mode && is_default).then_some(true),
         tooltip_data: Some(tooltip.clone()),
         display_name_outside_picker: Some(display_name),
         variant_string_representation: Some(match effort {
@@ -1040,7 +1424,15 @@ fn available_plugin_model(model: &PluginModelDescriptor) -> AvailableModel {
     };
     // Effort 与上下文档位由宿主统一提供,与内置模型一致;插件不再声明这两项。
     let contexts = context_options(None);
-    let variants = model_variants(&model.id, &model.display_name, &tooltip, &contexts, true);
+    let variants = model_variants(
+        &model.id,
+        &model.display_name,
+        &tooltip,
+        &contexts,
+        true,
+        DEFAULT_CONTEXT,
+        false,
+    );
     let legacy_slugs = variants
         .iter()
         .filter_map(|variant| variant.legacy_slug.clone())
@@ -1054,6 +1446,8 @@ fn available_plugin_model(model: &PluginModelDescriptor) -> AvailableModel {
         supports_thinking: Some(true),
         supports_images: Some(model.images),
         supports_max_mode: Some(false),
+        context_token_limit: None,
+        context_token_limit_for_max_mode: None,
         client_display_name: Some(model.display_name.clone()),
         server_model_name: Some(model.id.clone()),
         supports_non_max_mode: Some(true),
@@ -1063,7 +1457,8 @@ fn available_plugin_model(model: &PluginModelDescriptor) -> AvailableModel {
         inputbox_short_model_name: Some(model.display_name.clone()),
         supports_sandboxing: Some(true),
         supports_cmd_k: Some(false),
-        parameter_definitions: model_parameters(&contexts, true),
+        supports_smart_mode_classifier: Some(true),
+        parameter_definitions: model_parameters(&contexts, true, None),
         variants,
         legacy_slugs,
         named_model_section_index: Some(1),
@@ -1080,61 +1475,69 @@ fn available_plugin_model(model: &PluginModelDescriptor) -> AvailableModel {
     }
 }
 
-/// Cursor Auto 入口开启自定义模型时的目录项:名为 `auto`,以配置的默认模型
-/// 作为该入口的底层模型;没有可用的默认模型时不发布 Auto 条目。
-fn auto_available_model(
-    models: &[ModelConfig],
-    plugin_models: &[PluginModelDescriptor],
-    configured: Option<&str>,
-) -> Option<AvailableModel> {
-    let display_name = default_model_details(models, plugin_models, configured)
-        .map(|details| details.display_name)?;
-    let mut entry = available_model(&fallback_model_config());
-    entry.name = AUTO_MODEL_NAME.into();
-    entry.server_model_name = Some(AUTO_MODEL_NAME.into());
-    entry.inputbox_short_model_name = Some("Auto".into());
-    entry.client_display_name = Some("Auto".into());
-    entry.tooltip_data = Some(TooltipData {
-        markdown_content: Some(format!("Auto ({display_name})")),
-    });
-    entry.tooltip_data_for_max_mode = entry.tooltip_data.clone();
-    entry.model_picker_badges = vec![ModelPickerBadge {
-        label: "Auto".into(),
-        variant: 1,
-        dismiss_on_selection: false,
-    }];
-    Some(entry)
+/// The alias is published under its own name; the underlying target models
+/// are already published separately and are not duplicated.
+fn available_alias(alias: &crate::alias::AliasCatalogEntry) -> AvailableModel {
+    let tooltip = TooltipData {
+        markdown_content: Some(alias.description.clone()),
+    };
+    let contexts = context_options(None);
+    let variants = model_variants(
+        &alias.name,
+        &alias.name,
+        &tooltip,
+        &contexts,
+        true,
+        DEFAULT_CONTEXT,
+        false,
+    );
+    let legacy_slugs = variants
+        .iter()
+        .filter_map(|variant| variant.legacy_slug.clone())
+        .collect();
+    AvailableModel {
+        name: alias.name.clone(),
+        default_on: true,
+        supports_agent: Some(true),
+        degradation_status: Some(0),
+        tooltip_data: Some(tooltip.clone()),
+        supports_thinking: Some(true),
+        supports_images: Some(true),
+        supports_max_mode: Some(false),
+        context_token_limit: None,
+        context_token_limit_for_max_mode: None,
+        client_display_name: Some(alias.name.clone()),
+        server_model_name: Some(alias.name.clone()),
+        supports_non_max_mode: Some(true),
+        tooltip_data_for_max_mode: Some(tooltip),
+        is_recommended_for_background_composer: Some(false),
+        supports_plan_mode: Some(true),
+        inputbox_short_model_name: Some(alias.name.clone()),
+        supports_sandboxing: Some(true),
+        supports_cmd_k: Some(false),
+        parameter_definitions: model_parameters(&contexts, true, None),
+        variants,
+        legacy_slugs,
+        named_model_section_index: Some(1),
+        supports_smart_mode_classifier: Some(true),
+        vendor_name: Some("Alias".into()),
+        vendor: Some(AvailableModelVendor {
+            id: 6,
+            display_name: "Alias".into(),
+        }),
+        model_picker_badges: Vec::new(),
+    }
 }
 
-/// Auto 条目只是默认模型的目录占位;目录合并需要完整的字段形状,用最小
-/// 配置生成后再覆盖 Auto 的名字与显示信息。
-fn fallback_model_config() -> ModelConfig {
-    ModelConfig {
-        model_hash: AUTO_MODEL_NAME.into(),
-        sort_order: 0,
-        display_name: "Auto".into(),
-        group_name: None,
-        model_type: crate::model::ModelType::OpenAi,
-        base_url: "https://auto.invalid/v1/chat/completions".into(),
-        use_full_url: true,
-        api_key: String::new(),
-        tooltip_data: "Auto".into(),
-        model_id: AUTO_MODEL_NAME.into(),
-        reasoning_effort: None,
-        openai_endpoint: crate::model::OPENAI_CHAT_ENDPOINT.into(),
-        openai_extra_params_enabled: false,
-        openai_extra_params: serde_json::json!({}),
-        custom_headers_enabled: false,
-        custom_headers: serde_json::json!({}),
-        anthropic_extra_params_enabled: false,
-        anthropic_extra_params: serde_json::json!({}),
-        context_window_tokens: None,
-        max_completion_tokens: None,
-        anthropic_max_tokens: None,
-        anthropic_thinking_effort: None,
-        thinking_budget_tokens: None,
-        created_at_ms: 0,
-        updated_at_ms: 0,
+fn usable_alias(alias: &crate::alias::AliasCatalogEntry) -> agent::ModelDetails {
+    agent::ModelDetails {
+        model_id: alias.name.clone(),
+        display_model_id: alias.name.clone(),
+        display_name: alias.name.clone(),
+        display_name_short: alias.name.clone(),
+        thinking_details: Some(agent::ThinkingDetails::default()),
+        credentials: Some(cli_local_model_credentials()),
+        ..Default::default()
     }
 }
 
@@ -1205,6 +1608,36 @@ mod tests {
     }
 
     #[test]
+    fn large_context_models_split_normal_and_max_variants() {
+        let mut configured = model();
+        configured.context_window_tokens = Some(1_000_000);
+        let entry = available_model(&configured);
+        assert_eq!(entry.context_token_limit, Some(200_000));
+        assert_eq!(entry.context_token_limit_for_max_mode, Some(1_000_000));
+        assert_eq!(entry.supports_max_mode, Some(true));
+        let max_variants: Vec<_> = entry
+            .variants
+            .iter()
+            .filter(|variant| variant.is_max_mode)
+            .collect();
+        assert!(!max_variants.is_empty());
+        assert!(max_variants.iter().all(|variant| {
+            variant
+                .parameter_values
+                .iter()
+                .any(|parameter| parameter.id == "context" && parameter.value != "200k")
+        }));
+        assert!(max_variants
+            .iter()
+            .any(|variant| variant.is_default_max_config == Some(true)));
+        assert!(entry
+            .variants
+            .iter()
+            .any(|variant| !variant.is_max_mode
+                && variant.is_default_non_max_config == Some(true)));
+    }
+
+    #[test]
     fn cli_model_details_use_local_routing_credentials() {
         let details = usable_model(&model());
         assert_eq!(details.model_id, "local-model-hash");
@@ -1263,54 +1696,24 @@ mod tests {
     }
 
     #[test]
-    fn allowed_intents_list_standard_intents_plus_every_model() {
-        let models = vec![model()];
-        let intents = allowed_model_intents(&models, &[]);
+    fn allowed_intents_list_standard_intents_plus_every_candidate() {
+        let intents = allowed_model_intents(&["local-model-hash".into()]);
         assert_eq!(intents.len(), 4);
         assert_eq!(&intents[..3], &["fast", "balanced", "reasoning"]);
         assert_eq!(intents[3], "local-model-hash");
 
-        let plugin = PluginModelDescriptor {
-            id: "plugin:test/provider/model".into(),
-            plugin_id: "plugin:test".into(),
-            plugin_name: "Test Plugin".into(),
-            provider_id: "provider".into(),
-            model_id: "model".into(),
-            display_name: "Plugin Model".into(),
-            description: None,
-            icon: String::new(),
-            provider_type: "test".into(),
-            max_output_tokens: None,
-            images: false,
-            enabled: true,
-        };
-        let intents = allowed_model_intents(&models, &[plugin]);
+        let intents = allowed_model_intents(&[
+            "local-model-hash".into(),
+            "plugin:test/provider/model".into(),
+        ]);
         assert_eq!(intents.len(), 5);
         assert_eq!(intents[4], "plugin:test/provider/model");
-    }
 
-    #[test]
-    fn auto_entry_uses_the_configured_default_model() {
-        let models = vec![model()];
-        let configured = Some("local-model-hash");
-
-        let entry = auto_available_model(&models, &[], configured).expect("auto entry");
-        assert_eq!(entry.name, AUTO_MODEL_NAME);
-        assert_eq!(entry.server_model_name.as_deref(), Some(AUTO_MODEL_NAME));
-        assert_eq!(entry.client_display_name.as_deref(), Some("Auto"));
-
-        // 未配置的默认 ID 与 default_model_details 一样回退到第一个模型。
-        let fallback = auto_available_model(&models, &[], Some("missing-hash")).expect("fallback");
-        assert_eq!(
-            fallback
-                .tooltip_data
-                .and_then(|tooltip| tooltip.markdown_content),
-            Some("Auto (Local Model)".into())
-        );
-
-        // 没有可用模型时不发布条目。
-        assert!(auto_available_model(&[], &[], None).is_none());
-        assert!(auto_available_model(&[], &[], configured).is_none());
+        let intents = allowed_model_intents(&[
+            "local-model-hash".into(),
+            "group-route".into(),
+        ]);
+        assert_eq!(intents[4], "group-route");
     }
 }
 
@@ -1353,13 +1756,78 @@ mod catalog_cache_tests {
     }
 
     #[test]
-    fn fallback_prefers_the_last_complete_catalog() {
-        let cached = Bytes::from_static(b"official+local");
+    fn aliases_are_published_under_their_own_name() {
+        let alias = crate::alias::AliasCatalogEntry {
+            name: "route".into(),
+            description: "Ordered targets".into(),
+            available: true,
+        };
+        let available = available_alias(&alias);
+        assert_eq!(available.name, "route");
+        assert_eq!(available.client_display_name.as_deref(), Some("route"));
+        assert_eq!(available.server_model_name.as_deref(), Some("route"));
         assert_eq!(
-            fallback_catalog_body(Some(cached.clone())).unwrap(),
-            cached.to_vec()
+            available
+                .tooltip_data
+                .and_then(|tooltip| tooltip.markdown_content)
+                .as_deref(),
+            Some("Ordered targets")
         );
-        assert!(fallback_catalog_body(None).is_err());
+        let usable = usable_alias(&alias);
+        assert_eq!(usable.model_id, "route");
+        assert_eq!(usable.display_name, "route");
+    }
+
+    fn varint(mut value: u64) -> Vec<u8> {
+        let mut bytes = Vec::new();
+        loop {
+            let byte = (value & 0x7f) as u8;
+            value >>= 7;
+            if value == 0 {
+                bytes.push(byte);
+                break;
+            }
+            bytes.push(byte | 0x80);
+        }
+        bytes
+    }
+
+    fn length_delimited(field: u64, value: &[u8]) -> Vec<u8> {
+        let mut bytes = varint((field << 3) | 2);
+        bytes.extend_from_slice(&varint(value.len() as u64));
+        bytes.extend_from_slice(value);
+        bytes
+    }
+
+    #[test]
+    fn fallback_replaces_stale_local_entries_with_fresh_models() {
+        let local_model = length_delimited(1, b"local-model-hash");
+        let official_model = length_delimited(1, b"official-model");
+        let mut payload = length_delimited(1, b"default");
+        payload.extend_from_slice(&length_delimited(2, &local_model));
+        payload.extend_from_slice(&length_delimited(2, &official_model));
+        let mut cached = vec![0u8];
+        cached.extend_from_slice(&(payload.len() as u32).to_be_bytes());
+        cached.extend_from_slice(&payload);
+
+        let names = std::collections::HashSet::from(["local-model-hash".to_string()]);
+        let out = Bytes::from(fallback_catalog_body(Some(Bytes::from(cached)), b"FRESH", &names).unwrap());
+        let (framed, body) = unary_payload(&out).unwrap();
+        assert!(framed);
+        let body = String::from_utf8_lossy(&body);
+        assert!(body.ends_with("FRESH"));
+        assert!(!body.contains("local-model-hash"));
+        assert!(body.contains("official-model"));
+    }
+
+    #[test]
+    fn fallback_requires_a_cached_catalog() {
+        assert!(fallback_catalog_body(
+            None,
+            b"FRESH",
+            &std::collections::HashSet::new()
+        )
+        .is_err());
     }
 
     #[test]
@@ -1396,5 +1864,32 @@ mod catalog_cache_tests {
         let empty = directory.path().join("empty.pb");
         std::fs::write(&empty, b"").unwrap();
         assert_eq!(read_catalog(&empty).unwrap(), None);
+    }
+
+    #[test]
+    fn configured_custom_context_is_first_and_the_default_variant() {
+        let contexts = context_options(Some(272_000));
+        assert_eq!(contexts.first().unwrap(), &("272000".into(), "272K".into()));
+        assert!(!contexts.iter().any(|(_, name)| name.contains("Custom")));
+
+        let tooltip = TooltipData {
+            markdown_content: None,
+        };
+        let variants = model_variants("hash", "Model", &tooltip, &contexts, true, "272000", false);
+        let default = variants
+            .iter()
+            .find(|variant| variant.is_default_non_max_config.is_some())
+            .unwrap();
+        assert_eq!(
+            default.variant_string_representation.as_deref(),
+            Some("hash[context=272000,reasoning=high,fast=false]")
+        );
+    }
+
+    #[test]
+    fn configured_known_context_is_not_duplicated() {
+        let contexts = context_options(Some(356_000));
+        assert_eq!(contexts.len(), CONTEXTS.len());
+        assert_eq!(contexts.first().unwrap(), &("356k".into(), "356K".into()));
     }
 }

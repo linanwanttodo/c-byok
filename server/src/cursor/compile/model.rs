@@ -17,7 +17,7 @@ pub fn requested_model(request: &pb::AgentRunRequest) -> Result<ModelSpec> {
         .filter(|model| !model.is_empty())
     {
         ModelSpec {
-            model_id: model_id.into(),
+            model_id: crate::model::base_model_id(model_id).into(),
             display_name: details
                 .map(|model| model.display_name.clone())
                 .filter(|name| !name.is_empty()),
@@ -77,7 +77,7 @@ fn from_requested(
     details: Option<&pb::ModelDetails>,
 ) -> Result<ModelSpec> {
     let mut spec = ModelSpec {
-        model_id: model.model_id.clone(),
+        model_id: crate::model::base_model_id(&model.model_id).to_owned(),
         display_name: details
             .map(|model| model.display_name.clone())
             .filter(|name| !name.is_empty()),

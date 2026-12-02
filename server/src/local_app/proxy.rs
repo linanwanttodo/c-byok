@@ -290,7 +290,7 @@ mod tests {
 
     #[test]
     fn agent_transport_and_commit_routes_stay_together_in_every_tab_mode() {
-        for mode in [TabMode::Public, TabMode::Direct, TabMode::Custom] {
+        for mode in [TabMode::Direct, TabMode::Fim] {
             for path in [
                 "/agent.v1.AgentService/RunSSE",
                 "/aiserver.v1.InferenceService/RunInferenceSSE",
@@ -319,8 +319,7 @@ mod tests {
     #[test]
     fn tab_and_file_sync_follow_the_selected_mode() {
         for path in crate::cursor::services::tab::TAB_PATHS {
-            assert!(should_route_locally(path, TabMode::Public), "{path}");
-            assert!(should_route_locally(path, TabMode::Custom), "{path}");
+            assert!(should_route_locally(path, TabMode::Fim), "{path}");
             assert!(!should_route_locally(path, TabMode::Direct), "{path}");
         }
     }

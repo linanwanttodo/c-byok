@@ -34,6 +34,7 @@ pub struct NetworkClients {
 struct ClientCache {
     default: Option<reqwest::Client>,
     cursor: Option<reqwest::Client>,
+    cursor_http2: Option<reqwest::Client>,
     provider: Option<(Duration, reqwest::Client)>,
     /// Fingerprint of the proxy configuration the cached clients were built
     /// with, and when the fingerprint was last recomputed.
@@ -76,6 +77,26 @@ impl NetworkClients {
             .redirect(reqwest::redirect::Policy::none())
             .build()?;
         cache.cursor = Some(client.clone());
+        Ok(client)
+    }
+
+    /// Cursor's agent backend streams requests and responses at once, so it
+    /// needs HTTP/2 while every other client stays on HTTP/1.1.
+    pub async fn cursor_http2_client(&self) -> Result<reqwest::Client> {
+        self.invalidate_if_proxy_changed().await;
+        if let Some(client) = self.cache.read().await.cursor_http2.clone() {
+            return Ok(client);
+        }
+        let mut cache = self.cache.write().await;
+        if let Some(client) = cache.cursor_http2.clone() {
+            return Ok(client);
+        }
+        let client = client_builder(&self.store)
+            .await?
+            .redirect(reqwest::redirect::Policy::none())
+            .http2_prior_knowledge()
+            .build()?;
+        cache.cursor_http2 = Some(client.clone());
         Ok(client)
     }
 
@@ -237,8 +258,9 @@ mod macos {
 pub async fn client_builder(store: &Store) -> Result<reqwest::ClientBuilder> {
     let settings = store.proxy_settings_secret().await?;
     // Use the platform TLS stack for compatibility with provider gateways that
-    // only offer legacy TLS 1.2 cipher suites unsupported by rustls.
-    let mut builder = reqwest::Client::builder().use_native_tls();
+    // only offer legacy TLS 1.2 cipher suites unsupported by rustls. Only the
+    // Cursor agent relay opts into HTTP/2.
+    let mut builder = reqwest::Client::builder().use_native_tls().http1_only();
     if settings.mode.is_custom() {
         builder = builder.proxy(custom_proxy(&settings)?);
     }
@@ -251,7 +273,9 @@ pub async fn client(store: &Store) -> Result<reqwest::Client> {
 
 pub async fn blocking_client_builder(store: &Store) -> Result<reqwest::blocking::ClientBuilder> {
     let settings = store.proxy_settings_secret().await?;
-    let mut builder = reqwest::blocking::Client::builder().use_native_tls();
+    let mut builder = reqwest::blocking::Client::builder()
+        .use_native_tls()
+        .http1_only();
     if settings.mode.is_custom() {
         builder = builder.proxy(custom_proxy(&settings)?);
     }
@@ -275,7 +299,7 @@ pub fn reject_self_proxy(address: &str, local_proxy_port: u16) -> Result<()> {
         .map_err(|error| Error::Config(format!("invalid proxy address: {error}")))?;
     if url.port_or_known_default() == Some(local_proxy_port) && url_host_is_loopback(&url) {
         return Err(Error::Config(
-            "proxy address cannot point to the Cursor BYOK local proxy".into(),
+            "proxy address cannot point to the Grok Build BYOK local proxy".into(),
         ));
     }
     Ok(())

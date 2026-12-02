@@ -3,6 +3,7 @@ import {
   checkForUpdate,
   hasNativeAppLifecycle,
   installUpdate,
+  readDesktopSettings,
   type AppUpdate,
 } from "../native/appLifecycle";
 
@@ -10,15 +11,20 @@ export type UpdateSnapshot = {
   availableVersion: string | null;
   checking: boolean;
   installing: boolean;
+  updatesPaused: boolean;
+  updateMirror: string;
 };
 
 let snapshot: UpdateSnapshot = {
   availableVersion: null,
   checking: false,
   installing: false,
+  updatesPaused: false,
+  updateMirror: "github",
 };
 let availableUpdate: AppUpdate | null = null;
 let pendingCheck: Promise<string | null> | null = null;
+let settingsLoaded: Promise<void> | null = null;
 const listeners = new Set<() => void>();
 
 function update(patch: Partial<UpdateSnapshot>) {
@@ -40,8 +46,39 @@ export const updateStore = {
   },
   getSnapshot: () => snapshot,
 
+  async refreshSettings(): Promise<void> {
+    if (!hasNativeAppLifecycle()) return;
+    try {
+      const settings = await readDesktopSettings();
+      update({ updatesPaused: settings.updates_paused, updateMirror: settings.update_mirror });
+    } catch {
+      // Settings stay at their previous values when the store is unavailable.
+    }
+  },
+
+  /// 检查前先加载一次设置,保证暂停状态下前端不会发起自动检查。
+  async ensureSettingsLoaded(): Promise<void> {
+    if (!hasNativeAppLifecycle()) return;
+    settingsLoaded ??= this.refreshSettings();
+    await settingsLoaded;
+  },
+
+  async setPaused(paused: boolean): Promise<void> {
+    update({ updatesPaused: paused });
+    if (paused && availableUpdate) await replaceAvailableUpdate(null);
+  },
+
+  setMirror(mirror: string): void {
+    update({ updateMirror: mirror });
+  },
+
   async check(): Promise<string | null> {
     if (!hasNativeAppLifecycle()) return null;
+    await this.ensureSettingsLoaded();
+    if (snapshot.updatesPaused) {
+      await replaceAvailableUpdate(null);
+      return null;
+    }
     if (pendingCheck) return pendingCheck;
     update({ checking: true });
     pendingCheck = (async () => {

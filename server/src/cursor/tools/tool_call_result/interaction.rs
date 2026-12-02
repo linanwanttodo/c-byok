@@ -246,7 +246,12 @@ pub(crate) fn complete_web_fetch(
                     };
                     format!(
                         "<system_reminder>WebFetch cached content_id: {}. UTF-8 bytes {}..{} of {}. {} Cached content is private to this conversation and retained for up to 24 hours, subject to cache capacity; fetch the original URL again if expired.</system_reminder>\n{}",
-                        cache.content_id, cache.offset, cache.offset + page.markdown.len(), cache.total_bytes, continuation, page.markdown
+                        cache.content_id,
+                        cache.offset,
+                        cache.offset + page.markdown.len(),
+                        cache.total_bytes,
+                        continuation,
+                        page.markdown
                     )
                 }
                 None => page.markdown.clone(),

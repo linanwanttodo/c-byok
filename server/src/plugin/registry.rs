@@ -20,6 +20,7 @@ use super::{
     oauth_callback::{self, CallbackHandle, CallbackOutcome, CallbackRequest},
     runtime::PluginRuntime,
     state::{now_ms, PluginStateStore, ResourceDraft, ResourcePatch, ResourceRecord, StoredModel},
+    system_prompt::SystemPromptOptions,
     wire,
     worker::{PluginWorker, WorkerStreamItem},
 };
@@ -118,6 +119,13 @@ pub enum OAuthPollResponse {
 
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
+pub struct ImportDirectoryResponse {
+    pub id: String,
+    pub name: String,
+}
+
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct ImportResponse {
     pub added: usize,
     pub updated: usize,
@@ -167,6 +175,15 @@ impl PluginRegistry {
         })
     }
 
+    /// Options for the bundled host-driven system-prompt plugin.
+    pub async fn system_prompt_options(&self) -> Result<SystemPromptOptions> {
+        SystemPromptOptions::load(self.inner.state.data()).await
+    }
+
+    pub async fn set_system_prompt_options(&self, options: SystemPromptOptions) -> Result<()> {
+        options.save(self.inner.state.data()).await
+    }
+
     pub async fn plugins(&self) -> Vec<PluginDescriptor> {
         let Some(executable) = self.inner.runtime.executable() else {
             return self
@@ -190,6 +207,24 @@ impl PluginRegistry {
             plugins.push(self.descriptor(&entry, &executable).await);
         }
         plugins
+    }
+
+    /// Copies a user-selected directory into the installed catalog.
+    pub async fn import_directory(&self, path: &Path) -> Result<ImportDirectoryResponse> {
+        let executable = self.inner.runtime.executable();
+        let plugin = self
+            .inner
+            .catalog
+            .install_user_plugin(path, executable.as_deref())
+            .await?;
+        if let Some(worker) = self.inner.workers.lock().await.remove(&plugin.id) {
+            worker.stop().await;
+        }
+        *self.inner.entries.write().await = None;
+        Ok(ImportDirectoryResponse {
+            id: plugin.id,
+            name: plugin.name,
+        })
     }
 
     /// 已满足调用条件的全部插件模型;每个模型独立进入 Cursor 目录。

@@ -8,27 +8,26 @@ use super::{now_ms, Store};
 const PORT_SETTINGS_KEY: &str = "network_ports";
 const PROXY_SETTINGS_KEY: &str = "outbound_proxy";
 const TAB_SETTINGS_KEY: &str = "cursor_tab";
-const INSTALLATION_ID_KEY: &str = "installation_id";
 const DESKTOP_SETTINGS_KEY: &str = "desktop_lifecycle";
 const COMMIT_SETTINGS_KEY: &str = "commit_settings";
 const REVIEW_SETTINGS_KEY: &str = "review_settings";
+const AUTO_REVIEW_SETTINGS_KEY: &str = "auto_review_settings";
 const CURSOR_TAKEOVER_ENABLED_KEY: &str = "cursor_takeover_enabled";
 const PRICING_SETTINGS_KEY: &str = "token_pricing";
 const EXTERNAL_API_SETTINGS_KEY: &str = "external_api";
+const APP_API_SETTINGS_KEY: &str = "app_api";
 const COMPACTION_SETTINGS_KEY: &str = "conversation_compaction";
-const DEFAULT_MODEL_KEY: &str = "default_model";
+pub(crate) const DEFAULT_MODEL_KEY: &str = "default_model";
+const CURSOR_VERSION_KEY: &str = "cursor_version";
 const AUTO_ROUTING_KEY: &str = "auto_routing";
-const SYSTEM_PROMPT_KEY: &str = "global_system_prompt";
 
 /// Embedded default system prompts for commit message generation.
 pub const DEFAULT_COMMIT_PROMPT_ZH_CN: &str = include_str!("../../prompt/cursor/commit/zh-CN.md");
 pub const DEFAULT_COMMIT_PROMPT_EN_US: &str = include_str!("../../prompt/cursor/commit/en-US.md");
 
-pub const MIN_COMPACTION_RESERVE_TOKENS: u64 = 50_000;
-pub const MAX_COMPACTION_RESERVE_TOKENS: u64 = 150_000;
-pub const DEFAULT_COMPACTION_RESERVE_TOKENS: u64 = 100_000;
-
-pub const PUBLIC_TAB_SERVICE_URL: &str = "https://tab.leokun.cn";
+pub const MIN_COMPACTION_PERCENT: u8 = 50;
+pub const MAX_COMPACTION_PERCENT: u8 = 99;
+pub const DEFAULT_COMPACTION_PERCENT: u8 = 90;
 
 #[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq, Serialize)]
 pub struct PortSettings {
@@ -40,6 +39,36 @@ pub struct PortSettings {
 pub struct ExternalApiSettings {
     pub enabled: bool,
     pub api_key: String,
+}
+
+#[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum AppApiAuthMethod {
+    #[default]
+    Bearer,
+    ApiKey,
+}
+
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize)]
+pub struct AppApiSettings {
+    pub enabled: bool,
+    #[serde(default)]
+    pub auth_required: bool,
+    #[serde(default)]
+    pub auth_method: AppApiAuthMethod,
+    #[serde(default)]
+    pub api_key: String,
+}
+
+impl Default for AppApiSettings {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            auth_required: false,
+            auth_method: AppApiAuthMethod::Bearer,
+            api_key: String::new(),
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Serialize)]
@@ -79,15 +108,62 @@ impl ProxyMode {
 #[serde(rename_all = "snake_case")]
 pub enum TabMode {
     #[default]
-    Public,
     Direct,
-    Custom,
+    Fim,
 }
 
-#[derive(Clone, Debug, Default, Deserialize, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 pub struct TabSettings {
     pub mode: TabMode,
-    pub address: String,
+    pub fim_base_url: String,
+    pub fim_api_key: String,
+    pub fim_model: String,
+    pub fim_max_tokens: u32,
+    pub fim_temperature: f32,
+}
+
+impl Default for TabSettings {
+    fn default() -> Self {
+        Self {
+            mode: TabMode::Direct,
+            fim_base_url: "https://api.deepseek.com/beta".into(),
+            fim_api_key: String::new(),
+            fim_model: "deepseek-flash".into(),
+            fim_max_tokens: 128,
+            fim_temperature: 0.2,
+        }
+    }
+}
+
+/// 更新下载镜像。序列化值与前端下拉框的取值保持一致。
+#[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq, Serialize)]
+pub enum UpdateMirror {
+    #[serde(rename = "ghproxy")]
+    Ghproxy,
+    #[serde(rename = "gh-proxy.com")]
+    GhProxyCom,
+    #[default]
+    #[serde(rename = "github", other)]
+    Github,
+}
+
+impl UpdateMirror {
+    pub fn prefix(self) -> &'static str {
+        match self {
+            Self::Github => "",
+            Self::Ghproxy => "https://ghproxy.net/",
+            Self::GhProxyCom => "https://gh-proxy.com/",
+        }
+    }
+
+    /// 无法识别的取值回退到 GitHub 直连。
+    pub fn parse(raw: &str) -> Self {
+        match raw {
+            "ghproxy" => Self::Ghproxy,
+            "gh-proxy.com" => Self::GhProxyCom,
+            _ => Self::Github,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq, Serialize)]
@@ -96,6 +172,10 @@ pub struct DesktopSettings {
     pub silent_start: bool,
     #[serde(default = "default_true")]
     pub show_dock_icon: bool,
+    #[serde(default)]
+    pub update_mirror: UpdateMirror,
+    #[serde(default)]
+    pub updates_paused: bool,
 }
 
 impl Default for DesktopSettings {
@@ -103,6 +183,8 @@ impl Default for DesktopSettings {
         Self {
             silent_start: false,
             show_dock_icon: true,
+            update_mirror: UpdateMirror::Github,
+            updates_paused: false,
         }
     }
 }
@@ -111,47 +193,84 @@ fn default_true() -> bool {
     true
 }
 
+/// 上下文压缩阈值。历史行里的 `reserve_tokens` 字段被忽略并回退到默认值。
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq, Serialize)]
 pub struct CompactionSettings {
-    pub reserve_tokens: u64,
+    #[serde(default = "default_compaction_percent")]
+    pub compact_at_percent: u8,
+}
+
+fn default_compaction_percent() -> u8 {
+    DEFAULT_COMPACTION_PERCENT
 }
 
 /// Cursor Auto 入口的路由开关。开启后 Auto 解析为已配置的默认模型;
 /// 关闭时保持服务器默认行为。
+///
+/// `mode` 控制 Auto 如何选择模型:
+/// - `default`: Auto 固定解析为默认模型。
+/// - `smart`: 服务端按请求复杂度在 `model_tiers` 标注的模型间选择。
 #[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum AutoRoutingMode {
+    #[default]
+    Default,
+    Smart,
+}
+
+/// 智能路由时模型参与的复杂度档位。
+#[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ModelTier {
+    Fast,
+    #[default]
+    Balanced,
+    Reasoning,
+}
+
+/// 单个模型在智能路由中的档位标注。
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize)]
+pub struct ModelTierTag {
+    pub model_id: String,
+    pub tier: ModelTier,
+}
+
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize)]
 pub struct AutoRoutingSettings {
     #[serde(default)]
     pub auto_uses_custom: bool,
+    #[serde(default)]
+    pub mode: AutoRoutingMode,
+    #[serde(default)]
+    pub model_tiers: Vec<ModelTierTag>,
+}
+
+impl Default for AutoRoutingSettings {
+    fn default() -> Self {
+        Self {
+            auto_uses_custom: false,
+            mode: AutoRoutingMode::Default,
+            model_tiers: Vec::new(),
+        }
+    }
 }
 
 impl Default for CompactionSettings {
     fn default() -> Self {
         Self {
-            reserve_tokens: DEFAULT_COMPACTION_RESERVE_TOKENS,
+            compact_at_percent: DEFAULT_COMPACTION_PERCENT,
         }
     }
 }
 
 impl CompactionSettings {
     fn validate(self) -> Result<Self> {
-        if !(MIN_COMPACTION_RESERVE_TOKENS..=MAX_COMPACTION_RESERVE_TOKENS)
-            .contains(&self.reserve_tokens)
-        {
+        if !(MIN_COMPACTION_PERCENT..=MAX_COMPACTION_PERCENT).contains(&self.compact_at_percent) {
             return Err(crate::Error::Config(format!(
-                "compaction reserve tokens must be between {MIN_COMPACTION_RESERVE_TOKENS} and {MAX_COMPACTION_RESERVE_TOKENS}"
+                "compaction percent must be between {MIN_COMPACTION_PERCENT} and {MAX_COMPACTION_PERCENT}"
             )));
         }
         Ok(self)
-    }
-}
-
-impl TabSettings {
-    pub fn service_url(&self) -> Option<&str> {
-        match self.mode {
-            TabMode::Public => Some(PUBLIC_TAB_SERVICE_URL),
-            TabMode::Direct => None,
-            TabMode::Custom => Some(&self.address),
-        }
     }
 }
 
@@ -260,6 +379,32 @@ pub struct ProxySettingsInput {
     pub password: Option<String>,
 }
 
+/// User preferences for Auto-review of Shell, WebFetch and MCP calls.
+///
+/// `enabled` is the master switch. Each category flag selects which call
+/// kinds are reviewed. Empty `model_id` reviews with the Run's own model;
+/// a non-empty value names a configured model to review with instead.
+#[derive(Clone, Debug, Default, Deserialize, PartialEq, Eq, Serialize)]
+pub struct AutoReviewSettings {
+    #[serde(default)]
+    pub enabled: bool,
+    #[serde(default = "default_true")]
+    pub review_shell: bool,
+    #[serde(default = "default_true")]
+    pub review_web: bool,
+    #[serde(default = "default_true")]
+    pub review_mcp: bool,
+    #[serde(default)]
+    pub model_id: String,
+}
+
+impl AutoReviewSettings {
+    pub fn review_model_id(&self) -> Option<&str> {
+        let model_id = self.model_id.trim();
+        (!model_id.is_empty()).then_some(model_id)
+    }
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
 pub struct ProxySettings {
     pub mode: ProxyMode,
@@ -308,7 +453,10 @@ impl Store {
     }
 
     pub async fn set_default_model_id(&self, model_id: Option<&str>) -> Result<()> {
-        let model_id = model_id.map(str::to_owned);
+        let model_id = model_id
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+            .map(str::to_owned);
         let value_json = serde_json::to_string(&model_id)?;
         let _write = self.writes.lock().await;
         sqlx::query("INSERT INTO service_settings(setting_key, value_json, updated_at_ms) VALUES (?, ?, ?) ON CONFLICT(setting_key) DO UPDATE SET value_json = excluded.value_json, updated_at_ms = excluded.updated_at_ms")
@@ -317,6 +465,36 @@ impl Store {
             .bind(now_ms())
             .execute(&self.pool)
             .await?;
+        Ok(())
+    }
+
+    /// Last Cursor version observed while takeover was active. A change means
+    /// Cursor's updater relaunched it without `--test-backend-url`.
+    pub(crate) async fn cursor_version(&self) -> Result<Option<String>> {
+        let value = sqlx::query_scalar::<_, String>(
+            "SELECT value_json FROM service_settings WHERE setting_key = ?",
+        )
+        .bind(CURSOR_VERSION_KEY)
+        .fetch_optional(&self.pool)
+        .await?;
+        value
+            .map(|value| serde_json::from_str(&value).map_err(Into::into))
+            .unwrap_or(Ok(None))
+    }
+
+    pub(crate) async fn set_cursor_version(&self, version: &str) -> Result<()> {
+        let value_json = serde_json::to_string(version)?;
+        let _write = self.writes.lock().await;
+        sqlx::query(
+            "INSERT INTO service_settings(setting_key, value_json, updated_at_ms) VALUES (?, ?, ?)
+             ON CONFLICT(setting_key) DO UPDATE SET
+             value_json = excluded.value_json, updated_at_ms = excluded.updated_at_ms",
+        )
+        .bind(CURSOR_VERSION_KEY)
+        .bind(value_json)
+        .bind(now_ms())
+        .execute(&self.pool)
+        .await?;
         Ok(())
     }
 
@@ -345,31 +523,6 @@ impl Store {
             .execute(&self.pool)
             .await?;
         Ok(settings)
-    }
-
-    pub async fn global_system_prompt(&self) -> Result<String> {
-        let value = sqlx::query_scalar::<_, String>(
-            "SELECT value_json FROM service_settings WHERE setting_key = ?",
-        )
-        .bind(SYSTEM_PROMPT_KEY)
-        .fetch_optional(&self.pool)
-        .await?;
-        value
-            .map(|value| serde_json::from_str::<String>(&value).map_err(Into::into))
-            .unwrap_or(Ok(String::new()))
-    }
-
-    pub async fn set_global_system_prompt(&self, prompt: &str) -> Result<String> {
-        let prompt = prompt.trim().to_owned();
-        let value_json = serde_json::to_string(&prompt)?;
-        let _write = self.writes.lock().await;
-        sqlx::query("INSERT INTO service_settings(setting_key, value_json, updated_at_ms) VALUES (?, ?, ?) ON CONFLICT(setting_key) DO UPDATE SET value_json = excluded.value_json, updated_at_ms = excluded.updated_at_ms")
-            .bind(SYSTEM_PROMPT_KEY)
-            .bind(value_json)
-            .bind(now_ms())
-            .execute(&self.pool)
-            .await?;
-        Ok(prompt)
     }
 
     pub async fn external_api_settings(&self) -> Result<ExternalApiSettings> {
@@ -405,6 +558,39 @@ impl Store {
         Ok(settings)
     }
 
+    pub async fn app_api_settings(&self) -> Result<AppApiSettings> {
+        let value = sqlx::query_scalar::<_, String>(
+            "SELECT value_json FROM service_settings WHERE setting_key = ?",
+        )
+        .bind(APP_API_SETTINGS_KEY)
+        .fetch_optional(&self.pool)
+        .await?;
+        value
+            .map(|value| serde_json::from_str(&value).map_err(Into::into))
+            .unwrap_or_else(|| Ok(AppApiSettings::default()))
+    }
+
+    pub async fn set_app_api_settings(
+        &self,
+        mut settings: AppApiSettings,
+    ) -> Result<AppApiSettings> {
+        settings.api_key = settings.api_key.trim().to_owned();
+        if settings.enabled && settings.auth_required && settings.api_key.is_empty() {
+            return Err(crate::Error::Config(
+                "application API key is required when authorization is enabled".into(),
+            ));
+        }
+        let value_json = serde_json::to_string(&settings)?;
+        let _write = self.writes.lock().await;
+        sqlx::query("INSERT INTO service_settings(setting_key, value_json, updated_at_ms) VALUES (?, ?, ?) ON CONFLICT(setting_key) DO UPDATE SET value_json = excluded.value_json, updated_at_ms = excluded.updated_at_ms")
+            .bind(APP_API_SETTINGS_KEY)
+            .bind(value_json)
+            .bind(now_ms())
+            .execute(&self.pool)
+            .await?;
+        Ok(settings)
+    }
+
     pub(crate) async fn cursor_takeover_enabled(&self) -> Result<bool> {
         let value = sqlx::query_scalar::<_, String>(
             "SELECT value_json FROM service_settings WHERE setting_key = ?",
@@ -429,30 +615,6 @@ impl Store {
         .execute(&self.pool)
         .await?;
         Ok(())
-    }
-
-    pub(crate) async fn installation_id(&self) -> Result<String> {
-        let generated = uuid::Uuid::new_v4().to_string();
-        let _write = self.writes.lock().await;
-        sqlx::query(
-            "INSERT INTO service_settings(setting_key, value_json, updated_at_ms) VALUES (?, ?, ?) ON CONFLICT(setting_key) DO NOTHING",
-        )
-        .bind(INSTALLATION_ID_KEY)
-        .bind(serde_json::to_string(&generated)?)
-        .bind(now_ms())
-        .execute(&self.pool)
-        .await?;
-        let value = sqlx::query_scalar::<_, String>(
-            "SELECT value_json FROM service_settings WHERE setting_key = ?",
-        )
-        .bind(INSTALLATION_ID_KEY)
-        .fetch_one(&self.pool)
-        .await?;
-        let installation_id = serde_json::from_str::<String>(&value)?;
-        uuid::Uuid::parse_str(&installation_id).map_err(|error| {
-            crate::Error::Store(format!("invalid persisted installation ID: {error}"))
-        })?;
-        Ok(installation_id)
     }
 
     pub(crate) async fn proxy_settings_secret(&self) -> Result<ProxySettingsSecret> {
@@ -524,20 +686,27 @@ impl Store {
         .bind(TAB_SETTINGS_KEY)
         .fetch_optional(&self.pool)
         .await?;
-        value
-            .map(|value| serde_json::from_str(&value).map_err(Into::into))
-            .unwrap_or_else(|| Ok(TabSettings::default()))
+        Ok(value
+            .map(|value| {
+                serde_json::from_str(&value).unwrap_or_else(|error| {
+                    tracing::warn!(%error, "stored TAB settings are obsolete; using defaults");
+                    TabSettings::default()
+                })
+            })
+            .unwrap_or_default())
     }
 
     pub async fn set_tab_settings(&self, mut settings: TabSettings) -> Result<TabSettings> {
-        settings.address = settings.address.trim().trim_end_matches('/').to_owned();
-        if settings.mode == TabMode::Custom {
-            let parsed = url::Url::parse(&settings.address).map_err(|error| {
-                crate::Error::Config(format!("invalid TAB service address: {error}"))
+        settings.fim_base_url = settings.fim_base_url.trim().trim_end_matches('/').to_owned();
+        settings.fim_model = settings.fim_model.trim().to_owned();
+        settings.fim_api_key = settings.fim_api_key.trim().to_owned();
+        if settings.mode == TabMode::Fim {
+            let parsed = url::Url::parse(&settings.fim_base_url).map_err(|error| {
+                crate::Error::Config(format!("invalid FIM service address: {error}"))
             })?;
             if !matches!(parsed.scheme(), "http" | "https") {
                 return Err(crate::Error::Config(
-                    "TAB service address must use http or https".into(),
+                    "FIM service address must use http or https".into(),
                 ));
             }
             if parsed.host_str().is_none()
@@ -545,9 +714,19 @@ impl Store {
                 || parsed.fragment().is_some()
             {
                 return Err(crate::Error::Config(
-                    "TAB service address must be a base URL without a query or fragment".into(),
+                    "FIM service address must be a base URL without a query or fragment".into(),
                 ));
             }
+            if settings.fim_model.is_empty() {
+                return Err(crate::Error::Config("FIM model is required".into()));
+            }
+            settings.fim_max_tokens = settings.fim_max_tokens.clamp(1, 2_048);
+            if !settings.fim_temperature.is_finite() {
+                return Err(crate::Error::Config(
+                    "FIM temperature must be a finite number".into(),
+                ));
+            }
+            settings.fim_temperature = settings.fim_temperature.clamp(0.0, 2.0);
         }
         let value_json = serde_json::to_string(&settings)?;
         let _write = self.writes.lock().await;
@@ -685,8 +864,55 @@ impl Store {
         Ok(settings)
     }
 
+    pub async fn auto_review_settings(&self) -> Result<AutoReviewSettings> {
+        let value = sqlx::query_scalar::<_, String>(
+            "SELECT value_json FROM service_settings WHERE setting_key = ?",
+        )
+        .bind(AUTO_REVIEW_SETTINGS_KEY)
+        .fetch_optional(&self.pool)
+        .await?;
+        value
+            .map(|value| serde_json::from_str(&value).map_err(Into::into))
+            .unwrap_or_else(|| Ok(AutoReviewSettings::default()))
+    }
+
+    pub async fn set_auto_review_settings(
+        &self,
+        settings: AutoReviewSettings,
+    ) -> Result<AutoReviewSettings> {
+        let settings = AutoReviewSettings {
+            model_id: settings.model_id.trim().to_owned(),
+            ..settings
+        };
+        let value_json = serde_json::to_string(&settings)?;
+        let _write = self.writes.lock().await;
+        sqlx::query(
+            "INSERT INTO service_settings(setting_key, value_json, updated_at_ms) VALUES (?, ?, ?)
+             ON CONFLICT(setting_key) DO UPDATE SET
+             value_json = excluded.value_json, updated_at_ms = excluded.updated_at_ms",
+        )
+        .bind(AUTO_REVIEW_SETTINGS_KEY)
+        .bind(value_json)
+        .bind(now_ms())
+        .execute(&self.pool)
+        .await?;
+        Ok(settings)
+    }
+
+    pub(crate) async fn clear_auto_review_model_if_deleted(&self, model_hash: &str) -> Result<()> {
+        let settings = self.auto_review_settings().await?;
+        if settings.model_id != model_hash {
+            return Ok(());
+        }
+        self.set_auto_review_settings(AutoReviewSettings {
+            model_id: String::new(),
+            ..settings
+        })
+        .await?;
+        Ok(())
+    }
+
     /// Drops a review model reference that points at a just-deleted model.
-    ///
     /// Fork ad2b597 keeps a *manually deselected* review choice dangling so a
     /// stale selection fails visibly instead of billing another adapter. When
     /// the server itself deletes the model, there is no visible selection left
@@ -770,15 +996,42 @@ impl Store {
 mod tests {
     use super::{
         read_proxy_settings, CommitPromptLocale, CommitSettings, CompactionSettings,
-        ExternalApiSettings, ProxyMode, ProxySettingsInput, ProxySettingsSecret, Store,
-        TokenPricingSettings, DEFAULT_COMMIT_PROMPT_EN_US, DEFAULT_COMMIT_PROMPT_ZH_CN,
-        MAX_COMPACTION_RESERVE_TOKENS, MIN_COMPACTION_RESERVE_TOKENS, PROXY_SETTINGS_KEY,
+        DesktopSettings, ExternalApiSettings, ProxyMode, ProxySettingsInput, ProxySettingsSecret,
+        Store, TokenPricingSettings, UpdateMirror, DEFAULT_COMMIT_PROMPT_EN_US,
+        DEFAULT_COMMIT_PROMPT_ZH_CN, MAX_COMPACTION_PERCENT, MIN_COMPACTION_PERCENT,
+        PROXY_SETTINGS_KEY,
     };
 
     /// The `outbound_proxy` row exactly as builds before the `system` -> `default`
     /// rename wrote it.
     const LEGACY_PROXY_ROW: &str =
         r#"{"mode":"system","address":"","auth_enabled":false,"username":"","password":""}"#;
+
+    #[test]
+    fn update_mirror_prefixes_match_the_selected_mirror() {
+        assert_eq!(UpdateMirror::Github.prefix(), "");
+        assert_eq!(UpdateMirror::Ghproxy.prefix(), "https://ghproxy.net/");
+        assert_eq!(UpdateMirror::GhProxyCom.prefix(), "https://gh-proxy.com/");
+    }
+
+    #[test]
+    fn update_mirror_parse_falls_back_to_github_on_unknown_values() {
+        assert_eq!(UpdateMirror::parse("github"), UpdateMirror::Github);
+        assert_eq!(UpdateMirror::parse("ghproxy"), UpdateMirror::Ghproxy);
+        assert_eq!(
+            UpdateMirror::parse("gh-proxy.com"),
+            UpdateMirror::GhProxyCom
+        );
+        assert_eq!(UpdateMirror::parse("jsdelivr"), UpdateMirror::Github);
+        assert_eq!(UpdateMirror::parse(""), UpdateMirror::Github);
+    }
+
+    #[test]
+    fn desktop_settings_defaults_keep_updates_enabled_with_github_direct() {
+        let settings: DesktopSettings = serde_json::from_str("{}").unwrap();
+        assert_eq!(settings.update_mirror, UpdateMirror::Github);
+        assert!(!settings.updates_paused);
+    }
 
     #[test]
     fn commit_prompt_locale_maps_unknown_interface_languages_to_english() {
@@ -886,6 +1139,24 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn desktop_settings_persist_the_update_mirror_and_pause_flag() {
+        let directory = tempfile::tempdir().unwrap();
+        let url = format!("sqlite://{}", directory.path().join("test.db").display());
+        let store = Store::connect(&url).await.unwrap();
+        store
+            .set_desktop_settings(DesktopSettings {
+                update_mirror: UpdateMirror::Ghproxy,
+                updates_paused: true,
+                ..DesktopSettings::default()
+            })
+            .await
+            .unwrap();
+        let saved = store.desktop_settings().await.unwrap();
+        assert_eq!(saved.update_mirror, UpdateMirror::Ghproxy);
+        assert!(saved.updates_paused);
+    }
+
+    #[tokio::test]
     async fn token_pricing_settings_persists_and_reads_back() {
         let directory = tempfile::tempdir().unwrap();
         let url = format!("sqlite://{}", directory.path().join("test.db").display());
@@ -957,30 +1228,37 @@ mod tests {
         );
         let saved = store
             .set_compaction_settings(CompactionSettings {
-                reserve_tokens: 125_000,
+                compact_at_percent: 75,
             })
             .await
             .unwrap();
-        assert_eq!(saved.reserve_tokens, 125_000);
+        assert_eq!(saved.compact_at_percent, 75);
         assert_eq!(store.compaction_settings().await.unwrap(), saved);
         assert!(store
             .set_compaction_settings(CompactionSettings {
-                reserve_tokens: MIN_COMPACTION_RESERVE_TOKENS - 1,
+                compact_at_percent: MIN_COMPACTION_PERCENT - 1,
             })
             .await
             .is_err());
         assert!(store
             .set_compaction_settings(CompactionSettings {
-                reserve_tokens: MAX_COMPACTION_RESERVE_TOKENS + 1,
+                compact_at_percent: MAX_COMPACTION_PERCENT + 1,
             })
             .await
             .is_err());
+    }
+
+    #[test]
+    fn compaction_settings_ignore_legacy_reserve_rows() {
+        let legacy = serde_json::from_str::<CompactionSettings>(r#"{"reserve_tokens":125000}"#)
+            .unwrap_or_else(|_| CompactionSettings::default());
+        assert_eq!(legacy, CompactionSettings::default());
     }
 }
 
 #[cfg(test)]
 mod default_model_tests {
-    use super::{AutoRoutingSettings, Store};
+    use super::{AutoRoutingMode, AutoRoutingSettings, ModelTier, ModelTierTag, Store};
 
     #[tokio::test]
     async fn default_model_id_round_trips_and_clears() {
@@ -1014,10 +1292,17 @@ mod default_model_tests {
         let saved = store
             .set_auto_routing_settings(AutoRoutingSettings {
                 auto_uses_custom: true,
+                mode: AutoRoutingMode::Smart,
+                model_tiers: vec![ModelTierTag {
+                    model_id: "model-hash".into(),
+                    tier: ModelTier::Fast,
+                }],
             })
             .await
             .unwrap();
         assert!(saved.auto_uses_custom);
+        assert_eq!(saved.mode, AutoRoutingMode::Smart);
+        assert_eq!(saved.model_tiers.len(), 1);
         assert_eq!(
             Store::connect(&url)
                 .await
@@ -1037,40 +1322,71 @@ mod default_model_tests {
             )
             .unwrap(),
             AutoRoutingSettings {
-                auto_uses_custom: true
+                auto_uses_custom: true,
+                mode: AutoRoutingMode::Default,
+                model_tiers: Vec::new(),
             }
         );
     }
+}
+
+#[cfg(test)]
+mod auto_review_settings_tests {
+    use super::{AutoReviewSettings, Store};
 
     #[tokio::test]
-    async fn global_system_prompt_round_trips_and_trims() {
+    async fn auto_review_settings_round_trips_and_trims_the_model() {
         let directory = tempfile::tempdir().unwrap();
         let url = format!("sqlite://{}", directory.path().join("test.db").display());
         let store = Store::connect(&url).await.unwrap();
 
-        assert_eq!(store.global_system_prompt().await.unwrap(), "");
-        let saved = store
-            .set_global_system_prompt("  始终使用中文回答。  ")
-            .await
-            .unwrap();
-        assert_eq!(saved, "始终使用中文回答。");
         assert_eq!(
-            Store::connect(&url)
+            store.auto_review_settings().await.unwrap(),
+            AutoReviewSettings::default()
+        );
+        assert_eq!(
+            store
+                .auto_review_settings()
                 .await
                 .unwrap()
-                .global_system_prompt()
-                .await
-                .unwrap(),
-            "始终使用中文回答。"
+                .review_model_id(),
+            None
         );
-        store.set_global_system_prompt("   ").await.unwrap();
-        assert_eq!(store.global_system_prompt().await.unwrap(), "");
+
+        let saved = store
+            .set_auto_review_settings(AutoReviewSettings {
+                enabled: true,
+                review_shell: true,
+                review_web: false,
+                review_mcp: true,
+                model_id: " model-hash ".into(),
+            })
+            .await
+            .unwrap();
+        assert!(saved.enabled);
+        assert!(saved.review_model_id() == Some("model-hash"));
+
+        let reloaded = Store::connect(&url)
+            .await
+            .unwrap()
+            .auto_review_settings()
+            .await
+            .unwrap();
+        assert_eq!(reloaded, saved);
+
+        store
+            .clear_auto_review_model_if_deleted("model-hash")
+            .await
+            .unwrap();
+        let cleared = store.auto_review_settings().await.unwrap();
+        assert_eq!(cleared.model_id, "");
+        assert!(cleared.enabled);
     }
 }
 
 #[cfg(test)]
 mod review_settings_tests {
-    use super::{ReviewBilling, ReviewSettings, Store};
+    use super::{AppApiAuthMethod, AppApiSettings, ReviewBilling, ReviewSettings, Store};
 
     #[tokio::test]
     async fn review_settings_persist_the_billing_choice_and_model() {
@@ -1157,6 +1473,59 @@ mod review_settings_tests {
         assert_eq!(
             store.review_settings().await.unwrap().model_id,
             "adapter:removed-id"
+        );
+    }
+
+    #[tokio::test]
+    async fn app_api_requires_a_key_only_when_authorization_is_enabled() {
+        let directory = tempfile::tempdir().unwrap();
+        let url = format!("sqlite://{}", directory.path().join("test.db").display());
+        let store = Store::connect(&url).await.unwrap();
+
+        assert_eq!(
+            store.app_api_settings().await.unwrap(),
+            AppApiSettings::default()
+        );
+        assert!(store
+            .set_app_api_settings(AppApiSettings {
+                enabled: true,
+                auth_required: true,
+                auth_method: AppApiAuthMethod::Bearer,
+                api_key: String::new(),
+            })
+            .await
+            .is_err());
+        let settings = AppApiSettings {
+            enabled: true,
+            auth_required: false,
+            auth_method: AppApiAuthMethod::ApiKey,
+            api_key: String::new(),
+        };
+        assert_eq!(
+            store.set_app_api_settings(settings.clone()).await.unwrap(),
+            settings
+        );
+        let authorized = AppApiSettings {
+            enabled: true,
+            auth_required: true,
+            auth_method: AppApiAuthMethod::ApiKey,
+            api_key: "local-control-key".into(),
+        };
+        assert_eq!(
+            store
+                .set_app_api_settings(authorized.clone())
+                .await
+                .unwrap(),
+            authorized
+        );
+        assert_eq!(
+            Store::connect(&url)
+                .await
+                .unwrap()
+                .app_api_settings()
+                .await
+                .unwrap(),
+            authorized
         );
     }
 }

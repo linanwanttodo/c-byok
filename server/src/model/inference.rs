@@ -23,8 +23,17 @@ pub struct ModelInvocation {
     pub call_id: String,
     pub run_id: String,
     pub conversation_id: String,
+    pub prompt_cache_enabled: bool,
     pub provider_call_index: u64,
     pub request: ModelRequest,
+}
+
+impl ModelInvocation {
+    /// Stable across turns, tool rounds, and retries within one conversation.
+    pub(crate) fn cache_key(&self) -> Option<String> {
+        self.prompt_cache_enabled
+            .then(|| format!("cursor:{}", self.conversation_id))
+    }
 }
 
 pub(crate) fn normalize_provider_tool_call_ids(history: &mut [ProjectedMessage]) {
@@ -53,8 +62,47 @@ fn truncate_tool_call_id(call_id: &mut String) {
 mod tests {
     use super::normalize_provider_tool_call_ids;
     use crate::model::{
-        ProjectedContent, ProjectedMessage, Role, ToolCallContent, ToolResultContent,
+        ModelInvocation, ModelRequest, ModelSpec, ProjectedContent, ProjectedMessage, PromptSpec,
+        Role, ToolCallContent, ToolResultContent,
     };
+
+    fn invocation(conversation_id: &str, prompt_cache_enabled: bool) -> ModelInvocation {
+        ModelInvocation {
+            call_id: "call".into(),
+            run_id: "run".into(),
+            conversation_id: conversation_id.into(),
+            prompt_cache_enabled,
+            provider_call_index: 0,
+            request: ModelRequest {
+                prompt: PromptSpec {
+                    instructions: String::new(),
+                    tools: Vec::new(),
+                },
+                model: ModelSpec::new("gpt-test"),
+                history: Vec::new(),
+            },
+        }
+    }
+
+    #[test]
+    fn cache_key_is_stable_across_calls_in_one_conversation() {
+        let first = invocation("conversation-a", true);
+        let mut retry = invocation("conversation-a", true);
+        retry.call_id = "call-retry".into();
+        retry.provider_call_index = 3;
+
+        assert_eq!(first.cache_key().as_deref(), Some("cursor:conversation-a"));
+        assert_eq!(first.cache_key(), retry.cache_key());
+        assert_eq!(
+            invocation("conversation-b", true).cache_key().as_deref(),
+            Some("cursor:conversation-b")
+        );
+    }
+
+    #[test]
+    fn model_tests_can_disable_the_cache_key() {
+        assert_eq!(invocation("model-test-a", false).cache_key(), None);
+    }
 
     #[test]
     fn provider_tool_call_ids_are_truncated_once_for_every_provider() {

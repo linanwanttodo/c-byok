@@ -12,6 +12,7 @@ use crate::{
         protocol::proto::agent::v1 as pb,
         services::{blob_sync::BlobSynchronizer, context_sync::RequestContextSynchronizer},
         tools::{
+            auto_review::AutoReviewer,
             codec, compat,
             runtime::CursorToolRuntime,
             tool_call_result::{tool_result_channel, ToolResultReceiver, ToolResultSender},
@@ -387,11 +388,12 @@ impl ConversationRuntime {
                                     // must not be conflated:
                                     //
                                     // 1. AgentRunRequest.action starts/resumes a Run. compile::prepare
-                                    //    currently consumes UserMessageAction,
-                                    //    BackgroundTaskCompletionAction, SummarizeAction and
-                                    //    ExecutePlanAction. ResumeAction only works indirectly through
-                                    //    the absence of a new runtime event and still needs an explicit
-                                    //    implementation that consumes ResumeAction.request_context.
+                                    //    consumes UserMessageAction,
+                                    //    BackgroundTaskCompletionAction, SummarizeAction,
+                                    //    ExecutePlanAction and ResumeAction. ResumeAction is consumed
+                                    //    explicitly by compile::prepare, including its request_context
+                                    //    and a hidden continuation prompt when no pending tool result
+                                    //    exists.
                                     // 2. AgentClientMessage::ConversationAction arrives while a Bidi Run
                                     //    is already active and needs a runtime dispatcher here. Supporting
                                     //    an Action in compile::prepare does not mean this path supports it.
@@ -610,6 +612,10 @@ async fn start_generation(
         results.clone(),
         dependencies.store.clone(),
         dependencies.web_cache.clone(),
+        Some(AutoReviewer::new(
+            dependencies.provider.clone(),
+            handle.clone(),
+        )),
     );
     let generation = RunGeneration {
         id: *next_generation,
@@ -902,6 +908,7 @@ fn spawn_run_request(
                     local_rules_dir: dependencies.local_rules_dir.as_deref(),
                     subagent_models: &dependencies.subagent_models,
                     subagent_model: subagent_model.as_ref(),
+                    auto_review_states: &dependencies.auto_review_states,
                 },
             ) => prepared,
         };

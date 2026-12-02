@@ -12,25 +12,23 @@ use serde::{Deserialize, Serialize};
 use tokio_util::sync::CancellationToken;
 use url::Url;
 
-use super::ads::{
-    AdDismissalInput, AdRuntime, ADS_ENDPOINT, APP_VERSION_HEADER, DEVICE_ID_HEADER,
-    DISABLED_AD_IDS_HEADER, LANGUAGE_HEADER, OS_HEADER,
-};
-
 use crate::{
+    diagnostics::DiagnosticsHub,
     local_app::CursorHarness,
     model::{
-        ContentPart, CursorRunTraceArtifact, CursorRunTraceSummary, LlmCallRequest,
-        LlmCallResponseChunk, LlmCallSummary, ModelConfig, ModelConfigInput, ModelInvocation,
-        ModelRequest, ModelSpec, ModelType, Overview, ProjectedContent, ProjectedMessage,
-        PromptSpec, ProviderType, Role,
+        resolve_default_model_id, ContentPart, CursorRunTraceArtifact, CursorRunTraceSummary,
+        LlmCallRequest, LlmCallResponseChunk, LlmCallSummary, ModelConfig, ModelConfigInput,
+        ModelInvocation, ModelRequest, ModelSpec, ModelType, Overview, ProjectedContent,
+        ProjectedMessage, PromptSpec, ProviderType, Role,
     },
+    plugin::system_prompt::SystemPromptOptions,
     plugin::{PluginDescriptor, PluginRegistry, PluginRuntime, PluginRuntimeStatus},
     provider::{is_valid_response_event, ModelEvent, Provider},
     store::{
-        AutoRoutingSettings, CommitSettings, CompactionSettings, DesktopSettings,
-        ExternalApiSettings, PortSettings, ProxySettings, ProxySettingsInput, ReviewSettings,
-        StatisticsStorage, Store, TabSettings, TokenPricingSettings,
+        AppApiSettings, AutoReviewSettings, AutoRoutingSettings, CommitSettings,
+        CompactionSettings, DesktopSettings, ExternalApiSettings, PortSettings, ProxySettings,
+        ProxySettingsInput, ReviewSettings, StatisticsStorage, Store, TabSettings,
+        TokenPricingSettings,
     },
     Error, Result,
 };
@@ -43,39 +41,15 @@ pub struct ControlService {
     plugin_runtime: PluginRuntime,
     plugins: PluginRegistry,
     clients: crate::network::NetworkClients,
-    app_version: String,
     model_tests: Arc<Mutex<BTreeMap<String, CancellationToken>>>,
+    /// Attached after construction so existing constructor call sites keep
+    /// compiling and diagnostics stay optional.
+    diagnostics: Arc<std::sync::OnceLock<Arc<DiagnosticsHub>>>,
 }
 
 #[derive(Clone, Debug, Serialize)]
 pub struct DiscoveredModels {
     pub models: Vec<String>,
-}
-
-#[derive(Clone, Debug, Serialize)]
-pub struct LegacyModelImportResult {
-    pub imported: usize,
-    pub skipped: usize,
-    pub total: usize,
-}
-
-#[derive(Clone, Debug, Serialize)]
-pub struct LegacyModelImportPreview {
-    pub source: String,
-    pub total: usize,
-    pub new_models: usize,
-    pub existing_models: usize,
-    pub models: Vec<LegacyModelImportPreviewItem>,
-}
-
-#[derive(Clone, Debug, Serialize)]
-pub struct LegacyModelImportPreviewItem {
-    pub model_hash: String,
-    pub display_name: String,
-    pub model_id: String,
-    #[serde(rename = "type")]
-    pub model_type: ModelType,
-    pub existing: bool,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -155,26 +129,49 @@ impl ControlService {
         plugin_runtime: PluginRuntime,
         plugins: PluginRegistry,
         clients: crate::network::NetworkClients,
-        app_version: String,
+        manage_cursor: bool,
     ) -> Result<Self> {
         Ok(Self {
-            cursor_harness: CursorHarness::new(store.clone())?,
+            cursor_harness: CursorHarness::new(store.clone(), manage_cursor)?,
             store,
             provider,
             plugin_runtime,
             plugins,
             clients,
-            app_version,
             model_tests: Arc::new(Mutex::new(BTreeMap::new())),
+            diagnostics: Arc::new(std::sync::OnceLock::new()),
         })
+    }
+
+    /// Attaches the process-wide diagnostics hub after construction.
+    pub fn set_diagnostics(&self, hub: Arc<DiagnosticsHub>) {
+        if self.diagnostics.set(hub).is_err() {
+            tracing::debug!("control service diagnostics hub already set");
+        }
+    }
+
+    pub(crate) fn diagnostics(&self) -> Option<&Arc<DiagnosticsHub>> {
+        self.diagnostics.get()
     }
 
     pub fn cursor_harness(&self) -> &CursorHarness {
         &self.cursor_harness
     }
 
+    /// Read access to the persistence layer for sibling control modules.
+    pub(crate) fn store(&self) -> &Store {
+        &self.store
+    }
+
     pub async fn plugins(&self) -> Vec<PluginDescriptor> {
         self.plugins.plugins().await
+    }
+
+    pub async fn import_plugin_directory(
+        &self,
+        path: &std::path::Path,
+    ) -> Result<crate::plugin::ImportDirectoryResponse> {
+        self.plugins.import_directory(path).await
     }
 
     pub async fn plugin_oauth_begin(
@@ -283,80 +280,34 @@ impl ControlService {
         self.plugin_runtime.cancel_initialization()
     }
 
-    pub(super) async fn ads(
-        &self,
-        disabled_ad_ids: Option<&str>,
-        language: &str,
-    ) -> Result<AdRuntime> {
-        let client = self.clients.default_client().await?;
-        let installation_id = self.store.installation_id().await?;
-        let mut request = client
-            .get(ADS_ENDPOINT)
-            .header(DEVICE_ID_HEADER, installation_id)
-            .header(OS_HEADER, std::env::consts::OS)
-            .header(APP_VERSION_HEADER, &self.app_version)
-            .header(LANGUAGE_HEADER, language)
-            .timeout(std::time::Duration::from_secs(60));
-        if let Some(disabled_ad_ids) = disabled_ad_ids.filter(|value| !value.is_empty()) {
-            request = request.header(DISABLED_AD_IDS_HEADER, disabled_ad_ids);
-        }
-        let response = request.send().await?;
-        let status = response.status();
-        if !status.is_success() {
-            let message = response.text().await.unwrap_or_default();
-            return Err(Error::Provider(format!(
-                "advertisement service failed ({status}): {}",
-                message.chars().take(200).collect::<String>()
-            )));
-        }
-        let mut runtime = response.json::<AdRuntime>().await?.into_menu_slots()?;
-        runtime.cache_images(&client).await;
-        Ok(runtime)
-    }
-
-    pub(super) async fn dismiss_ad(&self, ad_id: &str, input: &AdDismissalInput) -> Result<()> {
-        let client = self.clients.default_client().await?;
-        let installation_id = self.store.installation_id().await?;
-        let mut endpoint = Url::parse(ADS_ENDPOINT).map_err(|error| {
-            Error::Config(format!("advertisement endpoint is invalid: {error}"))
-        })?;
-        endpoint.set_query(None);
-        endpoint
-            .path_segments_mut()
-            .map_err(|_| Error::Config("advertisement endpoint cannot contain an ad id".into()))?
-            .push(ad_id)
-            .push("dismissals");
-        let response = client
-            .post(endpoint)
-            .header(DEVICE_ID_HEADER, installation_id)
-            .header(OS_HEADER, std::env::consts::OS)
-            .header(APP_VERSION_HEADER, &self.app_version)
-            .json(input)
-            .timeout(std::time::Duration::from_secs(5))
-            .send()
-            .await?;
-        let status = response.status();
-        if !status.is_success() {
-            let message = response.text().await.unwrap_or_default();
-            return Err(Error::Provider(format!(
-                "advertisement dismissal failed ({status}): {}",
-                message.chars().take(200).collect::<String>()
-            )));
-        }
-        Ok(())
-    }
-
     pub async fn models(&self) -> Result<Vec<ModelConfig>> {
         self.store.models().await
     }
 
     pub async fn default_model(&self) -> Result<Option<String>> {
-        self.store.default_model_id().await
+        let available = self.available_model_ids().await?;
+        let stored = self.store.default_model_id().await?;
+        Ok(resolve_default_model_id(stored.as_deref(), &available))
     }
 
     pub async fn set_default_model(&self, model_id: Option<&str>) -> Result<Option<String>> {
-        self.store.set_default_model_id(model_id).await?;
-        Ok(model_id.map(str::to_owned))
+        let available = self.available_model_ids().await?;
+        let requested = model_id.map(str::trim).filter(|value| !value.is_empty());
+        if let Some(model_id) = requested {
+            if !available.iter().any(|candidate| candidate == model_id) {
+                return Err(Error::Config(format!("model {model_id} is not configured")));
+            }
+        }
+        self.store.set_default_model_id(requested).await?;
+        Ok(resolve_default_model_id(requested, &available))
+    }
+
+    async fn available_model_ids(&self) -> Result<Vec<String>> {
+        crate::cursor::services::auto_router::configured_model_ids(
+            &self.store,
+            Some(&self.plugins),
+        )
+        .await
     }
 
     pub async fn auto_routing_settings(&self) -> Result<AutoRoutingSettings> {
@@ -370,12 +321,12 @@ impl ControlService {
         self.store.set_auto_routing_settings(settings).await
     }
 
-    pub async fn global_system_prompt(&self) -> Result<String> {
-        self.store.global_system_prompt().await
+    pub async fn system_prompt_options(&self) -> Result<SystemPromptOptions> {
+        self.plugins.system_prompt_options().await
     }
 
-    pub async fn set_global_system_prompt(&self, prompt: &str) -> Result<String> {
-        self.store.set_global_system_prompt(prompt).await
+    pub async fn set_system_prompt_options(&self, options: SystemPromptOptions) -> Result<()> {
+        self.plugins.set_system_prompt_options(options).await
     }
 
     pub async fn overview(
@@ -391,15 +342,21 @@ impl ControlService {
     }
 
     pub async fn create_models(&self, models: &[ModelConfigInput]) -> Result<Vec<ModelConfig>> {
-        self.store.create_models(models).await
+        let saved = self.store.create_models(models).await?;
+        self.sync_cursor_model_cache_best_effort().await;
+        Ok(saved)
     }
 
     pub async fn reorder_models(&self, model_hashes: &[String]) -> Result<Vec<ModelConfig>> {
-        self.store.reorder_models(model_hashes).await
+        let saved = self.store.reorder_models(model_hashes).await?;
+        self.sync_cursor_model_cache_best_effort().await;
+        Ok(saved)
     }
 
     pub async fn delete_model(&self, model_hash: &str) -> Result<()> {
-        self.store.delete_model(model_hash).await
+        self.store.delete_model(model_hash).await?;
+        self.sync_cursor_model_cache_best_effort().await;
+        Ok(())
     }
 
     pub async fn update_model(
@@ -407,7 +364,22 @@ impl ControlService {
         model_hash: &str,
         input: &ModelConfigInput,
     ) -> Result<ModelConfig> {
-        self.store.update_model(model_hash, input).await
+        let saved = self.store.update_model(model_hash, input).await?;
+        self.sync_cursor_model_cache_best_effort().await;
+        Ok(saved)
+    }
+
+    /// Mirrors the configured models into Cursor's persisted catalog so the
+    /// picker keeps them after the agent-host module refreshes its
+    /// official-only catalog.
+    pub(crate) async fn sync_cursor_model_cache(&self) -> Result<()> {
+        self.cursor_harness.sync_model_cache().await
+    }
+
+    async fn sync_cursor_model_cache_best_effort(&self) {
+        if let Err(error) = self.sync_cursor_model_cache().await {
+            tracing::warn!(%error, "failed to sync Cursor model cache");
+        }
     }
 
     pub async fn test_model(
@@ -472,6 +444,7 @@ impl ControlService {
             call_id: call_id.clone(),
             run_id: call_id.clone(),
             conversation_id: call_id.clone(),
+            prompt_cache_enabled: false,
             provider_call_index: 0,
             request: ModelRequest {
                 prompt: PromptSpec {
@@ -594,40 +567,6 @@ impl ControlService {
         .await
     }
 
-    pub async fn import_v0049_models(&self) -> Result<LegacyModelImportResult> {
-        let path = crate::config::v0049_config_path()?;
-        let outcome = self.store.import_v0049_model_config(&path).await?;
-        Ok(LegacyModelImportResult {
-            imported: outcome.imported,
-            skipped: outcome.skipped,
-            total: outcome.total,
-        })
-    }
-
-    pub async fn preview_v0049_models(&self) -> Result<LegacyModelImportPreview> {
-        let path = crate::config::v0049_config_path()?;
-        let plan = self.store.preview_v0049_model_config(&path).await?;
-        let total = plan.models.len();
-        let existing_models = plan.models.iter().filter(|model| model.existing).count();
-        Ok(LegacyModelImportPreview {
-            source: path.display().to_string(),
-            total,
-            new_models: total - existing_models,
-            existing_models,
-            models: plan
-                .models
-                .into_iter()
-                .map(|model| LegacyModelImportPreviewItem {
-                    model_hash: model.model_hash,
-                    display_name: model.input.display_name,
-                    model_id: model.input.model_id,
-                    model_type: model.input.model_type,
-                    existing: model.existing,
-                })
-                .collect(),
-        })
-    }
-
     pub async fn calls(&self, limit: i64) -> Result<Vec<CallSummary>> {
         let mut calls = self
             .store
@@ -733,6 +672,14 @@ impl ControlService {
         settings: ExternalApiSettings,
     ) -> Result<ExternalApiSettings> {
         self.store.set_external_api_settings(settings).await
+    }
+
+    pub async fn app_api_settings(&self) -> Result<AppApiSettings> {
+        self.store.app_api_settings().await
+    }
+
+    pub async fn set_app_api_settings(&self, settings: AppApiSettings) -> Result<AppApiSettings> {
+        self.store.set_app_api_settings(settings).await
     }
 
     pub async fn set_ports(&self, settings: PortSettings) -> Result<PortSettings> {
@@ -847,6 +794,29 @@ impl ControlService {
             return Ok(self.plugins.model_descriptor(model_id).await.is_ok());
         }
         Ok(self.store.model(model_id).await?.is_some())
+    }
+
+    pub async fn auto_review_settings(&self) -> Result<AutoReviewSettings> {
+        self.store.auto_review_settings().await
+    }
+
+    pub async fn set_auto_review_settings(
+        &self,
+        settings: AutoReviewSettings,
+    ) -> Result<AutoReviewSettings> {
+        if let Some(model_id) = settings.review_model_id() {
+            let configured = if model_id.starts_with(crate::plugin::ADAPTER_ID_PREFIX) {
+                self.plugins.model_descriptor(model_id).await.is_ok()
+            } else {
+                self.store.model(model_id).await?.is_some()
+            };
+            if !configured {
+                return Err(crate::Error::Config(format!(
+                    "auto-review model {model_id} is not configured"
+                )));
+            }
+        }
+        self.store.set_auto_review_settings(settings).await
     }
 }
 
@@ -964,7 +934,7 @@ async fn discover_models_from_endpoint(
         ProviderType::Plugin => {
             return Err(Error::Config(
                 "plugin providers discover models through their plugin".into(),
-            ))
+            ));
         }
     };
     models.sort();

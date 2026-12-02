@@ -6,10 +6,9 @@ use std::os::unix::fs::PermissionsExt;
 
 use crate::{Error, Result};
 
-const DATA_DIR_NAME: &str = ".cursor-byok-v3";
-const DATABASE_FILE_NAME: &str = "cursor-byok.db";
-const V0049_DATA_DIR_NAME: &str = ".cursor-local-assistant-v2";
-const V0049_CONFIG_FILE_NAME: &str = "config.yaml";
+const DATA_DIR_NAME: &str = "grok-build-db";
+const DATABASE_FILE_NAME: &str = "grok-build-byok.db";
+const LEGACY_DATABASE_FILE_NAME: &str = "cursor-byok.db";
 const DEFAULT_PROVIDER_REQUEST_TIMEOUT: Duration = Duration::from_secs(60 * 60);
 const DEFAULT_PROVIDER_STREAM_IDLE_TIMEOUT: Duration = Duration::from_secs(30 * 60);
 const COMPACTION_PROMPT_PATH: &str = "prompts/compaction.md";
@@ -22,14 +21,6 @@ pub fn managed_data_dir() -> Result<PathBuf> {
     #[cfg(unix)]
     fs::set_permissions(&data_dir, fs::Permissions::from_mode(0o700))?;
     Ok(data_dir)
-}
-
-pub fn v0049_config_path() -> Result<PathBuf> {
-    let home_dir = dirs::home_dir()
-        .ok_or_else(|| Error::Config("cannot resolve user home directory".into()))?;
-    Ok(home_dir
-        .join(V0049_DATA_DIR_NAME)
-        .join(V0049_CONFIG_FILE_NAME))
 }
 
 pub fn compaction_prompt_path() -> Result<PathBuf> {
@@ -78,6 +69,9 @@ pub struct Config {
     pub provider_stream_idle_timeout: Duration,
     pub console: Option<ConsoleSource>,
     pub use_persisted_ports: bool,
+    /// Whether this process owns Cursor local takeover and may change Cursor
+    /// settings, proxy configuration, or process state.
+    pub manage_cursor: bool,
     /// 面向用户的应用版本;桌面壳会覆盖为自身版本,用于插件 minAppVersion 门控。
     pub app_version: String,
 }
@@ -102,7 +96,7 @@ impl Config {
             Err(error) => {
                 return Err(Error::Config(format!(
                     "invalid CURSOR_PROVIDER_TIMEOUT_SECONDS: {error}"
-                )))
+                )));
             }
         };
         let console_dir = env::var_os("CURSOR_CONSOLE_DIR").map(PathBuf::from);
@@ -118,7 +112,7 @@ impl Config {
             (Some(_), Some(_)) => {
                 return Err(Error::Config(
                     "CURSOR_CONSOLE_DIR and CURSOR_CONSOLE_PROXY cannot both be set".into(),
-                ))
+                ));
             }
             (Some(directory), None) => Some(ConsoleSource::Directory(directory)),
             (None, Some(proxy)) => Some(ConsoleSource::Proxy(proxy)),
@@ -131,6 +125,7 @@ impl Config {
             provider_stream_idle_timeout: DEFAULT_PROVIDER_STREAM_IDLE_TIMEOUT,
             console,
             use_persisted_ports: false,
+            manage_cursor: false,
             app_version: env!("CARGO_PKG_VERSION").into(),
         })
     }
@@ -145,6 +140,7 @@ impl Config {
             provider_stream_idle_timeout: DEFAULT_PROVIDER_STREAM_IDLE_TIMEOUT,
             console: None,
             use_persisted_ports: true,
+            manage_cursor: true,
             app_version: env!("CARGO_PKG_VERSION").into(),
         })
     }
@@ -165,7 +161,33 @@ fn default_database_url() -> Result<String> {
     database_url_for_dir(&data_dir)
 }
 
+/// Renames the pre-rebrand database in place. Older releases stored the same
+/// schema under `cursor-byok.db`; leaving it behind would start the app with an
+/// empty configuration after the rename.
+fn migrate_legacy_database(data_dir: &std::path::Path) -> Result<()> {
+    let current = data_dir.join(DATABASE_FILE_NAME);
+    if current.exists() {
+        return Ok(());
+    }
+    let legacy = data_dir.join(LEGACY_DATABASE_FILE_NAME);
+    if !legacy.exists() {
+        return Ok(());
+    }
+    fs::rename(&legacy, &current)?;
+    for suffix in ["-wal", "-shm"] {
+        let from = data_dir.join(format!("{LEGACY_DATABASE_FILE_NAME}{suffix}"));
+        if from.exists() {
+            fs::rename(
+                &from,
+                data_dir.join(format!("{DATABASE_FILE_NAME}{suffix}")),
+            )?;
+        }
+    }
+    Ok(())
+}
+
 fn database_url_for_dir(data_dir: &std::path::Path) -> Result<String> {
+    migrate_legacy_database(data_dir)?;
     let database_path = data_dir.join(DATABASE_FILE_NAME);
     let database_path = database_path
         .to_str()
@@ -176,6 +198,28 @@ fn database_url_for_dir(data_dir: &std::path::Path) -> Result<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+    #[test]
+    fn standalone_config_disables_cursor_takeover() {
+        let _guard = ENV_LOCK.lock().unwrap();
+        let previous = env::var_os("CURSOR_DATABASE_URL");
+        // SAFETY: the test-local mutex serializes environment mutation within
+        // this process; the value is restored before the guard is dropped.
+        unsafe { env::set_var("CURSOR_DATABASE_URL", "sqlite::memory:") };
+        let result = Config::from_env();
+        match previous {
+            Some(value) => unsafe { env::set_var("CURSOR_DATABASE_URL", value) },
+            None => unsafe { env::remove_var("CURSOR_DATABASE_URL") },
+        }
+        assert!(!result.unwrap().manage_cursor);
+    }
+
+    #[test]
+    fn desktop_config_manages_cursor() {
+        assert!(Config::desktop().unwrap().manage_cursor);
+    }
 
     #[test]
     fn provider_timeout_defaults_match_runtime_boundaries() {

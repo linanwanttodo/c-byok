@@ -12,39 +12,23 @@ use crate::{
 
 const FALLBACK_CHARS: usize = 12_000;
 
-/// Fraction of the context window kept free, as a divisor: 10 = 10%.
-///
-/// The estimate runs behind the provider: the anchor is what the provider
-/// charged for the *previous* call, and the next request re-sends request
-/// context and carries provider-side overhead the message-tail estimate does
-/// not model. A real conversation measured 948K estimated against 1,017,628
-/// actual, a 7% shortfall that landed it over a 1M window while the check said
-/// there was room. A proportional reserve absorbs that drift and scales with
-/// the model: a 200K window keeps 20K free and a 1M window keeps 100K.
-const CONTEXT_RESERVE_DIVISOR: u64 = 10;
-/// A configured reserve may never claim more than a quarter of the window.
-///
-/// The settings range (50K-150K) targets large-context models. Applying it
-/// verbatim to a 200K model would reserve half the window and compact while
-/// most of the context is still unused.
-const CONFIGURED_RESERVE_MAX_DIVISOR: u64 = 4;
+/// Default compaction trigger, as a percentage of the context window: compact
+/// once estimated usage reaches 90% of the window, keeping the remaining 10%
+/// free for the estimate running behind the provider and request overhead.
+pub(super) const DEFAULT_COMPACTION_PERCENT: u8 = 90;
 pub(super) const OUTPUT_TOKENS: u64 = 4_096;
 pub(super) const INSTRUCTIONS: &str = "Summarize the conversation for the next model turn. Preserve goals, constraints, decisions, files, commands, errors, results, and unfinished work. Do not call tools. Return only the concise durable summary.";
 
-/// Usable prompt budget: the window minus the configured or proportional reserve.
-pub(super) fn context_budget(context_window: u64, reserve_override: Option<u64>) -> u64 {
-    let reserve = match reserve_override {
-        Some(reserve) => reserve.min(context_window / CONFIGURED_RESERVE_MAX_DIVISOR),
-        None => context_window / CONTEXT_RESERVE_DIVISOR,
-    };
-    context_window.saturating_sub(reserve)
+/// Usable prompt budget: the configured percentage of the window, defaulting to 90%.
+pub(super) fn context_budget(context_window: u64, percent: Option<u8>) -> u64 {
+    context_window.saturating_mul(u64::from(percent.unwrap_or(DEFAULT_COMPACTION_PERCENT))) / 100
 }
 
-pub(super) fn input_budget(prepared: &PreparedRun, reserve_override: Option<u64>) -> Option<u64> {
+pub(super) fn input_budget(prepared: &PreparedRun, percent: Option<u8>) -> Option<u64> {
     prepared
         .model
         .context_window_tokens
-        .map(|window| context_budget(window, reserve_override))
+        .map(|window| context_budget(window, percent))
 }
 
 /// Whether a provider failure means the prompt did not fit.
@@ -153,9 +137,9 @@ pub(super) fn compaction_estimate(
     prepared: &PreparedRun,
     projected_messages: &[ProjectedMessage],
     anchor: Option<ContextUsageAnchor>,
-    reserve_override: Option<u64>,
+    percent: Option<u8>,
 ) -> Option<u64> {
-    let budget = input_budget(prepared, reserve_override)?;
+    let budget = input_budget(prepared, percent)?;
     if budget == 0 {
         return None;
     }
@@ -252,7 +236,7 @@ mod tests {
     }
 
     #[test]
-    fn automatic_compaction_uses_proportional_reserve_for_every_action() {
+    fn automatic_compaction_uses_the_default_percent_for_every_action() {
         let messages = vec![CanonicalMessage::text(
             "user",
             Role::User,
@@ -278,9 +262,9 @@ mod tests {
     }
 
     #[test]
-    fn the_reserve_leaves_room_for_the_estimate_to_run_behind() {
+    fn the_default_percent_leaves_room_for_the_estimate_to_run_behind() {
         // Reproduces a conversation that wedged itself against a 1M window.
-        // The anchor said 947,797 tokens, so a fixed 10K reserve found room
+        // The anchor said 947,797 tokens, so a 90% budget of 900K found room
         // and let the request through. Anthropic counted 1,017,628 and
         // refused it, and every retry repeated the same arithmetic.
         let messages = vec![CanonicalMessage::text(
@@ -302,19 +286,19 @@ mod tests {
     }
 
     #[test]
-    fn the_reserve_scales_with_the_window() {
+    fn the_budget_scales_with_the_window_at_the_default_percent() {
         assert_eq!(context_budget(200_000, None), 180_000);
         assert_eq!(context_budget(1_000_000, None), 900_000);
         assert_eq!(context_budget(0, None), 0);
-        assert_eq!(context_budget(1, None), 1);
+        assert_eq!(context_budget(1, None), 0);
     }
 
     #[test]
-    fn a_configured_reserve_never_claims_more_than_a_quarter_of_the_window() {
-        assert_eq!(context_budget(100_000, Some(100_000)), 75_000);
-        assert_eq!(context_budget(200_000, Some(100_000)), 150_000);
-        assert_eq!(context_budget(800_000, Some(100_000)), 700_000);
-        assert_eq!(context_budget(1_000_000, Some(150_000)), 850_000);
+    fn a_configured_percent_is_a_percentage_of_the_window() {
+        assert_eq!(context_budget(200_000, Some(50)), 100_000);
+        assert_eq!(context_budget(200_000, Some(90)), 180_000);
+        assert_eq!(context_budget(800_000, Some(75)), 600_000);
+        assert_eq!(context_budget(1_000_000, Some(99)), 990_000);
     }
 
     #[test]

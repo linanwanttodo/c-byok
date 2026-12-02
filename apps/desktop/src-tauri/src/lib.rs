@@ -20,5 +20,8 @@ pub fn run() -> std::process::ExitCode {
     if let Some(exit_code) = update::run_replacement_if_requested() {
         return exit_code;
     }
+    if let Some(exit_code) = update::run_cli_toggle_if_requested() {
+        return exit_code;
+    }
     desktop::run()
 }

@@ -774,6 +774,7 @@ async fn stream_model_round(
         call_id: call_id.clone(),
         run_id: call_id.clone(),
         conversation_id: call_id,
+        prompt_cache_enabled: true,
         provider_call_index: round as u64,
         request: ModelRequest {
             prompt: PromptSpec {

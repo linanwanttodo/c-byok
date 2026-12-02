@@ -182,7 +182,7 @@ pub fn tool_query(id: u32, call: &ToolCall) -> Result<pb::AgentServerMessage> {
         other => {
             return Err(Error::Protocol(format!(
                 "tool {other} is not an InteractionQuery"
-            )))
+            )));
         }
     };
     Ok(pb::AgentServerMessage {

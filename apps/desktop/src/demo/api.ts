@@ -1,4 +1,6 @@
 import type {
+  AliasView,
+  AppApiSettings,
   CallDetail,
   CursorHarnessStatus,
   ExternalApiSettings,
@@ -88,6 +90,7 @@ let harnessStatus: CursorHarnessStatus = {
 let detailed = true;
 let portSettings = { proxy_port: 0, service_port: 0 };
 let externalApiSettings: ExternalApiSettings = { enabled: false, api_key: "" };
+let appApiSettings: AppApiSettings = { enabled: false, auth_required: false, auth_method: "bearer", api_key: "" };
 let proxySettings: ProxySettings = {
   mode: "default",
   address: "",
@@ -95,8 +98,30 @@ let proxySettings: ProxySettings = {
   username: "",
   has_password: false,
 };
-let tabSettings: TabSettings = { mode: "public", address: "" };
+let tabSettings: TabSettings = { mode: "direct", fim_base_url: "https://api.deepseek.com/beta", fim_api_key: "", fim_model: "deepseek-flash", fim_max_tokens: 128, fim_temperature: 0.2 };
 let storage: StatisticsStorage = { call_count: calls.length, trace_count: calls.length };
+
+const aliases = [
+  createAliasView("mock-alias", "Primary fallback", ["mock-claude-sonnet", "mock-gpt"]),
+];
+
+function createAliasView(id: string, description: string, targets: string[]): AliasView {
+  const now = FIXED_NOW - 60_000;
+  return {
+    id,
+    name: "fallback",
+    description,
+    enabled: true,
+    created_at_ms: now,
+    updated_at_ms: now,
+    target_hashes: targets,
+    targets: targets.map((hash) => {
+      const model = models.find((candidate) => candidate.model_hash === hash);
+      return { model_hash: hash, display_name: model?.display_name ?? null, available: Boolean(model) };
+    }),
+    available: targets.every((hash) => models.some((candidate) => candidate.model_hash === hash)),
+  };
+}
 
 export function installDemoApi() {
   const nativeFetch = window.fetch.bind(window);
@@ -110,15 +135,10 @@ export function installDemoApi() {
     const method = (init?.method ?? (input instanceof Request ? input.method : "GET")).toUpperCase();
     const body = await readBody(input, init);
 
-    if (path === "/promotions") return json({ slots: [] });
     if (path === "/models" && method === "GET") return json(models);
     if (path === "/models" && method === "POST") return json(models);
     if (path === "/models/order") return json(models);
     if (path === "/models/discover") return json({ models: models.map((model) => model.model_id) });
-    if (path === "/models/import-v0049" && method === "GET") {
-      return json({ source: "demo", total: 0, new_models: 0, existing_models: 0, models: [] });
-    }
-    if (path === "/models/import-v0049") return json({ imported: 0, skipped: 0, total: 0 });
     if (/^\/models\/[^/]+\/test\/[^/]+$/.test(path) && method === "POST") {
       return json({ duration_ms: 1_284, first_valid_response_ms: 418, output_tokens: 42, tokens_per_second: 38.6, tokens_estimated: false, output: "Mock connectivity test passed." });
     }
@@ -129,6 +149,11 @@ export function installDemoApi() {
     if (path === "/llm-calls") return json(calls);
     if (path.startsWith("/llm-calls/")) return json(createCallDetail(path.slice("/llm-calls/".length)));
     if (path === "/harness/cursor/status") return json(harnessStatus);
+    if (path === "/harness/cursor/patch") return json({ supported: true, version: "3.32.24", main_js: null, applied: false, needs_patch: false, error: null });
+    if (path === "/harness/cursor/version-keep") return json({ platform: "linux", version: "3.32.24", supported: true, held: false, package_held: false, update_mode_disabled: false, settings_path: "~/.config/Cursor/User/settings.json", error: null });
+    if (path === "/diagnostics/reports") return json([]);
+    if (path === "/diagnostics/frontend") return json(null);
+    if (path === "/harness/cursor/restart") return json(harnessStatus);
     if (path === "/harness/cursor/ca/initialize") return json(harnessStatus);
     if (path === "/harness/cursor/enabled") {
       const enabled = Boolean((body as { enabled?: unknown } | null)?.enabled);
@@ -154,6 +179,11 @@ export function installDemoApi() {
     if (path === "/settings/external-api") {
       externalApiSettings = body as ExternalApiSettings;
       return json(externalApiSettings);
+    }
+    if (path === "/settings/app-api" && method === "GET") return json(appApiSettings);
+    if (path === "/settings/app-api") {
+      appApiSettings = body as AppApiSettings;
+      return json(appApiSettings);
     }
     if (path === "/settings/storage/statistics" && method === "GET") return json(storage);
     if (path === "/settings/storage/statistics") {
@@ -182,6 +212,11 @@ export function installDemoApi() {
       }
       return empty();
     }
+    if (path === "/aliases" && method === "GET") return json(aliases);
+    if (path === "/aliases" && method === "POST") return json(aliases[0] ?? createAliasView("mock-alias", "Primary fallback", ["mock-claude-sonnet"]));
+    if (/^\/aliases\/[^/]+$/.test(path) && method === "PUT") return json(aliases[0] ?? createAliasView("mock-alias", "Primary fallback", ["mock-claude-sonnet"]));
+    if (/^\/aliases\/[^/]+\/targets$/.test(path)) return json(aliases[0] ?? createAliasView("mock-alias", "Primary fallback", ["mock-claude-sonnet"]));
+    if (/^\/aliases\/[^/]+$/.test(path)) return empty();
     if (path.endsWith("/dismissals")) return empty();
 
     return json({ message: `Unhandled demo endpoint: ${method} ${path}` }, 404);

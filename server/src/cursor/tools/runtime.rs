@@ -16,7 +16,10 @@ use crate::{
     Error, Result,
 };
 
-use super::{arguments, edit::EditWrite, subagent_models::SubagentModelRegistry};
+use super::{
+    arguments, auto_review::AutoReviewContext, edit::EditWrite,
+    subagent_models::SubagentModelRegistry,
+};
 
 #[derive(Clone, Default)]
 pub struct CursorToolRuntime {
@@ -62,6 +65,7 @@ pub struct ExecContext {
     pub terminals_folder: String,
     pub admin_command_denylist: Vec<String>,
     pub mcp_routes: HashMap<(String, String), McpRoute>,
+    pub auto_review: Option<AutoReviewContext>,
     pub tool_schemas: HashMap<String, serde_json::Value>,
     pub agent_session_id: Option<String>,
     pub goal: GoalHandle,
@@ -347,6 +351,35 @@ impl CursorToolRuntime {
         self.execs.lock().await.remove(&id);
     }
 
+    /// Runs `send` while `id` is still a pending exec. Interrupts release execs under
+    /// the same lock, so a delayed request never reaches Cursor after its abort.
+    pub(crate) async fn send_if_pending(
+        &self,
+        id: u32,
+        send: impl FnOnce() -> Result<()>,
+    ) -> Result<bool> {
+        let entries = self.execs.lock().await;
+        if !entries.contains_key(&id) {
+            return Ok(false);
+        }
+        send()?;
+        Ok(true)
+    }
+
+    /// Runs `send` while `id` is still a pending interaction; see [`Self::send_if_pending`].
+    pub(crate) async fn send_if_interaction_pending(
+        &self,
+        id: u32,
+        send: impl FnOnce() -> Result<()>,
+    ) -> Result<bool> {
+        let entries = self.interactions.lock().await;
+        if !entries.contains_key(&id) {
+            return Ok(false);
+        }
+        send()?;
+        Ok(true)
+    }
+
     pub async fn discard_interaction(&self, id: u32) {
         self.interactions.lock().await.remove(&id);
     }
@@ -385,9 +418,11 @@ impl CursorToolRuntime {
             let mut abort_ids = Vec::new();
             let mut interrupted_ids = Vec::new();
             entries.retain(|id, entry| {
-                interrupted_ids.push(*id);
                 let keep_running = entry.call.name.eq_ignore_ascii_case("Task");
                 if !keep_running {
+                    // Only the calls this interrupt actually stops may be
+                    // muted; a spared Task still delivers its terminal result.
+                    interrupted_ids.push(*id);
                     abort_ids.push(*id);
                 }
                 keep_running
@@ -536,5 +571,45 @@ mod subagent_override_tests {
 
         assert!(context.task_disabled(&task_call("explore")));
         assert!(context.task_disabled(&task_call("shell")));
+    }
+}
+
+#[cfg(test)]
+mod interrupt_tests {
+    use super::*;
+
+    fn call(id: &str, name: &str) -> ToolCall {
+        ToolCall {
+            index: 0,
+            call_id: id.into(),
+            model_call_id: format!("model-{id}"),
+            name: name.into(),
+            arguments_text: String::new(),
+            arguments: serde_json::json!({}),
+            argument_error: None,
+        }
+    }
+
+    #[tokio::test]
+    async fn a_message_interrupt_spares_tasks_and_mutes_only_aborted_calls() {
+        let runtime = CursorToolRuntime::default();
+        let context = ExecContext::default();
+        let task_id = runtime
+            .reserve_exec(&call("task", "Task"), &context)
+            .await
+            .unwrap();
+        let shell_id = runtime
+            .reserve_exec(&call("shell", "Shell"), &context)
+            .await
+            .unwrap();
+
+        let aborted = runtime.interrupt_for_message().await;
+
+        assert_eq!(aborted, vec![shell_id]);
+        assert!(
+            !runtime.is_interrupted(task_id).await,
+            "a spared Task must still deliver its terminal result"
+        );
+        assert!(runtime.is_interrupted(shell_id).await);
     }
 }

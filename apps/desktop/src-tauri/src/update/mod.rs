@@ -1,4 +1,5 @@
 use std::process::ExitCode;
+use std::sync::Arc;
 
 #[cfg(target_os = "windows")]
 use std::{
@@ -14,19 +15,32 @@ use std::{
 };
 
 use serde::Serialize;
-use tauri::AppHandle;
-
-#[cfg(target_os = "windows")]
+use tauri::{AppHandle, Manager};
 use tauri_plugin_updater::UpdaterExt;
 
 #[cfg(target_os = "windows")]
 mod replacement;
 
+const UPDATE_ENDPOINT: &str =
+    "https://github.com/linanwanttodo/grok-build-byok/releases/latest/download/latest.json";
 #[cfg(target_os = "windows")]
 const PORTABLE_UPDATE_ENDPOINT: &str =
-    "https://github.com/leookun/cursor-byok/releases/latest/download/portable-latest.json";
+    "https://github.com/linanwanttodo/grok-build-byok/releases/latest/download/portable-latest.json";
+const UPDATES_PAUSED_ERROR: &str =
+    "updates are paused; resume them in settings or with --updates-resume";
+
+#[derive(Clone)]
+pub(crate) struct UpdateSettingsHandle(pub Arc<cursor_server::store::Store>);
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct UpdateInfo {
+    version: String,
+    current_version: String,
+}
+
 #[cfg(any(target_os = "windows", test))]
-const WINDOWS_PAYLOAD_NAME: &str = "cursor-byok-desktop.exe";
+const WINDOWS_PAYLOAD_NAME: &str = "grok-build-byok.exe";
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -58,6 +72,176 @@ pub(crate) fn signal_ready_if_requested() -> std::io::Result<()> {
         fs::write(path, b"ready")?;
     }
     Ok(())
+}
+
+const UPDATES_PAUSED_ARG: &str = "--updates-paused";
+const UPDATES_RESUME_ARG: &str = "--updates-resume";
+
+/// `--updates-paused` / `--updates-resume`:设置持久化的暂停标志后立即退出,
+/// 类似 `apt-mark hold`,让用户可以一次性地阻止后续自动更新。
+pub fn run_cli_toggle_if_requested() -> Option<ExitCode> {
+    let args: Vec<String> = std::env::args().collect();
+    let paused = if args.iter().any(|arg| arg == UPDATES_PAUSED_ARG) {
+        true
+    } else if args.iter().any(|arg| arg == UPDATES_RESUME_ARG) {
+        false
+    } else {
+        return None;
+    };
+    let result = std::thread::spawn(move || {
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()?;
+        runtime.block_on(async move {
+            let config = cursor_server::Config::desktop()?;
+            let store = cursor_server::store::Store::connect(&config.database_url).await?;
+            let settings = store.desktop_settings().await?;
+            store
+                .set_desktop_settings(cursor_server::store::DesktopSettings {
+                    updates_paused: paused,
+                    ..settings
+                })
+                .await?;
+            Ok::<(), cursor_server::Error>(())
+        })
+    })
+    .join();
+    match result {
+        Ok(Ok(())) => {
+            println!(
+                "{}",
+                if paused {
+                    "updates paused"
+                } else {
+                    "updates resumed"
+                }
+            );
+            Some(ExitCode::SUCCESS)
+        }
+        Ok(Err(error)) => {
+            eprintln!("failed to update the pause flag: {error}");
+            Some(ExitCode::FAILURE)
+        }
+        Err(_) => {
+            eprintln!("failed to update the pause flag: worker panicked");
+            Some(ExitCode::FAILURE)
+        }
+    }
+}
+
+fn mirror_endpoint(mirror: cursor_server::store::UpdateMirror, endpoint: &str) -> String {
+    format!("{}{endpoint}", mirror.prefix())
+}
+
+fn update_mirror_endpoint(
+    endpoint: &str,
+    settings: &cursor_server::store::DesktopSettings,
+) -> String {
+    mirror_endpoint(settings.update_mirror, endpoint)
+}
+
+/// 镜像优先级最高,GitHub 直连作为兜底;两者相同时只保留一个。
+fn update_endpoints(settings: &cursor_server::store::DesktopSettings) -> Vec<String> {
+    let mirrored = update_mirror_endpoint(UPDATE_ENDPOINT, settings);
+    if mirrored == UPDATE_ENDPOINT {
+        vec![UPDATE_ENDPOINT.to_string()]
+    } else {
+        vec![mirrored, UPDATE_ENDPOINT.to_string()]
+    }
+}
+
+/// latest.json 里的下载地址仍指向 github.com,镜像模式下需要改写,
+/// 否则只有清单走镜像、安装包仍然直连。
+fn apply_mirror_to_download_url(
+    update: &mut tauri_plugin_updater::Update,
+    mirror: cursor_server::store::UpdateMirror,
+) {
+    if mirror == cursor_server::store::UpdateMirror::Github {
+        return;
+    }
+    let rewritten = format!("{}{}", mirror.prefix(), update.download_url);
+    if let Ok(url) = rewritten.parse() {
+        update.download_url = url;
+    }
+}
+
+async fn desktop_settings(
+    app: &AppHandle,
+) -> Result<cursor_server::store::DesktopSettings, String> {
+    app.state::<UpdateSettingsHandle>()
+        .0
+        .desktop_settings()
+        .await
+        .map_err(|error| format!("failed to read update settings: {error}"))
+}
+
+fn updater_for_endpoints(
+    app: &AppHandle,
+    endpoints: Vec<String>,
+) -> Result<tauri_plugin_updater::Updater, String> {
+    let parsed = endpoints
+        .iter()
+        .map(|endpoint| {
+            endpoint
+                .parse()
+                .map_err(|error| format!("invalid update endpoint: {error}"))
+        })
+        .collect::<Result<Vec<url::Url>, String>>()?;
+    app.updater_builder()
+        .endpoints(parsed)
+        .map_err(|error| format!("failed to configure the updater: {error}"))?
+        .build()
+        .map_err(|error| format!("failed to initialize the updater: {error}"))
+}
+
+/// 暂停时返回错误,否则返回 None。抽成纯函数以便单元测试。
+fn paused_error(settings: &cursor_server::store::DesktopSettings) -> Option<String> {
+    if settings.updates_paused {
+        Some(UPDATES_PAUSED_ERROR.into())
+    } else {
+        None
+    }
+}
+
+/// 读取更新设置并确认没有暂停。暂停时所有更新命令都直接失败。
+async fn active_update_settings(
+    app: &AppHandle,
+) -> Result<cursor_server::store::DesktopSettings, String> {
+    let settings = desktop_settings(app).await?;
+    match paused_error(&settings) {
+        Some(error) => Err(error),
+        None => Ok(settings),
+    }
+}
+
+#[tauri::command]
+pub(crate) async fn check_update(app: AppHandle) -> Result<Option<UpdateInfo>, String> {
+    let settings = active_update_settings(&app).await?;
+    let updater = updater_for_endpoints(&app, update_endpoints(&settings))?;
+    let update = updater
+        .check()
+        .await
+        .map_err(|error| format!("failed to check for updates: {error}"))?;
+    Ok(update.map(|update| UpdateInfo {
+        version: update.version.clone(),
+        current_version: update.current_version,
+    }))
+}
+
+#[tauri::command]
+pub(crate) async fn install_update(app: AppHandle) -> Result<(), String> {
+    let settings = active_update_settings(&app).await?;
+    let updater = updater_for_endpoints(&app, update_endpoints(&settings))?;
+    let mut update = updater
+        .check()
+        .await
+        .map_err(|error| format!("failed to check for updates: {error}"))?
+        .ok_or_else(|| "no update is available".to_string())?;
+    apply_mirror_to_download_url(&mut update, settings.update_mirror);
+    update
+        .download_and_install(|_, _| {}, || {})
+        .await
+        .map_err(|error| format!("failed to download or install the update: {error}"))
 }
 
 #[tauri::command]
@@ -135,19 +319,17 @@ pub(crate) async fn install_portable_update(
 
 #[cfg(target_os = "windows")]
 async fn portable_update(app: &AppHandle) -> Result<Option<tauri_plugin_updater::Update>, String> {
-    let endpoint = PORTABLE_UPDATE_ENDPOINT
-        .parse()
-        .map_err(|error| format!("invalid portable update endpoint: {error}"))?;
-    let updater = app
-        .updater_builder()
-        .endpoints(vec![endpoint])
-        .map_err(|error| format!("failed to configure the updater: {error}"))?
-        .build()
-        .map_err(|error| format!("failed to initialize the updater: {error}"))?;
-    updater
+    let settings = active_update_settings(app).await?;
+    let endpoint = mirror_endpoint(settings.update_mirror, PORTABLE_UPDATE_ENDPOINT);
+    let updater = updater_for_endpoints(app, vec![endpoint])?;
+    let mut update = updater
         .check()
         .await
-        .map_err(|error| format!("failed to check for updates: {error}"))
+        .map_err(|error| format!("failed to check for updates: {error}"))?;
+    if let Some(update) = update.as_mut() {
+        apply_mirror_to_download_url(update, settings.update_mirror);
+    }
+    Ok(update)
 }
 
 #[cfg(target_os = "windows")]
@@ -192,7 +374,7 @@ fn ensure_target_writable(target: &Path) -> std::io::Result<()> {
         .parent()
         .ok_or_else(|| std::io::Error::other("application executable has no parent directory"))?;
     let probe = parent.join(format!(
-        ".cursor-byok-update-write-test-{}",
+        ".grok-build-update-write-test-{}",
         std::process::id()
     ));
     let mut file = OpenOptions::new()
@@ -237,7 +419,7 @@ fn extract_windows_payload(bytes: &[u8]) -> Result<Vec<u8>, String> {
 #[cfg(target_os = "windows")]
 fn stage_payload(target: &Path, payload: &[u8]) -> std::io::Result<PathBuf> {
     let directory = tempfile::Builder::new()
-        .prefix("cursor-byok-portable-update-")
+        .prefix("grok-build-portable-update-")
         .tempdir()?;
     let name = target
         .file_name()
@@ -251,7 +433,79 @@ fn stage_payload(target: &Path, payload: &[u8]) -> std::io::Result<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use cursor_server::store::{DesktopSettings, UpdateMirror};
     use std::io::Write;
+
+    #[test]
+    fn mirror_endpoint_applies_the_selected_prefix() {
+        let settings = |mirror| DesktopSettings {
+            update_mirror: mirror,
+            ..DesktopSettings::default()
+        };
+        assert_eq!(
+            update_mirror_endpoint(UPDATE_ENDPOINT, &settings(UpdateMirror::Github)),
+            UPDATE_ENDPOINT
+        );
+        assert_eq!(
+            update_mirror_endpoint(UPDATE_ENDPOINT, &settings(UpdateMirror::Ghproxy)),
+            format!("https://ghproxy.net/{UPDATE_ENDPOINT}")
+        );
+        assert_eq!(
+            update_mirror_endpoint(UPDATE_ENDPOINT, &settings(UpdateMirror::GhProxyCom)),
+            format!("https://gh-proxy.com/{UPDATE_ENDPOINT}")
+        );
+    }
+
+    #[test]
+    fn mirror_endpoint_falls_back_to_github_for_unknown_mirror_values() {
+        // 无法识别的镜像值在反序列化时已回退为 Github 直连。
+        let settings: DesktopSettings =
+            serde_json::from_str(r#"{"update_mirror":"jsdelivr"}"#).unwrap();
+        assert_eq!(
+            update_mirror_endpoint(UPDATE_ENDPOINT, &settings),
+            UPDATE_ENDPOINT
+        );
+    }
+
+    #[test]
+    fn mirror_endpoints_put_the_mirror_first_and_keep_github_as_fallback() {
+        let settings = |mirror| DesktopSettings {
+            update_mirror: mirror,
+            ..DesktopSettings::default()
+        };
+        assert_eq!(
+            update_endpoints(&settings(UpdateMirror::Github)),
+            vec![UPDATE_ENDPOINT.to_string()]
+        );
+        assert_eq!(
+            update_endpoints(&settings(UpdateMirror::Ghproxy)),
+            vec![
+                format!("https://ghproxy.net/{UPDATE_ENDPOINT}"),
+                UPDATE_ENDPOINT.to_string()
+            ]
+        );
+        assert_eq!(
+            update_endpoints(&settings(UpdateMirror::GhProxyCom)),
+            vec![
+                format!("https://gh-proxy.com/{UPDATE_ENDPOINT}"),
+                UPDATE_ENDPOINT.to_string()
+            ]
+        );
+    }
+
+    #[test]
+    fn paused_updates_block_every_update_command() {
+        let paused = DesktopSettings {
+            updates_paused: true,
+            ..DesktopSettings::default()
+        };
+        assert_eq!(
+            paused_error(&paused),
+            Some(UPDATES_PAUSED_ERROR.to_string())
+        );
+        let running = DesktopSettings::default();
+        assert_eq!(paused_error(&running), None);
+    }
 
     fn update_zip(name: &str, payload: &[u8]) -> Vec<u8> {
         let mut bytes = Cursor::new(Vec::new());

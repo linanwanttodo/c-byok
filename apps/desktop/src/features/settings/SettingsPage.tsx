@@ -1,13 +1,13 @@
 import { useEffect, useState } from "react";
 import { api, type CompactionSettings, type ProxySettings, type ProxySettingsInput, type StatisticsStorage, type StatisticsStorageScope } from "../../shared/api";
 import { PageContent } from "../../shell/layout/PageContent";
-import { LegacyModelImport } from "../models/LegacyModelImport";
+import { AppApiSettingsCard } from "./AppApiSettingsCard";
 import { AppLifecycleSettingsCard } from "./AppLifecycleSettingsCard";
+import { AutoReviewSettingsCard } from "./AutoReviewSettingsCard";
 import { CommitSettingsCard } from "./CommitSettingsCard";
 import { ExternalApiSettingsCard } from "./ExternalApiSettingsCard";
 import { PricingSettingsCard } from "./PricingSettingsCard";
 import { ProxySettingsCard } from "./ProxySettingsCard";
-import { SystemPromptSettingsCard } from "./SystemPromptSettingsCard";
 import { Button } from "../../shared/ui/Button";
 import { Checkbox } from "../../shared/ui/Checkbox";
 import { ConfirmDialog } from "../../shared/ui/ConfirmDialog";
@@ -37,7 +37,7 @@ export function SettingsPage() {
   const [editingProxy, setEditingProxy] = useState(false);
   const [savingProxy, setSavingProxy] = useState(false);
   const [compactionSettings, setCompactionSettings] = useState<CompactionSettings | null>(null);
-  const [compactionReserveDraft, setCompactionReserveDraft] = useState("100000");
+  const [compactionPercentDraft, setCompactionPercentDraft] = useState("90");
   const [editingCompaction, setEditingCompaction] = useState(false);
   const [savingCompaction, setSavingCompaction] = useState(false);
   useEffect(() => {
@@ -49,7 +49,7 @@ export function SettingsPage() {
     }).catch(report);
     void api.compactionSettings().then((next) => {
       setCompactionSettings(next);
-      setCompactionReserveDraft(String(next.reserve_tokens));
+      setCompactionPercentDraft(String(next.compact_at_percent));
     }).catch(report);
   }, [message]);
   useEffect(() => {
@@ -135,27 +135,27 @@ export function SettingsPage() {
     : t("仅删除请求、响应和追踪附件等详细内容，保留调用汇总、统计指标和配置。");
   const editCompaction = () => {
     if (!compactionSettings) return;
-    setCompactionReserveDraft(String(compactionSettings.reserve_tokens));
+    setCompactionPercentDraft(String(compactionSettings.compact_at_percent));
     setEditingCompaction(true);
   };
   const cancelCompactionEdit = () => {
     if (compactionSettings) {
-      setCompactionReserveDraft(String(compactionSettings.reserve_tokens));
+      setCompactionPercentDraft(String(compactionSettings.compact_at_percent));
     }
     setEditingCompaction(false);
   };
   const saveCompaction = async () => {
     try {
-      const reserveTokens = Number(compactionReserveDraft);
-      if (!Number.isSafeInteger(reserveTokens) || reserveTokens < 50_000 || reserveTokens > 150_000) {
-        throw new Error(t("压缩预留 tokens 必须是 50000–150000 之间的整数"));
+      const compactAtPercent = Number(compactionPercentDraft);
+      if (!Number.isSafeInteger(compactAtPercent) || compactAtPercent < 50 || compactAtPercent > 99) {
+        throw new Error(t("压缩阈值必须是 50–99 之间的整数"));
       }
       setSavingCompaction(true);
-      const saved = await api.setCompactionSettings({ reserve_tokens: reserveTokens });
+      const saved = await api.setCompactionSettings({ compact_at_percent: compactAtPercent });
       setCompactionSettings(saved);
-      setCompactionReserveDraft(String(saved.reserve_tokens));
+      setCompactionPercentDraft(String(saved.compact_at_percent));
       setEditingCompaction(false);
-      message(t("压缩预留设置已保存"));
+      message(t("压缩阈值设置已保存"));
     } catch (cause) {
       message(cause instanceof Error ? cause.message : String(cause));
     } finally {
@@ -189,23 +189,23 @@ export function SettingsPage() {
       )}>
         <div className={styles.settingRow}>
           <div>
-            <strong>{t("压缩预留 tokens")}</strong>
-            <small>{t("在所选上下文上限前预留空间并提前压缩；可设置 50000–150000，默认 100000。")}</small>
+            <strong>{t("压缩阈值 (%)")}</strong>
+            <small>{t("上下文用到所选窗口的百分比时触发压缩；可设置 50–99，默认 90。")}</small>
           </div>
           {editingCompaction ? (
             <div className={styles.reserveControl}>
               <TextInput
-                aria-label={t("压缩预留 tokens")}
+                aria-label={t("压缩阈值 (%)")}
                 type="number"
-                min={50_000}
-                max={150_000}
-                step={1_000}
-                value={compactionReserveDraft}
-                onChange={(event) => setCompactionReserveDraft(event.target.value)}
+                min={50}
+                max={99}
+                step={1}
+                value={compactionPercentDraft}
+                onChange={(event) => setCompactionPercentDraft(event.target.value)}
               />
             </div>
           ) : (
-            <span className={styles.settingValue}>{compactionSettings ? compactionSettings.reserve_tokens.toLocaleString() : t("加载中…")}</span>
+            <span className={styles.settingValue}>{compactionSettings ? `${compactionSettings.compact_at_percent}%` : t("加载中…")}</span>
           )}
         </div>
       </TitledCard>
@@ -261,27 +261,17 @@ export function SettingsPage() {
         </div>
       </TitledCard>
       <ExternalApiSettingsCard servicePort={ports.service_port} />
+      <AppApiSettingsCard servicePort={ports.service_port} />
       <ProxySettingsCard settings={outboundProxy} draft={proxyDraft} editing={editingProxy} saving={savingProxy} onDraftChange={setProxyDraft} onEdit={editProxy} onCancel={cancelProxyEdit} onSave={() => void saveProxy()} />
       <CommitSettingsCard />
-      <SystemPromptSettingsCard />
+      <AutoReviewSettingsCard />
       <PricingSettingsCard />
       <AppLifecycleSettingsCard />
-      <LegacyModelImport>{({ busy, previewing, open }) => <TitledCard title={t("导入")}>
-        <div className={styles.importRow}>
-          <div>
-            <strong>{t("旧版配置")}</strong>
-            <small>{t("从本机旧版配置读取模型；确认前会显示新增和已存在的模型。")}</small>
-          </div>
-          <Button size="small" disabled={busy} onClick={open}>
-            {previewing ? t("读取中…") : t("查看并导入")}
-          </Button>
-        </div>
-      </TitledCard>}</LegacyModelImport>
       <TitledCard title={t("语言")}>
         <div className={styles.settingRow}>
           <div>
             <strong>{t("界面语言")}</strong>
-            <small>{t("默认跟随操作系统；不支持的系统语言使用英文。当前：{language}", { language: locale === "zh-CN" ? "简体中文" : locale === "pt-BR" ? "Português (Brasil)" : "English" })}</small>
+            <small>{t("默认跟随操作系统；不支持的系统语言使用英文。当前：{language}", { language: locale === "zh-CN" ? "简体中文" : locale === "pt-BR" ? "Português (Brasil)" : locale === "ru-RU" ? "Русский" : "English" })}</small>
           </div>
           <div className={styles.languageControl}>
             <Select
@@ -292,6 +282,7 @@ export function SettingsPage() {
                 { value: "zh-CN", label: "简体中文" },
                 { value: "en-US", label: "English" },
                 { value: "pt-BR", label: "Português (Brasil)" },
+                { value: "ru-RU", label: "Русский" },
               ]}
               onChange={(value) => setLocalePreference(value as LocalePreference)}
             />

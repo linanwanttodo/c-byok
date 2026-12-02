@@ -8,19 +8,29 @@ import {
   writeAutostart,
   writeDockIconVisibility,
   writeSilentStart,
+  writeUpdateMirror,
+  writeUpdatesPaused,
+  type UpdateMirror,
 } from "../../shared/native/appLifecycle";
 import { updateStore, useUpdateStore } from "../../shared/store/updateStore";
 import { Button } from "../../shared/ui/Button";
+import { Select } from "../../shared/ui/Select";
 import { Switch } from "../../shared/ui/Switch";
 import { TitledCard } from "../../shared/ui/TitledCard";
 import { useMessage } from "../../shared/ui/message";
 import styles from "./AppLifecycleSettingsCard.module.scss";
 
+const MIRROR_OPTIONS = [
+  { value: "github", label: t("GitHub 直连") },
+  { value: "ghproxy", label: t("ghproxy.net 镜像") },
+  { value: "gh-proxy.com", label: t("gh-proxy.com 镜像") },
+];
+
 export function AppLifecycleSettingsCard() {
   const message = useMessage();
   const native = hasNativeAppLifecycle();
   const dockVisibilitySetting = hasDockVisibilitySetting();
-  const { availableVersion, checking, installing } = useUpdateStore();
+  const { availableVersion, checking, installing, updatesPaused, updateMirror } = useUpdateStore();
   const [version, setVersion] = useState("…");
   const [autostart, setAutostart] = useState(false);
   const [loadingAutostart, setLoadingAutostart] = useState(native);
@@ -31,6 +41,7 @@ export function AppLifecycleSettingsCard() {
   useEffect(() => {
     let disposed = false;
     void currentAppVersion().then((next) => { if (!disposed) setVersion(next); });
+    void updateStore.refreshSettings();
     if (native) {
       void readAutostart()
         .then((enabled) => { if (!disposed) setAutostart(enabled); })
@@ -90,6 +101,26 @@ export function AppLifecycleSettingsCard() {
     }
   };
 
+  const toggleUpdatesPaused = async (paused: boolean) => {
+    try {
+      await writeUpdatesPaused(paused);
+      await updateStore.setPaused(paused);
+      message(paused ? t("已暂停更新") : t("已恢复更新"));
+    } catch (cause) {
+      message(cause instanceof Error ? cause.message : String(cause));
+    }
+  };
+
+  const changeUpdateMirror = async (mirror: string) => {
+    try {
+      await writeUpdateMirror(mirror as UpdateMirror);
+      updateStore.setMirror(mirror);
+      message(t("更新镜像已更新"));
+    } catch (cause) {
+      message(cause instanceof Error ? cause.message : String(cause));
+    }
+  };
+
   const checkUpdate = async () => {
     try {
       const nextVersion = await updateStore.check();
@@ -113,7 +144,7 @@ export function AppLifecycleSettingsCard() {
     <div className={styles.row}>
       <div>
         <strong>{t("开机启动")}</strong>
-        <small>{t("登录系统后自动启动 Cursor BYOK。")}</small>
+        <small>{t("登录系统后自动启动 Grok Build BYOK。")}</small>
       </div>
       <Switch
         checked={autostart}
@@ -148,18 +179,47 @@ export function AppLifecycleSettingsCard() {
     </div>}
     <div className={styles.row}>
       <div>
+        <strong>{t("更新镜像")}</strong>
+        <small>{t("选择下载更新包时使用的镜像源。")}</small>
+      </div>
+      <Select
+        value={updateMirror}
+        options={MIRROR_OPTIONS}
+        disabled={!native}
+        ariaLabel={t("更新镜像")}
+        onChange={(value) => void changeUpdateMirror(value)}
+      />
+    </div>
+    <div className={styles.row}>
+      <div>
+        <strong>{t("暂停更新")}</strong>
+        <small>{updatesPaused
+          ? t("更新已暂停：不会自动检查更新，也无法手动检查。")
+          : t("暂停后应用不会自动检查更新。")}</small>
+      </div>
+      <Switch
+        checked={updatesPaused}
+        disabled={!native}
+        label={t("暂停更新")}
+        onChange={(paused) => void toggleUpdatesPaused(paused)}
+      />
+    </div>
+    <div className={styles.row}>
+      <div>
         <strong>{t("软件更新")}</strong>
-        <small>{availableVersion
-          ? t("版本 {version} 可以安装", { version: availableVersion })
-          : t("当前版本 {version}", { version })}</small>
+        <small>{updatesPaused
+          ? t("更新已暂停")
+          : availableVersion
+            ? t("版本 {version} 可以安装", { version: availableVersion })
+            : t("当前版本 {version}", { version })}</small>
       </div>
       {availableVersion
-        ? <Button size="small" variant="primary" disabled={installing} onClick={() => void updateNow()}>
+        ? <Button size="small" variant="primary" disabled={installing || updatesPaused} onClick={() => void updateNow()}>
             {installing ? t("安装中…") : t("下载并安装")}
             <span className={styles.updateDot} aria-hidden="true" />
           </Button>
-        : <Button size="small" disabled={!native || checking} onClick={() => void checkUpdate()}>
-            {checking ? t("检查中…") : t("检查更新")}
+        : <Button size="small" disabled={!native || checking || updatesPaused} onClick={() => void checkUpdate()}>
+            {checking ? t("检查中…") : updatesPaused ? t("更新已暂停") : t("检查更新")}
           </Button>}
     </div>
   </TitledCard>;

@@ -1,0 +1,12 @@
+{
+  "apiVersion": 1,
+  "id": "version-keeper",
+  "name": "版本保持器",
+  "version": "1.0.0",
+  "author": "grok-build-byok",
+  "icon": "icon.svg",
+  "entry": "main.ts",
+  "permissions": {
+    "network": []
+  }
+}

@@ -2,9 +2,10 @@ import { getVersion, setDockVisibility } from "@tauri-apps/api/app";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { disable, enable, isEnabled } from "@tauri-apps/plugin-autostart";
 import { relaunch } from "@tauri-apps/plugin-process";
-import { check, type Update } from "@tauri-apps/plugin-updater";
-import { api, type DesktopSettings } from "../api";
+import { api, type DesktopSettings, type UpdateMirror } from "../api";
 import { desktopPlatform } from "./platform";
+
+export type { UpdateMirror };
 
 export function hasNativeAppLifecycle(): boolean {
   return isTauri();
@@ -35,6 +36,16 @@ export async function writeSilentStart(silentStart: boolean): Promise<void> {
   await api.setDesktopSettings({ ...settings, silent_start: silentStart });
 }
 
+export async function writeUpdateMirror(mirror: UpdateMirror): Promise<void> {
+  const settings = await readDesktopSettings();
+  await api.setDesktopSettings({ ...settings, update_mirror: mirror });
+}
+
+export async function writeUpdatesPaused(paused: boolean): Promise<void> {
+  const settings = await readDesktopSettings();
+  await api.setDesktopSettings({ ...settings, updates_paused: paused });
+}
+
 export async function writeDockIconVisibility(visible: boolean): Promise<void> {
   const settings = await readDesktopSettings();
   await setDockVisibility(visible);
@@ -56,6 +67,11 @@ type PortableUpdateInfo = {
   version: string;
 };
 
+type UpdateCommandInfo = {
+  version: string;
+  currentVersion: string;
+};
+
 export async function checkForUpdate(): Promise<AppUpdate | null> {
   if (desktopPlatform() === "windows") {
     const update = await invoke<PortableUpdateInfo | null>("check_portable_update");
@@ -67,15 +83,15 @@ export async function checkForUpdate(): Promise<AppUpdate | null> {
     };
   }
 
-  const update: Update | null = await check();
+  const update = await invoke<UpdateCommandInfo | null>("check_update");
   if (!update) return null;
   return {
     version: update.version,
     install: async () => {
-      await update.downloadAndInstall();
+      await invoke("install_update");
       await relaunch();
     },
-    close: () => update.close(),
+    close: async () => {},
   };
 }
 

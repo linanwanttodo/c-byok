@@ -1,0 +1,71 @@
+@use "../../styles/typography" as type;
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.loading {
+  color: var(--vscode-descriptionForeground);
+  font-size: type.$font-size-xs;
+}
+
+.promptField {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--vscode-foreground);
+  font-size: type.$font-size-xs;
+
+  textarea {
+    min-height: 180px;
+    resize: vertical;
+    padding: 10px 12px;
+    color: var(--vscode-input-foreground);
+    background: var(--vscode-input-background);
+    border: 1px solid var(--vscode-input-border, var(--vscode-sideBar-border));
+    border-radius: 6px;
+    font: inherit;
+    line-height: 1.5;
+
+    &:focus {
+      outline: 1px solid var(--vscode-focusBorder);
+      outline-offset: -1px;
+    }
+  }
+}
+
+.optionRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 12px;
+  border: 1px solid var(--vscode-sideBar-border);
+  border-radius: 6px;
+}
+
+.optionText {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 3px;
+
+  strong {
+    color: var(--vscode-foreground);
+    font-size: type.$font-size-xs;
+    font-weight: 600;
+  }
+
+  small {
+    color: var(--vscode-descriptionForeground);
+    font-size: type.$font-size-2xs;
+    line-height: 1.4;
+  }
+}
+
+.footer {
+  display: flex;
+  justify-content: flex-end;
+}

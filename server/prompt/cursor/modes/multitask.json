@@ -1,8 +1,28 @@
 {
   "tools": [
-    "AskQuestion", "CallMcpTool", "Delete", "FetchMcpResource", "Glob", "Grep",
-    "Read", "ReadLints", "Shell", "StrReplace", "SwitchMode", "Task",
-    "TodoWrite", "WebFetch", "WebSearch", "Write", "GenerateImage",
-    "SembleSearch", "SembleFindRelated", "CreateGoal", "UpdateGoal"
+    "AskQuestion",
+    "CallMcpTool",
+    "Delete",
+    "FetchMcpResource",
+    "Glob",
+    "Grep",
+    "Read",
+    "ReadLints",
+    "Shell",
+    "StrReplace",
+    "SwitchMode",
+    "Task",
+    "TodoWrite",
+    "WebFetch",
+    "WebSearch",
+    "Write",
+    "GenerateImage",
+    "SembleSearch",
+    "SembleFindRelated",
+    "CreateGoal",
+    "UpdateGoal",
+    "create-agent",
+    "send-message-to-agent",
+    "AWAIT"
   ]
 }

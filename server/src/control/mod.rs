@@ -1,6 +1,8 @@
 //! Exposes the local control API.
-mod ads;
+mod aliases;
+mod app_api;
 mod calls;
+mod diagnostics;
 mod harness;
 mod models;
 mod overview;
@@ -22,8 +24,8 @@ use tower_http::{
 use url::{Host, Url};
 
 pub use service::{
-    CallDetail, CallSummary, ControlService, DiscoveredModels, LegacyModelImportPreview,
-    LegacyModelImportResult, ModelConnectivityResult, ModelDiscoveryInput, ObservabilitySettings,
+    CallDetail, CallSummary, ControlService, DiscoveredModels, ModelConnectivityResult,
+    ModelDiscoveryInput, ObservabilitySettings,
 };
 
 pub fn web_router(service: ControlService, assets: impl AsRef<std::path::Path>) -> Router {
@@ -110,25 +112,12 @@ fn proxy_error(error: impl std::fmt::Display) -> Response<Body> {
 }
 
 pub fn api_router(service: ControlService) -> Router {
-    Router::new()
-        .route("/__byok-api__/api/promotions", get(ads::get))
-        .route(
-            "/__byok-api__/api/promotions/images/{file_name}",
-            get(ads::image),
-        )
-        .route(
-            "/__byok-api__/api/promotions/{ad_id}/dismissals",
-            post(ads::dismiss),
-        )
+    let api = Router::new()
         .route(
             "/__byok-api__/api/models",
             get(models::list).post(models::create),
         )
         .route("/__byok-api__/api/models/discover", post(models::discover))
-        .route(
-            "/__byok-api__/api/models/import-v0049",
-            get(models::preview_v0049).post(models::import_v0049),
-        )
         .route("/__byok-api__/api/models/order", put(models::reorder))
         .route(
             "/__byok-api__/api/models/default",
@@ -137,6 +126,18 @@ pub fn api_router(service: ControlService) -> Router {
         .route(
             "/__byok-api__/api/models/auto-routing",
             get(models::get_auto_routing).put(models::set_auto_routing),
+        )
+        .route(
+            "/__byok-api__/api/aliases",
+            get(aliases::list).post(aliases::create),
+        )
+        .route(
+            "/__byok-api__/api/aliases/{id}",
+            put(aliases::update).delete(aliases::remove),
+        )
+        .route(
+            "/__byok-api__/api/aliases/{id}/targets",
+            put(aliases::reorder_targets),
         )
         .route("/__byok-api__/api/overview", get(overview::get))
         .route(
@@ -150,6 +151,14 @@ pub fn api_router(service: ControlService) -> Router {
         .route("/__byok-api__/api/llm-calls", get(calls::list))
         .route("/__byok-api__/api/llm-calls/{call_id}", get(calls::detail))
         .route("/__byok-api__/api/plugins", get(plugins::list))
+        .route(
+            "/__byok-api__/api/plugins/import-directory",
+            post(plugins::import_directory),
+        )
+        .route(
+            "/__byok-api__/api/plugins/system-prompt/options",
+            get(plugins::get_system_prompt_options).put(plugins::update_system_prompt_options),
+        )
         .route(
             "/__byok-api__/api/plugins/runtime",
             get(plugins::runtime_status)
@@ -209,6 +218,10 @@ pub fn api_router(service: ControlService) -> Router {
             get(settings::get_external_api).put(settings::update_external_api),
         )
         .route(
+            "/__byok-api__/api/settings/app-api",
+            get(settings::get_app_api).put(settings::update_app_api),
+        )
+        .route(
             "/__byok-api__/api/settings/storage/statistics",
             get(settings::get_storage).delete(settings::clear_storage),
         )
@@ -241,8 +254,8 @@ pub fn api_router(service: ControlService) -> Router {
             get(settings::get_review).put(settings::update_review),
         )
         .route(
-            "/__byok-api__/api/settings/system-prompt",
-            get(settings::get_system_prompt).put(settings::update_system_prompt),
+            "/__byok-api__/api/settings/auto-review",
+            get(settings::get_auto_review).put(settings::update_auto_review),
         )
         .route(
             "/__byok-api__/api/harness/cursor/status",
@@ -256,8 +269,43 @@ pub fn api_router(service: ControlService) -> Router {
             "/__byok-api__/api/harness/cursor/enabled",
             put(harness::set_enabled),
         )
-        .with_state(service)
-        .layer(desktop_cors())
+        .route(
+            "/__byok-api__/api/harness/cursor/model-cache/sync",
+            post(harness::sync_model_cache),
+        )
+        .route(
+            "/__byok-api__/api/harness/cursor/restart",
+            post(harness::restart_cursor),
+        )
+        .route(
+            "/__byok-api__/api/harness/cursor/patch",
+            get(harness::cursor_patch_status)
+                .post(harness::apply_cursor_patch)
+                .delete(harness::remove_cursor_patch),
+        )
+        .route(
+            "/__byok-api__/api/harness/cursor/version-keep",
+            get(harness::version_keeper_status).put(harness::set_version_keeper),
+        )
+        .route(
+            "/__byok-api__/api/diagnostics/reports",
+            get(diagnostics::list),
+        )
+        .route(
+            "/__byok-api__/api/diagnostics/reports/{report_id}",
+            get(diagnostics::detail),
+        )
+        .route(
+            "/__byok-api__/api/diagnostics/reports/{report_id}/dismiss",
+            post(diagnostics::dismiss),
+        )
+        .route(
+            "/__byok-api__/api/diagnostics/frontend",
+            post(diagnostics::frontend),
+        )
+        .with_state(service.clone())
+        .layer(desktop_cors());
+    app_api::attach(service, api)
 }
 
 fn desktop_cors() -> CorsLayer {
@@ -267,7 +315,8 @@ fn desktop_cors() -> CorsLayer {
         .allow_headers([
             CONTENT_TYPE,
             header::ACCEPT_LANGUAGE,
-            header::HeaderName::from_static("disable-ad-ids"),
+            header::AUTHORIZATION,
+            header::HeaderName::from_static("x-api-key"),
         ])
 }
 

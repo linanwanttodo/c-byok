@@ -1,12 +1,16 @@
 [package]
 name = "cursor-byok-desktop"
-version = "1.0.1"
+version = "0.0.1"
 edition = "2021"
 publish = false
 
 [lib]
 name = "cursor_byok_desktop"
 crate-type = ["staticlib", "cdylib", "rlib"]
+
+[[bin]]
+name = "grok-build-byok"
+path = "src/main.rs"
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
@@ -22,12 +26,13 @@ serde_json = "1"
 tauri = { version = "2", features = ["tray-icon", "custom-protocol"] }
 tauri-plugin-single-instance = "2"
 tauri-plugin-clipboard-manager = "2"
+tauri-plugin-dialog = "2.7.3"
 tauri-plugin-opener = "2"
 tauri-plugin-autostart = "2"
 tauri-plugin-process = "2"
 tauri-plugin-updater = "2"
 tempfile = "3"
-tokio = { version = "1", features = ["time"] }
+tokio = { version = "1", features = ["rt", "time"] }
 tokio-util = "0.7"
 tracing = "0.1"
 tracing-appender = "0.2"

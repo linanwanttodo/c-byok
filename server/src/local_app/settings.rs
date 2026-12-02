@@ -59,6 +59,13 @@ fn write(settings: &BTreeMap<String, Value>) -> Result<()> {
     Ok(())
 }
 
+pub fn proxy_url() -> Result<Option<String>> {
+    Ok(read()?
+        .get(KEYS[0])
+        .and_then(Value::as_str)
+        .map(str::to_owned))
+}
+
 pub fn write_proxy_settings(proxy_url: &str) -> Result<()> {
     let mut settings = read()?;
     apply_proxy_settings(&mut settings, proxy_url);
@@ -70,7 +77,9 @@ fn apply_proxy_settings(settings: &mut BTreeMap<String, Value>, proxy_url: &str)
     settings.insert(KEYS[0].into(), Value::String(proxy_url.into()));
     settings.insert(KEYS[1].into(), Value::String(proxy_url.into()));
     settings.insert(KEYS[2].into(), Value::String("on".into()));
-    settings.insert(KEYS[3].into(), Value::Bool(true));
+    // HTTP/2 直连本地 Agent 是默认传输；服务端在监听器未就绪时通过
+    // GetServerConfig 自行降级到 HTTP/1.1，这里必须保持 false。
+    settings.insert(KEYS[3].into(), Value::Bool(false));
     settings.insert(KEYS[4].into(), Value::Bool(true));
 }
 
@@ -98,14 +107,14 @@ fn proxy_settings_match(settings: &BTreeMap<String, Value>, proxy_url: &str) -> 
     settings.get(KEYS[0]) == Some(&Value::String(proxy_url.into()))
         && settings.get(KEYS[1]) == Some(&Value::String(proxy_url.into()))
         && settings.get(KEYS[2]) == Some(&Value::String("on".into()))
-        && settings.get(KEYS[3]) == Some(&Value::Bool(true))
+        && settings.get(KEYS[3]) == Some(&Value::Bool(false))
         && settings.get(KEYS[4]) == Some(&Value::Bool(true))
 }
 
 pub fn clear_stale_managed_settings() -> Result<()> {
     let settings = read()?;
     let managed_signature = settings.get(KEYS[2]) == Some(&Value::String("on".into()))
-        && settings.get(KEYS[3]) == Some(&Value::Bool(true))
+        && settings.get(KEYS[3]) == Some(&Value::Bool(false))
         && settings.get(KEYS[4]) == Some(&Value::Bool(true));
     let loopback = settings
         .get(KEYS[0])

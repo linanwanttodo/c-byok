@@ -13,6 +13,7 @@ use crate::{
         services::blob_sync::BlobSynchronizer,
         services::context_sync::RequestContextSynchronizer,
         tools::{
+            auto_review::{AutoReviewContext, AutoReviewStates},
             runtime::{ExecContext, SubagentModel},
             subagent_models::SubagentModelRegistry,
         },
@@ -21,6 +22,7 @@ use crate::{
         CanonicalMessage, ContentPart, ConversationId, MessageContent, ModelLatency, ModelSpec,
         Origin, PreparedRun, PromptSpec, Role, RunAction, RunId, RunKind,
     },
+    plugin::system_prompt::{self, SystemPromptOptions},
     store::{BlobId, Store},
     Error, Result,
 };
@@ -60,6 +62,7 @@ pub(crate) struct PrepareDependencies<'a> {
     pub subagent_models: &'a SubagentModelRegistry,
     /// Parent-selected variant for this run, looked up by parent tool call id.
     pub subagent_model: Option<&'a ModelSpec>,
+    pub auto_review_states: &'a AutoReviewStates,
 }
 
 pub(crate) async fn prepare(
@@ -76,6 +79,7 @@ pub(crate) async fn prepare(
         local_rules_dir,
         subagent_models,
         subagent_model,
+        auto_review_states,
     } = dependencies;
     checkpoint
         .import_prefetched(&request.pre_fetched_blobs)
@@ -144,6 +148,32 @@ pub(crate) async fn prepare(
         compacting,
         background_completion,
     } = action(request)?;
+    let explicit_resume = matches!(
+        request
+            .action
+            .as_ref()
+            .and_then(|action| action.action.as_ref()),
+        Some(pb::conversation_action::Action::ResumeAction(_))
+    );
+    let pending_tool_round = if !starts_turn && !compacting {
+        match request
+            .conversation_state
+            .as_ref()
+            .map(|state| state.pending_tool_calls.as_slice())
+            .unwrap_or_default()
+        {
+            [] => None,
+            [pending] => Some(messages::decode_pending(pending)?),
+            pending => {
+                return Err(Error::Protocol(format!(
+                    "Cursor resume contains {} pending assistant messages",
+                    pending.len()
+                )));
+            }
+        }
+    } else {
+        None
+    };
     let checkpoint_mode = if request.subagent_type_name.is_some() {
         Mode::Subagent
     } else {
@@ -164,6 +194,25 @@ pub(crate) async fn prepare(
         && subagent_model_overrides.iter().all(|(_, selection)| {
             matches!(selection, crate::model::SubagentModelOverride::Disabled)
         });
+    // Read the system-prompt plugin options before compiling, then inject them
+    // after the prompt is built. The host has no middleware hook, so this is
+    // where magpie's system-prompt middleware semantics are applied.
+    let plugin_system_prompt = if checkpoint_mode != Mode::Compaction {
+        match SystemPromptOptions::load_managed().await {
+            Ok(options) => Some(options),
+            Err(error) => {
+                tracing::warn!(%error, "failed to load system-prompt plugin options");
+                None
+            }
+        }
+    } else {
+        None
+    };
+    let agent_id = request
+        .harness
+        .as_deref()
+        .filter(|value| !value.trim().is_empty())
+        .unwrap_or(system_prompt::HOST_AGENT_ID);
     let mut checkpoint_prompt = compiler.prompt_spec(
         checkpoint_mode,
         &model,
@@ -179,9 +228,8 @@ pub(crate) async fn prepare(
     if subagents_disabled {
         checkpoint_prompt.tools.retain(|tool| tool.name != "Task");
     }
-    if checkpoint_mode != Mode::Compaction {
-        let global_prompt = store.global_system_prompt().await?;
-        apply_global_system_prompt(&mut checkpoint_prompt, &global_prompt);
+    if let Some(options) = plugin_system_prompt.as_ref() {
+        apply_plugin_system_prompt(&mut checkpoint_prompt, options, agent_id, &model.model_id);
     }
     let prompt = if compacting {
         compiler.prompt_spec(Mode::Compaction, &model, &[], false)?
@@ -347,10 +395,25 @@ pub(crate) async fn prepare(
             _ => {
                 return Err(Error::Protocol(
                     "Cursor action has an incomplete runtime event".into(),
-                ))
+                ));
             }
         }
     };
+    if explicit_resume {
+        let assistant_terminated = store
+            .load_current_messages(&conversation_id)
+            .await?
+            .last()
+            .is_some_and(|message| message.role == Role::Assistant);
+        initial_messages.extend(compile_resume_messages(
+            request_id,
+            &request_context,
+            base_messages.as_deref().unwrap_or_default(),
+            pending_tool_round.is_some(),
+            assistant_terminated,
+            model.context_window_tokens,
+        )?);
+    }
     let (base_checkpoint_id, reused) = store
         .match_checkpoint_prefix(&conversation_id, base_checkpoint_id, &initial_messages)
         .await?;
@@ -360,23 +423,17 @@ pub(crate) async fn prepare(
     } else if starts_turn {
         RunAction::Start
     } else {
-        let pending_tool_round = match request
-            .conversation_state
-            .as_ref()
-            .map(|state| state.pending_tool_calls.as_slice())
-            .unwrap_or_default()
-        {
-            [] => None,
-            [pending] => Some(messages::decode_pending(pending)?),
-            pending => {
-                return Err(Error::Protocol(format!(
-                    "Cursor resume contains {} pending assistant messages",
-                    pending.len()
-                )))
-            }
-        };
         RunAction::Resume { pending_tool_round }
     };
+    let auto_review_settings = store.auto_review_settings().await?;
+    let auto_review = auto_review_states.resolve(
+        conversation_id.as_str(),
+        &request_context,
+        &auto_review_settings,
+        auto_review_settings
+            .review_model_id()
+            .unwrap_or(&model.model_id),
+    );
     let exec = exec_context(
         request,
         &request_context,
@@ -387,6 +444,7 @@ pub(crate) async fn prepare(
         &subagent_model_overrides,
         &checkpoint_prompt.tools,
         checkpoint.goal().clone(),
+        auto_review,
     );
     Ok((
         PreparedRun {
@@ -417,23 +475,54 @@ pub(crate) async fn prepare(
     ))
 }
 
-/// 把用户的全局附加系统提示词追加到编译出的系统指令末尾,空提示词原样返回。
-/// 用独立的标签块隔开,避免与 Cursor 自身的提示词混淆。
-fn apply_global_system_prompt(prompt: &mut PromptSpec, global_prompt: &str) {
-    let global_prompt = global_prompt.trim();
-    if global_prompt.is_empty() {
-        return;
+const RESUME_PROMPT: &str = "<resume>\nContinue the unfinished task from the current conversation state. Use the latest workspace context, make concrete progress toward the user's request, and do not repeat work that is already complete.\n</resume>";
+
+fn compile_resume_messages(
+    request_id: &str,
+    request_context: &pb::RequestContext,
+    history: &[CanonicalMessage],
+    has_pending_tool_round: bool,
+    assistant_terminated: bool,
+    context_window_tokens: Option<u64>,
+) -> Result<Vec<CanonicalMessage>> {
+    let event_id = format!("resume:{request_id}");
+    let mut messages = break_messages::compile_request_context(
+        &event_id,
+        request_context,
+        history,
+        context_window_tokens,
+    )?
+    .into_iter()
+    .collect::<Vec<_>>();
+    // The run engine already appends a transient continuation tail when the
+    // committed history ends with the assistant; only add the resume prompt
+    // when that tail would not be produced.
+    if !has_pending_tool_round && !assistant_terminated {
+        messages.push(CanonicalMessage::text(
+            format!("resume-prompt:{request_id}"),
+            Role::User,
+            Origin::Prompt,
+            RESUME_PROMPT,
+        ));
     }
-    if prompt.instructions.is_empty() {
-        prompt.instructions =
-            format!("<user_system_prompt>\n{global_prompt}\n</user_system_prompt>");
-        return;
+    Ok(messages)
+}
+
+/// Applies the system-prompt plugin options to the compiled instructions.
+/// Ported from magpie's middleware:
+/// <https://github.com/magpie-community/plugins/tree/main/packages/system-prompt>
+/// A request with no prompt gets ours. One that has its own keeps it unless
+/// `override` is on, then ours is appended (default, preserving the agent's
+/// cache prefix) or prepended.
+fn apply_plugin_system_prompt(
+    prompt: &mut PromptSpec,
+    options: &SystemPromptOptions,
+    agent: &str,
+    model: &str,
+) {
+    if let Some(instructions) = options.apply(&prompt.instructions, agent, model) {
+        prompt.instructions = instructions;
     }
-    prompt.instructions = format!(
-        "{}\n\n<user_system_prompt>\n{}\n</user_system_prompt>",
-        prompt.instructions.trim_end(),
-        global_prompt
-    );
 }
 
 fn runtime_message_text(message: &CanonicalMessage) -> Result<String> {
@@ -648,6 +737,7 @@ pub(super) fn mode_from_proto(mode: i32) -> Result<Mode> {
         pb::AgentMode::Plan => Ok(Mode::Plan),
         pb::AgentMode::Debug => Ok(Mode::Debug),
         pb::AgentMode::Multitask => Ok(Mode::Multitask),
+        pb::AgentMode::Project => Ok(Mode::Projects),
         mode => Err(Error::Protocol(format!(
             "unsupported Cursor agent mode: {}",
             mode.as_str_name()
@@ -669,6 +759,7 @@ fn exec_context(
     )],
     tools: &[crate::model::ToolDefinition],
     goal: GoalHandle,
+    auto_review: Option<AutoReviewContext>,
 ) -> ExecContext {
     let subagent_overrides = overrides
         .iter()
@@ -701,6 +792,7 @@ fn exec_context(
             .unwrap_or_default(),
         admin_command_denylist: request_context.admin_command_denylist.clone(),
         mcp_routes: context::meta_mcp_routes(request_context),
+        auto_review,
         tool_schemas: tools
             .iter()
             .map(|tool| (tool.name.clone(), tool.parameters.clone()))
@@ -754,36 +846,115 @@ fn apply_subagent_model(model: &mut ModelSpec, selection: &ModelSpec) {
 mod tests {
     use super::*;
 
-    #[test]
-    fn global_system_prompt_appends_and_separates() {
-        let mut prompt = PromptSpec {
-            instructions: "base instructions".into(),
-            tools: Vec::new(),
-        };
-        apply_global_system_prompt(&mut prompt, "  始终使用中文回答。  ");
-        assert_eq!(
-            prompt.instructions,
-            "base instructions\n\n<user_system_prompt>\n始终使用中文回答。\n</user_system_prompt>"
-        );
-
-        let mut empty = PromptSpec {
-            instructions: String::new(),
-            tools: Vec::new(),
-        };
-        apply_global_system_prompt(&mut empty, "custom rule");
-        assert_eq!(
-            empty.instructions,
-            "<user_system_prompt>\ncustom rule\n</user_system_prompt>"
-        );
+    fn options(
+        prompt: &str,
+        override_prompt: bool,
+        position: system_prompt::SystemPromptPosition,
+    ) -> SystemPromptOptions {
+        SystemPromptOptions {
+            system_prompt: prompt.into(),
+            override_prompt,
+            position,
+            ..Default::default()
+        }
     }
 
     #[test]
-    fn blank_global_system_prompt_leaves_instructions_untouched() {
+    fn plugin_system_prompt_uses_ours_when_the_agent_has_none() {
+        let mut prompt = PromptSpec {
+            instructions: String::new(),
+            tools: Vec::new(),
+        };
+        apply_plugin_system_prompt(
+            &mut prompt,
+            &options("Be brief.", false, Default::default()),
+            "cursor",
+            "m",
+        );
+        assert_eq!(prompt.instructions, "Be brief.");
+    }
+
+    #[test]
+    fn plugin_system_prompt_keeps_the_agents_own_without_override() {
+        let mut prompt = PromptSpec {
+            instructions: "You code.".into(),
+            tools: Vec::new(),
+        };
+        apply_plugin_system_prompt(
+            &mut prompt,
+            &options("Be brief.", false, Default::default()),
+            "cursor",
+            "m",
+        );
+        assert_eq!(prompt.instructions, "You code.");
+    }
+
+    #[test]
+    fn plugin_system_prompt_override_appends_after_the_agents_own() {
+        let mut prompt = PromptSpec {
+            instructions: "You code.".into(),
+            tools: Vec::new(),
+        };
+        apply_plugin_system_prompt(
+            &mut prompt,
+            &options("Be brief.", true, Default::default()),
+            "cursor",
+            "m",
+        );
+        assert_eq!(prompt.instructions, "You code.\nBe brief.");
+    }
+
+    #[test]
+    fn plugin_system_prompt_override_prepends_before_the_agents_own() {
+        let mut prompt = PromptSpec {
+            instructions: "You code.".into(),
+            tools: Vec::new(),
+        };
+        apply_plugin_system_prompt(
+            &mut prompt,
+            &options(
+                "Be brief.",
+                true,
+                system_prompt::SystemPromptPosition::Prepend,
+            ),
+            "cursor",
+            "m",
+        );
+        assert_eq!(prompt.instructions, "Be brief.\nYou code.");
+    }
+
+    #[test]
+    fn plugin_system_prompt_respects_agent_and_model_filters() {
+        let mut prompt = PromptSpec {
+            instructions: String::new(),
+            tools: Vec::new(),
+        };
+        let mut filtered = options("Be brief.", false, Default::default());
+        filtered.agents = vec!["claude".into()];
+        filtered.models = vec!["gemini-3.8-flash".into()];
+
+        apply_plugin_system_prompt(&mut prompt, &filtered, "cursor", "google/gemini-3.8-flash");
+        assert_eq!(prompt.instructions, "");
+
+        apply_plugin_system_prompt(&mut prompt, &filtered, "claude", "google/gemini-3.8-pro");
+        assert_eq!(prompt.instructions, "");
+
+        apply_plugin_system_prompt(&mut prompt, &filtered, "claude", "google/Gemini-3.8-Flash");
+        assert_eq!(prompt.instructions, "Be brief.");
+    }
+
+    #[test]
+    fn blank_plugin_system_prompt_leaves_instructions_untouched() {
         let mut prompt = PromptSpec {
             instructions: "base instructions".into(),
             tools: Vec::new(),
         };
-        apply_global_system_prompt(&mut prompt, "   \n  ");
+        apply_plugin_system_prompt(
+            &mut prompt,
+            &options("", true, Default::default()),
+            "cursor",
+            "m",
+        );
         assert_eq!(prompt.instructions, "base instructions");
     }
 
@@ -941,5 +1112,76 @@ mod subagent_variant_tests {
         assert_eq!(child.context_window_tokens, Some(256_000));
         assert_eq!(child.reasoning.effort.as_deref(), Some("high"));
         assert_eq!(child.latency, ModelLatency::Fast);
+    }
+}
+
+#[cfg(test)]
+mod resume_tests {
+    use super::*;
+
+    fn resume_request() -> pb::AgentRunRequest {
+        pb::AgentRunRequest {
+            action: Some(pb::ConversationAction {
+                action: Some(pb::conversation_action::Action::ResumeAction(
+                    pb::ResumeAction {
+                        request_context: Some(pb::RequestContext {
+                            env: Some(pb::RequestContextEnv {
+                                shell: "pwsh".into(),
+                                ..Default::default()
+                            }),
+                            ..Default::default()
+                        }),
+                        ..Default::default()
+                    },
+                )),
+                ..Default::default()
+            }),
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn resume_action_context_and_continuation_reach_history() {
+        let request = resume_request();
+        let request_context =
+            context::request_context(&request).expect("resume context must be consumable");
+        assert_eq!(request_context.env.as_ref().unwrap().shell, "pwsh");
+
+        let messages =
+            compile_resume_messages("resume-request", request_context, &[], false, false, None)
+                .unwrap();
+        assert!(messages
+            .iter()
+            .any(|message| message.message_id == "request-context:resume:resume-request"));
+        assert_eq!(
+            messages.last().unwrap().message_id,
+            "resume-prompt:resume-request"
+        );
+
+        let pending =
+            compile_resume_messages("resume-request", request_context, &[], true, false, None)
+                .unwrap();
+        assert!(!pending
+            .iter()
+            .any(|message| message.message_id.starts_with("resume-prompt:")));
+
+        let assistant_terminated = [CanonicalMessage::text(
+            "assistant",
+            Role::Assistant,
+            Origin::Assistant,
+            "done",
+        )];
+        let tail = compile_resume_messages(
+            "resume-request",
+            request_context,
+            &assistant_terminated,
+            false,
+            true,
+            None,
+        )
+        .unwrap();
+        assert!(!tail
+            .iter()
+            .any(|message| message.message_id.starts_with("resume-prompt:")));
     }
 }

@@ -1,8 +1,9 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Cursor BYOK",
-  "version": "1.0.1",
+  "productName": "Grok Build BYOK",
+  "version": "0.0.1",
   "identifier": "dev.cursorbyok.desktop",
+  "mainBinaryName": "grok-build-byok",
   "build": {
     "beforeDevCommand": "npm run dev",
     "devUrl": "http://localhost:1420",
@@ -35,7 +36,7 @@
     "updater": {
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDc1MEY2RjQzRjA0MjhCMDUKUldRRmkwTHdRMjhQZGJJam9zT1NwcW83L1V4ckJvbkQzQ0FYVFZ6MGRpa1N2NVFkUHk1dW14c1AK",
       "endpoints": [
-        "https://github.com/leookun/cursor-byok/releases/latest/download/latest.json"
+        "https://github.com/linanwanttodo/grok-build-byok/releases/latest/download/latest.json"
       ],
       "windows": {
         "installMode": "passive"

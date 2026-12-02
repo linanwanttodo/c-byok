@@ -19,7 +19,7 @@ use cursor_server::{
             ClientToolEvent, ToolBatchState, ToolDispatcher,
         },
     },
-    cursor::{TransportCommand, TransportRegistry},
+    cursor::{TransportCommand, TransportHandle, TransportRegistry},
     model::{
         MessageContent, ModelConfigInput, ModelType, ProjectedContent, ToolCall,
         OPENAI_CHAT_ENDPOINT,
@@ -56,6 +56,7 @@ fn exec_context() -> ExecContext {
         allow_subagents: true,
         subagents_disabled: false,
         mcp_routes: std::collections::HashMap::new(),
+        auto_review: None,
         agent_session_id: None,
         goal: Default::default(),
     }
@@ -579,9 +580,7 @@ async fn shell_uses_background_timeout_and_preserves_stream_identity() {
     };
     assert_eq!(
         completion.result().content,
-        (
-            "shell running in background shell_id=42 pid=1234 terminals_folder=/tmp/terminals\nServing HTTP on port 8000\n"
-        )
+        ("shell running in background shell_id=42 pid=1234 terminals_folder=/tmp/terminals\nServing HTTP on port 8000\n")
     );
     let Some(pb::tool_call::Tool::ShellToolCall(tool)) = &completion.tool_call().tool else {
         panic!("expected ShellToolCall")
@@ -1584,4 +1583,313 @@ async fn semble_host_snapshot_permission_denied_completes_as_semble_error() {
     let Some(pb::tool_call::Tool::McpToolCall(_)) = &completion.tool_call().tool else {
         panic!("Semble snapshot failures must complete as the Semble MCP card");
     };
+}
+
+mod auto_review_holding_tests {
+    use super::*;
+    use cursor_server::cursor::tools::{
+        auto_review::{AutoReviewContext, AutoReviewStates, AutoReviewer},
+        tool_result_channel,
+    };
+    use cursor_server::store::AutoReviewSettings;
+
+    fn review_context(model_id: &str) -> ExecContext {
+        ExecContext {
+            auto_review: Some(AutoReviewContext {
+                model_id: model_id.into(),
+                workspace_paths: vec!["/work".into()],
+                sandbox_enabled: false,
+                allow_rules: Vec::new(),
+                block_rules: Vec::new(),
+                review_shell: true,
+                review_web: true,
+                review_mcp: true,
+            }),
+            ..exec_context()
+        }
+    }
+
+    fn verdict_reply(text: &'static str) -> Vec<ModelEvent> {
+        vec![
+            ModelEvent::Start {
+                model_call_id: "auto-review".into(),
+            },
+            ModelEvent::TextDelta(text.into()),
+            ModelEvent::Done(FinishReason::Stop),
+        ]
+    }
+
+    fn auto_review_settings(enabled: bool) -> AutoReviewSettings {
+        AutoReviewSettings {
+            enabled,
+            review_shell: true,
+            review_web: true,
+            review_mcp: true,
+            model_id: String::new(),
+        }
+    }
+
+    async fn auto_review_registry(
+        provider: &fake_provider::FakeProvider,
+        settings: AutoReviewSettings,
+    ) -> (TransportRegistry, TransportHandle) {
+        let (_directory, store) = fixtures::temp_store().await;
+        store.set_auto_review_settings(settings).await.unwrap();
+        let assets = PromptAssets::load(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("prompt/cursor")
+                .as_path(),
+        )
+        .unwrap();
+        let registry = TransportRegistry::new(
+            store.clone(),
+            Arc::new(provider.clone()),
+            PromptCompiler::new(assets),
+        );
+        let handle = registry.get_or_create("auto-review-request").await.unwrap();
+        (registry, handle)
+    }
+
+    fn shell_call() -> ToolCall {
+        let mut shell = call("call-shell-review", "Shell");
+        shell.arguments = json!({"command": "rm -rf build"});
+        shell
+    }
+
+    fn reviewed_dispatcher(
+        runtime: &CursorToolRuntime,
+        store: cursor_server::store::Store,
+        reviewer: AutoReviewer,
+    ) -> ToolDispatcher {
+        let (results, _receiver) = tool_result_channel();
+        ToolDispatcher::with_results(
+            runtime.clone(),
+            results,
+            store,
+            Default::default(),
+            Some(reviewer),
+        )
+    }
+
+    async fn dispatch_shell(
+        dispatcher: &ToolDispatcher,
+        context: &ExecContext,
+    ) -> cursor_server::cursor::tools::DispatchedTool {
+        dispatcher
+            .start_batch(
+                &[shell_call()],
+                ToolBatchState {
+                    completed: &HashSet::new(),
+                    started: &HashSet::new(),
+                    response_text: "",
+                    response_thinking: "",
+                },
+                &[],
+                &BTreeMap::new(),
+                context,
+            )
+            .await
+            .unwrap()
+            .remove(0)
+    }
+
+    fn shell_args_from(message: pb::AgentServerMessage) -> pb::ShellArgs {
+        let Some(pb::agent_server_message::Message::ExecServerMessage(exec)) = message.message
+        else {
+            panic!("expected ExecServerMessage");
+        };
+        match exec.message {
+            Some(pb::exec_server_message::Message::ShellStreamArgs(args)) => args,
+            other => panic!("expected ShellStreamArgs, got {other:?}"),
+        }
+    }
+
+    async fn next_shell_args(
+        output: &mut tokio::sync::mpsc::UnboundedReceiver<bytes::Bytes>,
+    ) -> pb::ShellArgs {
+        let frame = tokio::time::timeout(std::time::Duration::from_secs(2), output.recv())
+            .await
+            .unwrap()
+            .expect("output emits the held frame");
+        let (_, payload) = connect::decode_frames(&frame).unwrap().pop().unwrap();
+        shell_args_from(pb::AgentServerMessage::decode(payload).unwrap())
+    }
+
+    #[tokio::test]
+    async fn enabled_auto_review_holds_shell_until_allow_sets_skip_approval() {
+        let provider = fake_provider::FakeProvider::default();
+        provider.push(verdict_reply(
+            r#"{"decision":"allow","reason":"build output"}"#,
+        ));
+        let (registry, handle) = auto_review_registry(&provider, auto_review_settings(true)).await;
+        let mut output = handle.subscribe();
+
+        let reviewer = AutoReviewer::new(Arc::new(provider.clone()), handle.clone());
+        let runtime = CursorToolRuntime::default();
+        let context = review_context("review-model");
+        let dispatcher = reviewed_dispatcher(&runtime, registry.store().clone(), reviewer);
+        let dispatched = dispatch_shell(&dispatcher, &context).await;
+        assert_eq!(
+            dispatched.messages.len(),
+            1,
+            "only the started card may be sent; the held request waits for the verdict"
+        );
+        assert!(matches!(
+            dispatched.messages[0].message,
+            Some(pb::agent_server_message::Message::InteractionUpdate(_))
+        ));
+
+        let args = next_shell_args(&mut output).await;
+        assert!(args.skip_approval);
+        assert!(args.smart_mode_approval.is_none());
+    }
+
+    #[tokio::test]
+    async fn blocked_shell_review_shows_the_approval_card_with_the_reason() {
+        let provider = fake_provider::FakeProvider::default();
+        provider.push(verdict_reply(
+            r#"{"decision":"block","reason":"deletes files"}"#,
+        ));
+        let (registry, handle) = auto_review_registry(&provider, auto_review_settings(true)).await;
+        let mut output = handle.subscribe();
+
+        let reviewer = AutoReviewer::new(Arc::new(provider.clone()), handle.clone());
+        let runtime = CursorToolRuntime::default();
+        let context = review_context("review-model");
+        let dispatcher = reviewed_dispatcher(&runtime, registry.store().clone(), reviewer);
+        let dispatched = dispatch_shell(&dispatcher, &context).await;
+        assert_eq!(dispatched.messages.len(), 1);
+
+        let args = next_shell_args(&mut output).await;
+        assert!(!args.skip_approval);
+        assert_eq!(
+            args.smart_mode_approval.map(|approval| approval.reason),
+            Some("deletes files".into())
+        );
+    }
+
+    #[tokio::test]
+    async fn unparseable_review_falls_back_to_the_approval_card() {
+        let provider = fake_provider::FakeProvider::default();
+        provider.push(verdict_reply("looks fine to me"));
+        let (registry, handle) = auto_review_registry(&provider, auto_review_settings(true)).await;
+        let mut output = handle.subscribe();
+
+        let reviewer = AutoReviewer::new(Arc::new(provider.clone()), handle.clone());
+        let runtime = CursorToolRuntime::default();
+        let context = review_context("review-model");
+        let dispatcher = reviewed_dispatcher(&runtime, registry.store().clone(), reviewer);
+        let dispatched = dispatch_shell(&dispatcher, &context).await;
+        assert_eq!(dispatched.messages.len(), 1);
+
+        let args = next_shell_args(&mut output).await;
+        assert!(!args.skip_approval);
+        assert!(args.smart_mode_approval.is_some());
+    }
+
+    #[tokio::test]
+    async fn disabled_auto_review_sends_shell_without_review() {
+        let provider = fake_provider::FakeProvider::default();
+        let (registry, _handle) =
+            auto_review_registry(&provider, auto_review_settings(false)).await;
+        let runtime = CursorToolRuntime::default();
+        let dispatcher = ToolDispatcher::with_results(
+            runtime.clone(),
+            tool_result_channel().0,
+            registry.store().clone(),
+            Default::default(),
+            None,
+        );
+        let dispatched = dispatch_shell(&dispatcher, &exec_context()).await;
+        assert_eq!(dispatched.messages.len(), 2);
+        let args = shell_args_from(dispatched.messages[1].clone());
+        assert!(!args.skip_approval);
+        assert!(args.smart_mode_approval.is_none());
+        assert!(provider.requests().is_empty());
+    }
+
+    #[tokio::test]
+    async fn web_fetch_category_gate_holds_only_when_enabled() {
+        let provider = fake_provider::FakeProvider::default();
+        let (registry, handle) = auto_review_registry(&provider, auto_review_settings(true)).await;
+        let reviewer = AutoReviewer::new(Arc::new(provider.clone()), handle.clone());
+        let runtime = CursorToolRuntime::default();
+        let dispatcher = reviewed_dispatcher(&runtime, registry.store().clone(), reviewer);
+
+        let mut context = review_context("review-model");
+        context.auto_review.as_mut().unwrap().review_web = false;
+        let mut fetch = call("call-fetch", "WebFetch");
+        fetch.arguments = json!({"url": "https://example.com"});
+        let dispatched = dispatcher
+            .start_batch(
+                &[fetch],
+                ToolBatchState {
+                    completed: &HashSet::new(),
+                    started: &HashSet::new(),
+                    response_text: "",
+                    response_thinking: "",
+                },
+                &[],
+                &BTreeMap::new(),
+                &context,
+            )
+            .await
+            .unwrap()
+            .remove(0);
+        assert_eq!(
+            dispatched.messages.len(),
+            2,
+            "a disabled category must pass through without review"
+        );
+        assert!(provider.requests().is_empty());
+
+        context.auto_review.as_mut().unwrap().review_web = true;
+        let mut fetch = call("call-fetch-2", "WebFetch");
+        fetch.arguments = json!({"url": "https://example.com"});
+        let dispatched = dispatcher
+            .start_batch(
+                &[fetch],
+                ToolBatchState {
+                    completed: &HashSet::new(),
+                    started: &HashSet::new(),
+                    response_text: "",
+                    response_thinking: "",
+                },
+                &[],
+                &BTreeMap::new(),
+                &context,
+            )
+            .await
+            .unwrap()
+            .remove(0);
+        assert_eq!(dispatched.messages.len(), 1, "an enabled category is held");
+    }
+
+    #[tokio::test]
+    async fn auto_review_states_reuse_the_conversation_data_for_context_less_runs() {
+        let states = AutoReviewStates::default();
+        let settings = auto_review_settings(true);
+        let with_env = pb::RequestContext {
+            env: Some(pb::RequestContextEnv {
+                workspace_paths: vec!["/work".into()],
+                sandbox_enabled: true,
+                ..Default::default()
+            }),
+            ..Default::default()
+        };
+        let resumed = pb::RequestContext::default();
+
+        assert!(states
+            .resolve("conversation", &resumed, &settings, "model")
+            .is_none());
+        let first = states
+            .resolve("conversation", &with_env, &settings, "model")
+            .unwrap();
+        assert!(first.sandbox_enabled);
+        let reused = states
+            .resolve("conversation", &resumed, &settings, "other-model")
+            .unwrap();
+        assert_eq!(reused.model_id, "other-model");
+        assert!(reused.sandbox_enabled);
+    }
 }

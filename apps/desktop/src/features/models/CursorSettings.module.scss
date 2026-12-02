@@ -377,3 +377,52 @@
 .autoSelect {
   width: 260px;
 }
+
+.autoModeGroup {
+  display: inline-flex;
+  border: 1px solid var(--vscode-panel-border);
+  border-radius: 4px;
+  overflow: hidden;
+
+  button {
+    border: 0;
+    background: transparent;
+    color: var(--vscode-foreground);
+    padding: 6px 12px;
+    cursor: pointer;
+
+    &[aria-pressed="true"] {
+      background: var(--vscode-button-background);
+      color: var(--vscode-button-foreground);
+    }
+
+    & + button {
+      border-left: 1px solid var(--vscode-panel-border);
+    }
+  }
+}
+
+.autoTiers {
+  display: grid;
+  gap: 4px;
+  padding: 4px 16px 12px;
+}
+
+.autoTierHeader {
+  display: grid;
+  gap: 5px;
+  padding: 8px 0;
+}
+
+.autoTierRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+
+  span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}

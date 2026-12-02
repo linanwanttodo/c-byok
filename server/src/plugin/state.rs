@@ -222,6 +222,11 @@ impl PluginStateStore {
         Self { data }
     }
 
+    /// Raw plugin data, for options owned by host-side plugins.
+    pub(super) fn data(&self) -> &PluginDataStore {
+        &self.data
+    }
+
     pub async fn resources(
         &self,
         plugin_id: &str,

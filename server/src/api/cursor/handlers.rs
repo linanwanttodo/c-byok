@@ -334,7 +334,19 @@ async fn run_sse_handler(
         }
         Err(error) => return Err(error),
     };
-    let route = registry.wait_route(&request_id).await;
+    let route = tokio::time::timeout(
+        // Cursor opens RunSSE and BidiAppend as separate requests. Under a
+        // transient local stall the append can arrive well after 30s; waiting
+        // longer avoids a spurious error and a client reconnect loop.
+        std::time::Duration::from_secs(60),
+        registry.wait_route(&request_id),
+    )
+    .await
+    .map_err(|_| {
+        crate::Error::Protocol(format!(
+            "RunSSE {request_id} timed out waiting for the first BidiAppend"
+        ))
+    })?;
     let trace = registry.trace(&request_id);
     trace.resume();
     trace.request(
@@ -535,6 +547,7 @@ fn decode_agent_append(
     Ok(bidi::DecodedAppend {
         request_id: request_id.to_owned(),
         seqno: append_seqno,
+        payload_len: payload.len(),
         message,
     })
 }
@@ -712,29 +725,56 @@ async fn bidi_handler(
         }
     }
 
-    if let Ok(decoded) = decode_agent_append(&request_id, append_seqno, &payload) {
-        if let Some(model_id) = decoded.model_id().map(str::to_owned) {
+    if let Ok(mut decoded) = decode_agent_append(&request_id, append_seqno, &payload) {
+        if let Some(requested) = decoded.model_id().map(str::to_owned) {
             let conversation_id = decoded.conversation_id().map(str::to_owned);
             let trace_metadata = decoded.trace_metadata();
             let trace = registry.trace(&decoded.request_id);
-            // 插件模型 ID 只在本地有意义,永远不转发到 Cursor 官方上游。
-            let local = if model_id.starts_with(crate::plugin::ADAPTER_ID_PREFIX)
-                || registry.store().model(&model_id).await?.is_some()
-            {
+            let routing = registry.store().auto_routing_settings().await?;
+            let resolved = if routing.auto_uses_custom {
+                match resolve_agent_intent(
+                    registry.store(),
+                    registry.plugins(),
+                    &decoded.message,
+                )
+                .await
+                {
+                    Ok(resolved) => resolved,
+                    Err(error) => {
+                        trace.request(
+                            "bidi_request",
+                            body,
+                            trace_outcome(
+                                trace_metadata,
+                                false,
+                                "unresolved_auto",
+                                Some(error.to_string()),
+                            ),
+                        );
+                        return Err(error);
+                    }
+                }
+            } else {
+                None
+            };
+            let model_id = resolved.clone().unwrap_or(requested.clone());
+            if let Some(resolved) = resolved.as_deref() {
+                rewrite_agent_run_model(&mut decoded.message, &requested, resolved);
+            }
+            let local = is_local_model(registry.store(), &model_id).await?;
+            if local {
                 tracing::info!(
                     request_id = decoded.request_id,
                     model_id,
                     "routing Cursor Run to BYOK provider"
                 );
-                true
             } else {
                 tracing::info!(
                     request_id = decoded.request_id,
                     model_id,
                     "routing Cursor Run to Cursor upstream"
                 );
-                false
-            };
+            }
             trace.begin(
                 conversation_id.as_deref(),
                 if local {
@@ -897,7 +937,95 @@ async fn buffered(request: Request<Body>) -> Result<(axum::http::request::Parts,
 #[path = "handlers/run_inference_tests.rs"]
 mod run_inference_tests;
 
-fn parent_headers(headers: &HeaderMap) -> Result<Option<TransportParent>> {
+/// Rewrites a Cursor Agent Run's model IDs after resolving an Auto/tier intent.
+/// Variant parameters are preserved so Cursor still sends its requested context
+/// and effort settings to the configured provider.
+pub(crate) fn rewrite_agent_run_model(
+    message: &mut agent::AgentClientMessage,
+    requested: &str,
+    resolved: &str,
+) {
+    let Some(agent::agent_client_message::Message::RunRequest(request)) =
+        message.message.as_mut()
+    else {
+        return;
+    };
+    if is_auto_intent(requested) {
+        if let Some(model) = request.requested_model.as_mut() {
+            model.is_variant_string_representation = false;
+            model.model_id = resolved.to_owned();
+            model.parameters.clear();
+        }
+        if let Some(model) = request.model_details.as_mut() {
+            model.model_id = resolved.to_owned();
+            model.display_model_id = resolved.to_owned();
+        }
+    }
+}
+
+pub(crate) fn is_auto_intent(model_id: &str) -> bool {
+    matches!(model_id, "auto" | "fast" | "balanced" | "reasoning")
+}
+
+pub(crate) async fn resolve_agent_intent(
+    store: &crate::store::Store,
+    plugins: Option<&crate::plugin::PluginRegistry>,
+    message: &agent::AgentClientMessage,
+) -> Result<Option<String>> {
+    use crate::cursor::protocol::proto::agent::v1 as agent;
+    let Some(agent::agent_client_message::Message::RunRequest(request)) = message.message.as_ref()
+    else {
+        return Ok(None);
+    };
+    let Some(requested) = request
+        .requested_model
+        .as_ref()
+        .map(|model| model.model_id.as_str())
+        .filter(|model| !model.is_empty())
+        .or_else(|| {
+            request
+                .model_details
+                .as_ref()
+                .map(|model| model.model_id.as_str())
+                .filter(|model| !model.is_empty())
+        })
+    else {
+        return Ok(None);
+    };
+    if !is_auto_intent(requested) {
+        return Ok(None);
+    }
+    let candidates = crate::cursor::services::auto_router::configured_model_ids(
+        store,
+        plugins,
+    )
+    .await?;
+    let settings = store.auto_routing_settings().await?;
+    if candidates.is_empty() && settings.auto_uses_custom {
+        return Err(crate::Error::Config(format!(
+            "Cursor Auto intent '{requested}' has no configured model"
+        )));
+    }
+    let signals = crate::cursor::services::auto_router::signals_for_agent_request(request);
+    crate::cursor::services::auto_router::resolve_model_intent(
+        store,
+        plugins,
+        requested,
+        signals,
+    )
+    .await
+}
+
+/// Configured models, plugin adapters and model aliases are served locally.
+pub(crate) async fn is_local_model(store: &crate::store::Store, model_id: &str) -> Result<bool> {
+    let model_id = crate::model::base_model_id(model_id);
+    // 插件模型 ID 只在本地有意义,永远不转发到 Cursor 官方上游。
+    Ok(model_id.starts_with(crate::plugin::ADAPTER_ID_PREFIX)
+        || store.model(model_id).await?.is_some()
+        || store.is_alias_name(model_id).await?)
+}
+
+pub(crate) fn parent_headers(headers: &HeaderMap) -> Result<Option<TransportParent>> {
     let request_id = header_text(headers, "x-parent-request-id")?;
     let tool_call_id = header_text(headers, "x-parent-agent-tool-call-id")?;
     match (request_id, tool_call_id) {
@@ -911,7 +1039,7 @@ fn parent_headers(headers: &HeaderMap) -> Result<Option<TransportParent>> {
     }
 }
 
-fn header_text<'a>(headers: &'a HeaderMap, name: &str) -> Result<Option<&'a str>> {
+pub(crate) fn header_text<'a>(headers: &'a HeaderMap, name: &str) -> Result<Option<&'a str>> {
     headers
         .get(name)
         .map(|value| value.to_str())

@@ -154,11 +154,48 @@ pub fn request(id: u32, call: &ToolCall, context: &ExecContext) -> Result<pb::Ag
                 Some(value) => {
                     return Err(Error::Protocol(format!(
                         "unknown Task environment: {value}"
-                    )))
+                    )));
                 }
             },
             cloud_base_branch: optional_string("cloud_base_branch"),
             credentials: None,
+        }),
+        "createagent" => Message::ForceBackgroundSubagentArgs(pb::ForceBackgroundSubagentArgs {
+            tool_call_id: call.call_id.clone(),
+        }),
+        "sendmessagetoagent" => Message::SubagentArgs(pb::SubagentArgs {
+            tool_call_id: call.call_id.clone(),
+            subagent_type: optional_string("subagent_type").unwrap_or_default(),
+            model_id: optional_string("model").unwrap_or_default(),
+            prompt: string("prompt")?,
+            readonly: call
+                .arguments
+                .get("readonly")
+                .and_then(Value::as_bool)
+                .unwrap_or(false),
+            resume_agent_id: Some(string_aliased(&["agent_id", "agentId"])?),
+            run_in_background: None,
+            continuation_config: None,
+            parent_conversation_id: Some(context.conversation_id.clone()),
+            interrupt: None,
+            mode: 0,
+            fork_agent_id: None,
+            root_parent_conversation_id: Some(context.root_conversation_id.clone()),
+            selected_context: task_attachments(call),
+            direct_meta_parent_child_subagent: None,
+            environment: pb::SubagentExecutionEnvironment::Local as i32,
+            cloud_base_branch: None,
+            credentials: None,
+        }),
+        "await" => Message::SubagentAwaitArgs(pb::SubagentAwaitArgs {
+            agent_id: string_aliased(&["task_id", "taskId", "agent_id", "agentId"])?,
+            timeout_ms: call
+                .arguments
+                .get("block_until_ms")
+                .or_else(|| call.arguments.get("blockUntilMs"))
+                .and_then(Value::as_u64)
+                .map(|value| value.min(u32::MAX as u64) as u32)
+                .unwrap_or(0),
         }),
         "fetchmcpresource" => Message::ReadMcpResourceExecArgs(pb::ReadMcpResourceExecArgs {
             server: string("server")?,
@@ -174,7 +211,7 @@ pub fn request(id: u32, call: &ToolCall, context: &ExecContext) -> Result<pb::Ag
         other => {
             return Err(Error::Protocol(format!(
                 "tool {other} is not executed through ExecServerMessage"
-            )))
+            )));
         }
     };
     let accept_hook_additional_contexts =
@@ -603,5 +640,68 @@ mod tests {
             panic!("expected ShellStreamArgs");
         };
         assert_eq!(args.command, "ls -la");
+    }
+
+    fn call(name: &str, arguments: serde_json::Value) -> ToolCall {
+        ToolCall {
+            index: 0,
+            call_id: "call-1".into(),
+            model_call_id: "model-1".into(),
+            name: name.into(),
+            arguments_text: String::new(),
+            arguments,
+            argument_error: None,
+        }
+    }
+
+    #[test]
+    fn orchestration_tools_map_to_exec_messages() {
+        let create = request(
+            1,
+            &call("create-agent", json!({"title":"worker","prompt":"do it"})),
+            &ExecContext::default(),
+        )
+        .unwrap();
+        let Some(pb::agent_server_message::Message::ExecServerMessage(exec)) = create.message
+        else {
+            panic!("expected an ExecServerMessage");
+        };
+        assert!(matches!(
+            exec.message,
+            Some(pb::exec_server_message::Message::ForceBackgroundSubagentArgs(_))
+        ));
+
+        let send = request(
+            2,
+            &call(
+                "send-message-to-agent",
+                json!({"agent_id":"agent-1","prompt":"continue"}),
+            ),
+            &ExecContext::default(),
+        )
+        .unwrap();
+        let Some(pb::agent_server_message::Message::ExecServerMessage(exec)) = send.message else {
+            panic!("expected an ExecServerMessage");
+        };
+        let Some(pb::exec_server_message::Message::SubagentArgs(args)) = exec.message else {
+            panic!("expected SubagentArgs");
+        };
+        assert_eq!(args.resume_agent_id.as_deref(), Some("agent-1"));
+        assert_eq!(args.prompt, "continue");
+
+        let wait = request(
+            3,
+            &call("AWAIT", json!({"task_id":"agent-1","block_until_ms":1500})),
+            &ExecContext::default(),
+        )
+        .unwrap();
+        let Some(pb::agent_server_message::Message::ExecServerMessage(exec)) = wait.message else {
+            panic!("expected an ExecServerMessage");
+        };
+        let Some(pb::exec_server_message::Message::SubagentAwaitArgs(args)) = exec.message else {
+            panic!("expected SubagentAwaitArgs");
+        };
+        assert_eq!(args.agent_id, "agent-1");
+        assert_eq!(args.timeout_ms, 1500);
     }
 }

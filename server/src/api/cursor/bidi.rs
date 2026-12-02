@@ -16,10 +16,25 @@ use crate::{
 pub struct DecodedAppend {
     pub request_id: String,
     pub seqno: i64,
+    pub payload_len: usize,
     pub message: agent::AgentClientMessage,
 }
 
 impl DecodedAppend {
+    pub fn summary_len(&self) -> Option<usize> {
+        let agent::agent_client_message::Message::RunRequest(request) =
+            self.message.message.as_ref()?
+        else {
+            return None;
+        };
+        request
+            .conversation_state
+            .as_ref()?
+            .summary
+            .as_ref()
+            .map(Vec::len)
+    }
+
     pub fn model_id(&self) -> Option<&str> {
         let agent::agent_client_message::Message::RunRequest(request) =
             self.message.message.as_ref()?
@@ -109,7 +124,9 @@ impl DecodedAppend {
             "conversation_history_images": history_images,
             "root_message_count": state.map_or(0, |state| state.root_prompt_messages_json.len()),
             "turn_count": state.map_or(0, |state| state.turns.len()),
+            "summary_bytes": state.and_then(|state| state.summary.as_ref().map(Vec::len)),
             "prefetched_blob_count": request.pre_fetched_blobs.len(),
+            "payload_bytes": self.payload_len,
         })
     }
 }
@@ -160,32 +177,88 @@ pub fn decode(request: &ai::BidiAppendRequest) -> Result<DecodedAppend> {
         .map(|id| id.request_id.as_str())
         .filter(|id| !id.is_empty())
         .ok_or_else(|| Error::Protocol("BidiAppend request_id is required".into()))?;
-    // Cursor selects the append wire encoding with its gate: binary appends use
-    // `data_binary`, hex appends use `data`. Both carry the same serialized
-    // AgentClientMessage.
-    let message = match (request.data.is_empty(), request.data_binary.is_empty()) {
-        (true, false) => agent::AgentClientMessage::decode(request.data_binary.as_slice())?,
-        (false, true) => {
-            let payload = hex::decode(&request.data)
-                .map_err(|error| Error::Protocol(format!("invalid BidiAppend hex: {error}")))?;
-            agent::AgentClientMessage::decode(payload.as_slice())?
-        }
-        (true, true) => {
-            return Err(Error::Protocol(
-                "BidiAppend contains no AgentClientMessage".into(),
-            ));
-        }
-        (false, false) => {
-            return Err(Error::Protocol(
-                "BidiAppend contains both data and data_binary".into(),
-            ));
+    // Cursor selects the append wire encoding with its
+    // `bidi_append_binary_encoding_disabled` gate. Both fields carry the same
+    // serialized `AgentClientMessage`; binary appends use `data_binary`, hex
+    // appends use `data`. Cursor sends exactly one, so prefer the binary field
+    // when both are present: a stale or malformed hex value must not mask the
+    // active encoding.
+    let decoded_hex;
+    let payload: &[u8] = if !request.data_binary.is_empty() {
+        &request.data_binary
+    } else if !request.data.is_empty() {
+        decoded_hex = hex::decode(&request.data)
+            .map_err(|error| Error::Protocol(format!("invalid BidiAppend hex: {error}")))?;
+        &decoded_hex
+    } else {
+        return Err(Error::Protocol(
+            "BidiAppend contains no AgentClientMessage".into(),
+        ));
+    };
+    let message = match agent::AgentClientMessage::decode(payload) {
+        Ok(message) => message,
+        Err(error) => {
+            match capture_decode_failure(request_id, request.append_seqno, payload) {
+                Ok(path) => tracing::warn!(
+                    request_id,
+                    seqno = request.append_seqno,
+                    bytes = payload.len(),
+                    path = %path.display(),
+                    %error,
+                    "BidiAppend decode failed; saved raw payload"
+                ),
+                Err(capture_error) => tracing::warn!(
+                    request_id,
+                    seqno = request.append_seqno,
+                    bytes = payload.len(),
+                    %capture_error,
+                    %error,
+                    "BidiAppend decode failed; could not save raw payload"
+                ),
+            }
+            return Err(Error::Protocol(format!(
+                "decoding AgentClientMessage: {error}"
+            )));
         }
     };
     Ok(DecodedAppend {
         request_id: request_id.into(),
         seqno: request.append_seqno,
+        payload_len: payload.len(),
         message,
     })
+}
+
+fn capture_decode_failure(
+    request_id: &str,
+    seqno: i64,
+    payload: &[u8],
+) -> std::io::Result<std::path::PathBuf> {
+    const MAX_CAPTURED_BYTES: usize = 8 * 1024 * 1024;
+    if payload.len() > MAX_CAPTURED_BYTES {
+        return Err(std::io::Error::other("payload exceeds capture limit"));
+    }
+    let directory = crate::config::managed_data_dir()
+        .map_err(|error| std::io::Error::other(error.to_string()))?
+        .join("logs")
+        .join("bidi-decode-failures");
+    std::fs::create_dir_all(&directory)?;
+    let safe_request_id = request_id
+        .chars()
+        .map(|character| {
+            if character.is_ascii_alphanumeric() || character == '-' {
+                character
+            } else {
+                '_'
+            }
+        })
+        .collect::<String>();
+    let path = directory.join(format!(
+        "{}-{safe_request_id}-seq{seqno}.bin",
+        chrono::Utc::now().format("%Y%m%dT%H%M%S%.3fZ")
+    ));
+    std::fs::write(&path, payload)?;
+    Ok(path)
 }
 
 pub async fn append(
@@ -255,7 +328,7 @@ mod tests {
     }
 
     #[test]
-    fn rejects_missing_or_ambiguous_encoding() {
+    fn rejects_missing_encoding_and_prefers_the_binary_field() {
         assert!(decode(&request("", Vec::new())).is_err());
         let binary = agent::AgentClientMessage {
             message: Some(agent::agent_client_message::Message::ClientHeartbeat(
@@ -263,6 +336,25 @@ mod tests {
             )),
         }
         .encode_to_vec();
-        assert!(decode(&request(&hex::encode(&binary), binary)).is_err());
+        // Cursor sends exactly one field; when a stale hex value accompanies a
+        // binary append, the binary field is authoritative.
+        let decoded = decode(&request(&hex::encode(&binary), binary)).unwrap();
+        assert!(matches!(
+            decoded.message.message,
+            Some(agent::agent_client_message::Message::ClientHeartbeat(_))
+        ));
+        let decoded = decode(&request("not hex", {
+            agent::AgentClientMessage {
+                message: Some(agent::agent_client_message::Message::ClientHeartbeat(
+                    agent::ClientHeartbeat {},
+                )),
+            }
+            .encode_to_vec()
+        }))
+        .unwrap();
+        assert!(matches!(
+            decoded.message.message,
+            Some(agent::agent_client_message::Message::ClientHeartbeat(_))
+        ));
     }
 }

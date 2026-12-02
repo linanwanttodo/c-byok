@@ -135,15 +135,22 @@ fn apply_body_allowlist(
     Ok(())
 }
 
-fn apply_openai_prompt_cache_key(body: &mut serde_json::Value, model_id: &str) -> Result<()> {
+fn apply_openai_prompt_cache_key(
+    body: &mut serde_json::Value,
+    model_id: &str,
+    cache_key: Option<&str>,
+) -> Result<()> {
     if !model_id.to_ascii_lowercase().contains("gpt") {
         return Ok(());
     }
+    let Some(cache_key) = cache_key else {
+        return Ok(());
+    };
     body.as_object_mut()
         .ok_or_else(|| crate::Error::Provider("provider request body must be an object".into()))?
         .insert(
             "prompt_cache_key".into(),
-            serde_json::Value::String("cursor-byok".into()),
+            serde_json::Value::String(cache_key.into()),
         );
     Ok(())
 }
@@ -216,5 +223,26 @@ mod tests {
             panic!("expected provider error");
         };
         assert_eq!(message, expected);
+    }
+
+    #[test]
+    fn prompt_cache_key_is_stable_per_session_and_omitted_when_disabled() {
+        let mut first = serde_json::json!({"model": "gpt-test"});
+        let mut retry = serde_json::json!({"model": "gpt-test"});
+        apply_openai_prompt_cache_key(&mut first, "gpt-test", Some("cursor:conversation-a"))
+            .unwrap();
+        apply_openai_prompt_cache_key(&mut retry, "gpt-test", Some("cursor:conversation-a"))
+            .unwrap();
+        assert_eq!(first["prompt_cache_key"], "cursor:conversation-a");
+        assert_eq!(first["prompt_cache_key"], retry["prompt_cache_key"]);
+
+        let mut model_test = serde_json::json!({"model": "gpt-test"});
+        apply_openai_prompt_cache_key(&mut model_test, "gpt-test", None).unwrap();
+        assert!(model_test.get("prompt_cache_key").is_none());
+
+        let mut other_model = serde_json::json!({"model": "qwen-test"});
+        apply_openai_prompt_cache_key(&mut other_model, "qwen-test", Some("cursor:conversation-a"))
+            .unwrap();
+        assert!(other_model.get("prompt_cache_key").is_none());
     }
 }

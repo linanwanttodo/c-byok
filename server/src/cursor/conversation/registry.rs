@@ -33,6 +33,8 @@ pub(crate) struct ConversationDependencies {
     pub local_rules_dir: Option<std::path::PathBuf>,
     /// Task call id -> parent-selected subagent model variant.
     pub subagent_models: SubagentModelRegistry,
+    /// Each conversation's latest Auto-review request data.
+    pub auto_review_states: crate::cursor::tools::auto_review::AutoReviewStates,
 }
 
 struct RegistryInner {
@@ -68,6 +70,7 @@ impl ConversationRegistry {
                     web_cache,
                     local_rules_dir,
                     subagent_models: SubagentModelRegistry::default(),
+                    auto_review_states: Default::default(),
                 },
             }),
         }

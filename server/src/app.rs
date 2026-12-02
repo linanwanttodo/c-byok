@@ -12,6 +12,7 @@ use crate::{
         prompting::{PromptAssets, PromptCompiler},
         transport::TransportRegistry,
     },
+    diagnostics::{self, DiagnosticsConfig, DiagnosticsHub},
     local_app::CursorHarness,
     plugin::{PluginRegistry, PluginRuntime},
     provider::ProviderRouter,
@@ -31,6 +32,27 @@ pub struct App {
 impl App {
     pub async fn new(mut config: Config) -> Result<Self> {
         let store = Store::connect(&config.database_url).await?;
+        let diagnostics_config = DiagnosticsConfig {
+            enabled: true,
+            github_repository: std::env::var("CURSOR_DIAGNOSTICS_GITHUB_REPOSITORY")
+                .ok()
+                .map(|value| value.trim().to_string())
+                .filter(|value| !value.is_empty())
+                .unwrap_or_else(|| "linanwanttodo/grok-build-byok".to_string()),
+            retention_days: 7,
+            max_events: 200,
+            log_window: Duration::from_secs(120),
+            data_dir: crate::config::managed_data_dir()?.join("diagnostics"),
+            app_version: config.app_version.clone(),
+        };
+        let diagnostics_data_dir = diagnostics_config.data_dir.clone();
+        let diagnostics = init_diagnostics(store.clone(), diagnostics_config).await;
+        diagnostics::install_panic_hook(diagnostics_data_dir.clone());
+        if let Some(hub) = &diagnostics {
+            if let Err(error) = diagnostics::recover_crash_files(hub, &diagnostics_data_dir) {
+                tracing::warn!(%error, "failed to recover diagnostic crash files");
+            }
+        }
         if config.use_persisted_ports {
             config
                 .listen_addr
@@ -80,9 +102,18 @@ impl App {
             plugin_runtime,
             plugins,
             clients.clone(),
-            config.app_version.clone(),
+            config.manage_cursor,
         )?;
+        if let Some(hub) = diagnostics {
+            #[cfg(not(test))]
+            DiagnosticsHub::install_global(hub.clone());
+            control.set_diagnostics(hub);
+        }
         let harness = control.cursor_harness().clone();
+        harness.set_agent_router(api::cursor::run_http2::router(
+            registry.clone(),
+            clients.clone(),
+        ));
         let mut router = api::router(registry.clone(), clients)?.merge(byok);
         router = match &config.console {
             Some(ConsoleSource::Directory(directory)) => {
@@ -126,6 +157,10 @@ impl App {
         self.store.clone()
     }
 
+    pub fn router(&self) -> axum::Router {
+        self.router.clone()
+    }
+
     pub async fn serve(self) -> Result<()> {
         let listener = self.bind().await?;
         let shutdown = CancellationToken::new();
@@ -146,12 +181,15 @@ impl App {
         let address = listener.local_addr()?;
         self.harness.set_backend_addr(address);
         tracing::info!(%address, "cursor server listening");
-        let auto_harness = self.harness.clone();
-        tokio::spawn(async move {
-            if let Err(error) = auto_harness.auto_restore().await {
-                tracing::warn!(%error, "automatic cursor takeover restore failed");
-            }
-        });
+        if self.config.manage_cursor {
+            let auto_harness = self.harness.clone();
+            tokio::spawn(async move {
+                if let Err(error) = auto_harness.auto_restore().await {
+                    tracing::warn!(%error, "automatic cursor takeover restore failed");
+                }
+            });
+        }
+        let manage_cursor = self.config.manage_cursor;
         let registry = self.registry;
         let harness = self.harness;
         let graceful = shutdown.clone();
@@ -164,14 +202,18 @@ impl App {
 
         tokio::select! {
             result = &mut server => {
-                if let Err(error) = harness.disable().await {
-                    tracing::warn!(%error, "failed to disable Cursor harness after server stop");
+                if manage_cursor {
+                    if let Err(error) = harness.disable().await {
+                        tracing::warn!(%error, "failed to disable Cursor harness after server stop");
+                    }
                 }
                 result?
             },
             () = shutdown.cancelled() => {
-                if let Err(error) = harness.disable().await {
-                    tracing::warn!(%error, "failed to disable Cursor harness during shutdown");
+                if manage_cursor {
+                    if let Err(error) = harness.disable().await {
+                        tracing::warn!(%error, "failed to disable Cursor harness during shutdown");
+                    }
                 }
                 registry.shutdown().await;
                 match tokio::time::timeout(Duration::from_secs(10), &mut server).await {
@@ -181,6 +223,21 @@ impl App {
             }
         }
         Ok(())
+    }
+}
+
+/// Diagnostics is optional: storage failures must never prevent the main
+/// service from starting.
+async fn init_diagnostics(
+    store: Store,
+    config: DiagnosticsConfig,
+) -> Option<std::sync::Arc<DiagnosticsHub>> {
+    match DiagnosticsHub::new(config, store).await {
+        Ok(hub) => Some(hub),
+        Err(error) => {
+            tracing::warn!(%error, "failed to initialize diagnostics; continuing without it");
+            None
+        }
     }
 }
 
@@ -213,4 +270,51 @@ async fn shutdown_signal() {
     #[cfg(not(unix))]
     let terminate = std::future::pending::<()>();
     tokio::select! { _ = ctrl_c => {}, _ = terminate => {} }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use axum::{body::Body, http::{Request, StatusCode}};
+    use tower::ServiceExt;
+
+    #[tokio::test]
+    async fn standalone_service_still_serves_health() {
+        let mut config = Config::from_env().unwrap();
+        config.database_url = "sqlite::memory:".into();
+        config.manage_cursor = false;
+        let app = App::new(config).await.unwrap();
+        let response = app
+            .router()
+            .oneshot(
+                Request::get("/__byok-api__/healthz")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::NO_CONTENT);
+    }
+
+    #[tokio::test]
+    async fn standalone_startup_skips_takeover() {
+        let mut config = Config::from_env().unwrap();
+        config.database_url = "sqlite::memory:".into();
+        config.manage_cursor = false;
+        let app = App::new(config).await.unwrap();
+        let harness = app.harness();
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let shutdown = CancellationToken::new();
+        let running = tokio::spawn(app.serve_on(listener, shutdown.clone()));
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+        assert_eq!(harness.proxy_port().await, None);
+        shutdown.cancel();
+        running.await.unwrap().unwrap();
+        assert_eq!(harness.proxy_port().await, None);
+    }
+
+    #[test]
+    fn desktop_startup_retains_takeover() {
+        assert!(Config::desktop().unwrap().manage_cursor);
+    }
 }

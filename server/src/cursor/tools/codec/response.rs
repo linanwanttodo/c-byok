@@ -251,7 +251,7 @@ async fn advance_edit(
         Err(error) => {
             return Ok(ClientExecEvent::Completed(Box::new(result::edit_failure(
                 entry, error,
-            )?)))
+            )?)));
         }
     };
     let id = registry

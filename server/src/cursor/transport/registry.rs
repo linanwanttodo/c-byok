@@ -43,6 +43,7 @@ struct RegistryInner {
     web_cache: WebCache,
     plugins: Option<PluginRegistry>,
     conversations: ConversationRegistry,
+    network: crate::network::NetworkClients,
 }
 
 #[derive(Clone)]
@@ -135,6 +136,7 @@ impl TransportRegistry {
                     web_cache.clone(),
                     local_rules_dir,
                 ),
+                network: crate::network::NetworkClients::new(store.clone()),
                 store,
                 web_cache,
                 plugins,
@@ -144,6 +146,10 @@ impl TransportRegistry {
 
     pub fn store(&self) -> &Store {
         &self.inner.store
+    }
+
+    pub fn network(&self) -> &crate::network::NetworkClients {
+        &self.inner.network
     }
 
     /// The provider wired into the conversation runtime; shared by the

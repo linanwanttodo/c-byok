@@ -1,4 +1,3 @@
-import type { AdRuntime } from "../shell/ads/types";
 import type { CommitPromptLocale, Locale } from "../i18n/runtime";
 
 export type ModelType = "openai" | "anthropic";
@@ -64,28 +63,6 @@ export interface ModelDiscoveryInput {
   custom_headers: Record<string, string>;
 }
 
-export interface LegacyModelImportPreviewItem {
-  model_hash: string;
-  display_name: string;
-  model_id: string;
-  type: ModelType;
-  existing: boolean;
-}
-
-export interface LegacyModelImportPreview {
-  source: string;
-  total: number;
-  new_models: number;
-  existing_models: number;
-  models: LegacyModelImportPreviewItem[];
-}
-
-export interface LegacyModelImportResult {
-  imported: number;
-  skipped: number;
-  total: number;
-}
-
 export interface ModelConnectivityResult {
   duration_ms: number;
   first_valid_response_ms: number | null;
@@ -97,6 +74,26 @@ export interface ModelConnectivityResult {
 
 export type CaState = "missing" | "untrusted" | "ready" | "invalid";
 export type IntegrationState = "disabled" | "enabled" | "degraded";
+export interface VersionKeeperStatus {
+  platform: string;
+  version: string | null;
+  supported: boolean;
+  held: boolean;
+  package_held: boolean;
+  update_mode_disabled: boolean;
+  settings_path: string | null;
+  error: string | null;
+}
+
+export interface CursorPatchStatus {
+  supported: boolean;
+  version: string | null;
+  main_js: string | null;
+  applied: boolean;
+  needs_patch: boolean;
+  error: string | null;
+}
+
 export interface CursorHarnessStatus {
   platform: string;
   ca: CaState;
@@ -115,6 +112,15 @@ export interface PortSettings {
 
 export interface ExternalApiSettings {
   enabled: boolean;
+  api_key: string;
+}
+
+export type AppApiAuthMethod = "bearer" | "api_key";
+
+export interface AppApiSettings {
+  enabled: boolean;
+  auth_required: boolean;
+  auth_method: AppApiAuthMethod;
   api_key: string;
 }
 
@@ -143,16 +149,24 @@ export interface ProxySettingsInput {
   password?: string;
 }
 
-export type TabMode = "public" | "direct" | "custom";
+export type TabMode = "direct" | "fim";
 
 export interface TabSettings {
   mode: TabMode;
-  address: string;
+  fim_base_url: string;
+  fim_api_key: string;
+  fim_model: string;
+  fim_max_tokens: number;
+  fim_temperature: number;
 }
+
+export type UpdateMirror = "github" | "ghproxy" | "gh-proxy.com";
 
 export interface DesktopSettings {
   silent_start: boolean;
   show_dock_icon: boolean;
+  update_mirror: UpdateMirror;
+  updates_paused: boolean;
 }
 
 export interface CommitSettings {
@@ -165,6 +179,18 @@ export interface CommitSettingsView extends CommitSettings {
   default_prompt: string;
 }
 
+export interface AutoReviewSettings {
+  enabled: boolean;
+  review_shell: boolean;
+  review_web: boolean;
+  review_mcp: boolean;
+  model_id: string;
+}
+
+export interface AutoReviewSettingsView extends AutoReviewSettings {
+  model_configured: boolean;
+}
+
 export interface TokenPricingSettings {
   input_per_million: number;
   output_per_million: number;
@@ -174,6 +200,11 @@ export interface TokenPricingSettings {
 
 export type PluginRuntimeState = "uninitialized" | "initializing" | "ready" | "failed" | "unsupported";
 export type PluginRuntimePhase = "checking" | "downloading" | "verifying" | "installing" | "validating";
+
+export interface PluginDirectoryImportResult {
+  id: string;
+  name: string;
+}
 
 export interface PluginRuntimeStatus {
   state: PluginRuntimeState;
@@ -348,15 +379,68 @@ export function configuredPluginModels(plugins: PluginDescriptor[]): PluginModel
 }
 
 export interface CompactionSettings {
-  reserve_tokens: number;
+  compact_at_percent: number;
+}
+
+export type AutoRoutingMode = "default" | "smart";
+export interface AliasTargetView {
+  model_hash: string;
+  display_name: string | null;
+  available: boolean;
+}
+
+export interface Alias {
+  id: string;
+  name: string;
+  description: string;
+  enabled: boolean;
+  targets: string[];
+  created_at_ms: number;
+  updated_at_ms: number;
+}
+
+export interface AliasView {
+  id: string;
+  name: string;
+  description: string;
+  enabled: boolean;
+  created_at_ms: number;
+  updated_at_ms: number;
+  /** Resolved targets in priority order. */
+  targets: AliasTargetView[];
+  /** Raw target hashes in priority order. */
+  target_hashes: string[];
+  available: boolean;
+}
+
+export interface AliasInput {
+  name: string;
+  description: string;
+  enabled: boolean;
+  targets: string[];
+}
+
+export type AutoModelTier = "fast" | "balanced" | "reasoning";
+
+export interface AutoModelTierTag {
+  model_id: string;
+  tier: AutoModelTier;
 }
 
 export interface AutoRoutingSettings {
   auto_uses_custom: boolean;
+  mode: AutoRoutingMode;
+  model_tiers: AutoModelTierTag[];
 }
 
-export interface SystemPromptView {
-  prompt: string;
+export type SystemPromptPosition = "append" | "prepend";
+
+export interface SystemPromptOptions {
+  system_prompt: string;
+  override: boolean;
+  position: SystemPromptPosition;
+  agents: string[];
+  models: string[];
 }
 
 export interface OverviewMetrics {
@@ -462,7 +546,7 @@ const packagedDesktop = "__TAURI_INTERNALS__" in window
   || window.location.hostname === "tauri.localhost";
 const API_ROOT = "/__byok-api__/api";
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
+export async function request<T>(path: string, init?: RequestInit): Promise<T> {
   let response: Response;
   try {
     response = await fetch(`${API_ROOT}${path}`, {
@@ -488,22 +572,10 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export const api = {
-  ads: (disabledAdIds: Iterable<string>, locale: Locale) => {
-    const value = [...disabledAdIds].join(",");
-    return request<AdRuntime>("/promotions", {
-      headers: {
-        "accept-language": locale,
-        ...(value ? { "disable-ad-ids": value } : {}),
-      },
-    });
-  },
-  dismissAd: (id: string, reason: string) => request<void>(`/promotions/${encodeURIComponent(id)}/dismissals`, { method: "POST", body: JSON.stringify({ reason }) }),
   models: () => request<Model[]>("/models"),
   createModels: (models: ModelInput[]) => request<Model[]>("/models", { method: "POST", body: JSON.stringify({ models }) }),
   reorderModels: (modelHashes: string[]) => request<Model[]>("/models/order", { method: "PUT", body: JSON.stringify({ model_hashes: modelHashes }) }),
   discoverModels: (input: ModelDiscoveryInput) => request<{ models: string[] }>("/models/discover", { method: "POST", body: JSON.stringify(input) }),
-  previewV0049Models: () => request<LegacyModelImportPreview>("/models/import-v0049"),
-  importV0049Models: () => request<LegacyModelImportResult>("/models/import-v0049", { method: "POST" }),
   updateModel: (hash: string, model: ModelInput) => request<Model>(`/models/${hash}`, { method: "PUT", body: JSON.stringify(model) }),
   deleteModel: (hash: string) => request<void>(`/models/${hash}`, { method: "DELETE" }),
   testModel: (hash: string, testId: string, signal?: AbortSignal) => request<ModelConnectivityResult>(`/models/${encodeURIComponent(hash)}/test/${encodeURIComponent(testId)}`, { method: "POST", signal }),
@@ -520,8 +592,23 @@ export const api = {
     return request<Overview>(`/overview${query ? `?${query}` : ""}`);
   },
   cursorHarness: () => request<CursorHarnessStatus>("/harness/cursor/status"),
+  cursorPatchStatus: () => request<CursorPatchStatus>("/harness/cursor/patch"),
+  applyCursorPatch: () => request<CursorPatchStatus>("/harness/cursor/patch", { method: "POST" }),
+  removeCursorPatch: () => request<CursorPatchStatus>("/harness/cursor/patch", { method: "DELETE" }),
+  restartCursor: () => request<CursorHarnessStatus>("/harness/cursor/restart", { method: "POST" }),
+  versionKeeperStatus: () => request<VersionKeeperStatus>("/harness/cursor/version-keep"),
+  setVersionKeeper: (held: boolean) => request<VersionKeeperStatus>("/harness/cursor/version-keep", { method: "PUT", body: JSON.stringify({ held }) }),
   initializeCursorCa: () => request<CursorHarnessStatus>("/harness/cursor/ca/initialize", { method: "POST" }),
   plugins: () => request<PluginDescriptor[]>("/plugins"),
+  pickPluginDirectory: async (title: string) => {
+    if (!packagedDesktop) throw new Error(t("请在桌面应用中选择插件目录"));
+    const { open } = await import("@tauri-apps/plugin-dialog");
+    return open({ title, directory: true, multiple: false }) as Promise<string | null>;
+  },
+  importPluginFromDirectory: (path: string) =>
+    request<PluginDirectoryImportResult>("/plugins/import-directory", { method: "POST", body: JSON.stringify({ path }) }),
+  systemPromptOptions: () => request<SystemPromptOptions>("/plugins/system-prompt/options"),
+  setSystemPromptOptions: (options: SystemPromptOptions) => request<SystemPromptOptions>("/plugins/system-prompt/options", { method: "PUT", body: JSON.stringify(options) }),
   pluginOAuthBegin: (pluginId: string, resourceType: string, methodId: string) => request<PluginOAuthBegin>(`/plugins/${encodeURIComponent(pluginId)}/resources/${encodeURIComponent(resourceType)}/add/${encodeURIComponent(methodId)}/begin`, { method: "POST" }),
   pluginOAuthPoll: (sessionId: string, signal?: AbortSignal) => request<PluginOAuthPoll>(`/plugins/oauth/${encodeURIComponent(sessionId)}/poll`, { method: "POST", signal }),
   importPluginResources: (pluginId: string, resourceType: string, files: PluginImportFile[]) => request<PluginImportResult>(`/plugins/${encodeURIComponent(pluginId)}/resources/${encodeURIComponent(resourceType)}/import`, { method: "POST", body: JSON.stringify(files) }),
@@ -560,6 +647,8 @@ export const api = {
   setPorts: (settings: PortSettings) => request<PortSettings>("/settings/ports", { method: "PUT", body: JSON.stringify(settings) }),
   externalApiSettings: () => request<ExternalApiSettings>("/settings/external-api"),
   setExternalApiSettings: (settings: ExternalApiSettings) => request<ExternalApiSettings>("/settings/external-api", { method: "PUT", body: JSON.stringify(settings) }),
+  appApiSettings: () => request<AppApiSettings>("/settings/app-api"),
+  setAppApiSettings: (settings: AppApiSettings) => request<AppApiSettings>("/settings/app-api", { method: "PUT", body: JSON.stringify(settings) }),
   statisticsStorage: () => request<StatisticsStorage>("/settings/storage/statistics"),
   clearStatisticsStorage: (scope: StatisticsStorageScope) => request<StatisticsStorage>("/settings/storage/statistics", { method: "DELETE", body: JSON.stringify({ scope }) }),
   proxySettings: () => request<ProxySettings>("/settings/proxy"),
@@ -574,10 +663,15 @@ export const api = {
   setPricingSettings: (settings: TokenPricingSettings) => request<TokenPricingSettings>("/settings/pricing", { method: "PUT", body: JSON.stringify(settings) }),
   compactionSettings: () => request<CompactionSettings>("/settings/compaction"),
   setCompactionSettings: (settings: CompactionSettings) => request<CompactionSettings>("/settings/compaction", { method: "PUT", body: JSON.stringify(settings) }),
+  autoReviewSettings: () => request<AutoReviewSettingsView>("/settings/auto-review"),
+  setAutoReviewSettings: (settings: AutoReviewSettings) => request<AutoReviewSettingsView>("/settings/auto-review", { method: "PUT", body: JSON.stringify(settings) }),
+  aliases: () => request<AliasView[]>("/aliases"),
+  createAlias: (input: AliasInput) => request<Alias>("/aliases", { method: "POST", body: JSON.stringify(input) }),
+  updateAlias: (id: string, input: AliasInput) => request<Alias>(`/aliases/${encodeURIComponent(id)}`, { method: "PUT", body: JSON.stringify(input) }),
+  deleteAlias: (id: string) => request<void>(`/aliases/${encodeURIComponent(id)}`, { method: "DELETE" }),
+  reorderAliasTargets: (id: string, targets: string[]) => request<Alias>(`/aliases/${encodeURIComponent(id)}/targets`, { method: "PUT", body: JSON.stringify({ targets }) }),
   autoRoutingSettings: () => request<AutoRoutingSettings>("/models/auto-routing"),
   setAutoRoutingSettings: (settings: AutoRoutingSettings) => request<AutoRoutingSettings>("/models/auto-routing", { method: "PUT", body: JSON.stringify(settings) }),
   defaultModel: () => request<string | null>("/models/default"),
   setDefaultModel: (modelId: string | null) => request<string | null>("/models/default", { method: "PUT", body: JSON.stringify({ model_id: modelId }) }),
-  systemPrompt: () => request<SystemPromptView>("/settings/system-prompt"),
-  setSystemPrompt: (input: { prompt: string }) => request<SystemPromptView>("/settings/system-prompt", { method: "PUT", body: JSON.stringify(input) }),
 };

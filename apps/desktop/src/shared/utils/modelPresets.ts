@@ -57,9 +57,13 @@ const openaiFullUrl = (url: string): ModelPresetEndpoint => ({ baseUrl: url, use
 export const modelPresets: ModelPreset[] = [
   {
     key: "zhipu",
-    name: "智谱 GLM",
+    get name() {
+      return t("智谱 GLM");
+    },
     icon: zhipuIcon,
-    keyHint: "bigmodel.cn → GLM Coding Plan → API Key（套餐 Key 与普通 Key 不通用）",
+    get keyHint() {
+      return t("bigmodel.cn → GLM Coding Plan → API Key（套餐 Key 与普通 Key 不通用）");
+    },
     endpoints: {
       anthropic: anthropic("https://open.bigmodel.cn/api/anthropic"),
       openai: openaiFullUrl("https://open.bigmodel.cn/api/coding/paas/v4/chat/completions"),
@@ -74,7 +78,9 @@ export const modelPresets: ModelPreset[] = [
     key: "kimi",
     name: "Kimi (Moonshot)",
     icon: kimiIcon,
-    keyHint: "Kimi Code 编程套餐页获取 API Key（api.kimi.com/coding 端点）",
+    get keyHint() {
+      return t("Kimi Code 编程套餐页获取 API Key（api.kimi.com/coding 端点）");
+    },
     endpoints: {
       anthropic: anthropic("https://api.kimi.com/coding"),
       openai: openaiChat("https://api.kimi.com/coding"),
@@ -100,9 +106,13 @@ export const modelPresets: ModelPreset[] = [
   },
   {
     key: "volcengine",
-    name: "火山引擎方舟",
+    get name() {
+      return t("火山引擎方舟");
+    },
     icon: huoshanIcon,
-    keyHint: "火山方舟 Coding Plan（ark-code-latest 路由多款代码模型）",
+    get keyHint() {
+      return t("火山方舟 Coding Plan（ark-code-latest 路由多款代码模型）");
+    },
     endpoints: {
       anthropic: anthropic("https://ark.cn-beijing.volces.com/api/coding"),
       openai: openaiFullUrl("https://ark.cn-beijing.volces.com/api/coding/v3/chat/completions"),
@@ -113,7 +123,9 @@ export const modelPresets: ModelPreset[] = [
     key: "minimax",
     name: "MiniMax",
     icon: minimaxIcon,
-    keyHint: "platform.minimaxi.com → 订阅 Coding Plan → API Key",
+    get keyHint() {
+      return t("platform.minimaxi.com → 订阅 Coding Plan → API Key");
+    },
     endpoints: {
       anthropic: anthropic("https://api.minimaxi.com/anthropic"),
       openai: { baseUrl: "https://api.minimaxi.com", useFullUrl: false, openaiEndpoint: "/v1/responses", customHeaders: null },

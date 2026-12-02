@@ -166,7 +166,7 @@ pub(super) fn mcp(result: &pb::McpResult) -> Result<pb::McpToolResult> {
             mcp_error(&format!("MCP server not found: {}", value.name))
         }
         Some(Input::Approved(_)) => {
-            return Err(Error::Protocol("MCP approval is not terminal".into()))
+            return Err(Error::Protocol("MCP approval is not terminal".into()));
         }
         None => return Err(missing("MCP")),
     };
@@ -217,6 +217,59 @@ pub(super) fn task(
     Ok(pb::TaskResult {
         result: Some(result),
     })
+}
+
+pub(super) fn force_background_subagent(
+    result: &pb::ForceBackgroundSubagentResult,
+) -> pb::TaskResult {
+    use pb::task_result::Result as Output;
+    let result = match result.status() {
+        pb::ForceBackgroundSubagentStatus::Accepted => Output::Success(pb::TaskSuccess {
+            is_background: true,
+            ..Default::default()
+        }),
+        pb::ForceBackgroundSubagentStatus::NotFound => Output::Error(pb::TaskError {
+            error: "background agent not found".into(),
+        }),
+        pb::ForceBackgroundSubagentStatus::Unspecified => Output::Error(pb::TaskError {
+            error: "background agent status was not reported".into(),
+        }),
+    };
+    pb::TaskResult {
+        result: Some(result),
+    }
+}
+
+pub(super) fn subagent_await(result: &pb::SubagentAwaitResult) -> pb::AwaitResult {
+    use pb::{await_result::Result as Output, subagent_await_result::Result as Input};
+    let result = match result.result.as_ref() {
+        Some(Input::Complete(value)) => Output::Complete(pb::AwaitTaskComplete {
+            task_id: value.agent_id.clone(),
+            output_length: value
+                .final_message
+                .as_ref()
+                .map_or(0, |message| message.len() as u64),
+            output_file_path: value.transcript_path.clone().unwrap_or_default(),
+            ..Default::default()
+        }),
+        Some(Input::StillRunning(value)) => Output::StillRunning(pb::AwaitTaskStillRunning {
+            task_id: value.agent_id.clone(),
+            output_file_path: value.transcript_path.clone().unwrap_or_default(),
+            ..Default::default()
+        }),
+        Some(Input::NotFound(value)) => Output::Error(pb::AwaitError {
+            error: format!("background agent not found: {}", value.agent_id),
+        }),
+        Some(Input::Error(value)) => Output::Error(pb::AwaitError {
+            error: value.error.clone(),
+        }),
+        None => Output::Error(pb::AwaitError {
+            error: "background agent await returned no result".into(),
+        }),
+    };
+    pb::AwaitResult {
+        result: Some(result),
+    }
 }
 
 pub(super) fn glob(result: &pb::GrepResult) -> Result<pb::GlobToolResult> {

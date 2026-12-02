@@ -1,9 +1,11 @@
 //! Server library root; exposes the application, API, runtime, persistence, and integration layers.
+pub mod alias;
 pub mod api;
 pub mod app;
 pub mod config;
 pub mod control;
 pub mod cursor;
+pub mod diagnostics;
 pub mod error;
 pub mod local_app;
 pub mod model;

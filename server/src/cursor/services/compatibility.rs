@@ -58,17 +58,37 @@ pub async fn update_conversation_metadata(
 }
 
 pub async fn file_sync_enabled(
-    Extension(proxy): Extension<CursorProxy>,
+    Extension(_proxy): Extension<CursorProxy>,
     request: Request<Body>,
 ) -> Result<Response<Body>> {
-    route(&proxy, request, EmptyResponse {}).await
+    // Cursor's TAB file-sync channel is a Cursor-cloud transport that clears
+    // the inline file contents from `StreamCpp` requests in favor of synced
+    // file state, which the local backend never serves. Answering
+    // `enabled=false` unconditionally forces Cursor to send the full file
+    // contents inline on every TAB request, which the FIM engine (and the
+    // upstream in Direct mode) accepts. Forwarding to Cursor cloud buys
+    // nothing here: on restricted egress it fails and only adds a multi-second
+    // stall before Cursor falls back to treating sync as disabled anyway.
+    consume_body(request).await?;
+    Ok(proto(FileSyncEnabledResponse { enabled: false }))
+}
+
+#[derive(Clone, Copy, PartialEq, Message)]
+struct FileSyncEnabledResponse {
+    #[prost(bool, tag = "1")]
+    enabled: bool,
 }
 
 pub async fn cpp_edit_history_status(
-    Extension(proxy): Extension<CursorProxy>,
+    Extension(_proxy): Extension<CursorProxy>,
     request: Request<Body>,
 ) -> Result<Response<Body>> {
-    route(&proxy, request, EmptyResponse {}).await
+    // TAB shows its edit-history status solely to decide debouncing; the local
+    // backend has no shared edit history to report. Answering locally keeps
+    // the call from stalling on Cursor cloud for accounts that run entirely
+    // against the local backend. Treated as "no status", which TAB accepts.
+    consume_body(request).await?;
+    Ok(proto(EmptyResponse {}))
 }
 
 pub async fn warm_up(

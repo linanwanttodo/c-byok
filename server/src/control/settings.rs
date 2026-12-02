@@ -8,9 +8,10 @@ use axum::{
 use serde::{Deserialize, Serialize};
 
 use crate::store::{
-    CommitPromptLocale, CommitSettings, CompactionSettings, DesktopSettings, ExternalApiSettings,
-    PortSettings, ProxySettings, ProxySettingsInput, ReviewBilling, ReviewSettings,
-    StatisticsStorage, StatisticsStorageScope, TabSettings, TokenPricingSettings,
+    AppApiSettings, AutoReviewSettings, CommitPromptLocale, CommitSettings, CompactionSettings,
+    DesktopSettings, ExternalApiSettings, PortSettings, ProxySettings, ProxySettingsInput,
+    ReviewBilling, ReviewSettings, StatisticsStorage, StatisticsStorageScope, TabSettings,
+    TokenPricingSettings,
 };
 
 use super::{ControlService, ObservabilitySettings};
@@ -48,6 +49,17 @@ pub async fn update_external_api(
     Json(settings): Json<ExternalApiSettings>,
 ) -> Result<Json<ExternalApiSettings>> {
     Ok(Json(service.set_external_api_settings(settings).await?))
+}
+
+pub async fn get_app_api(State(service): State<ControlService>) -> Result<Json<AppApiSettings>> {
+    Ok(Json(service.app_api_settings().await?))
+}
+
+pub async fn update_app_api(
+    State(service): State<ControlService>,
+    Json(settings): Json<AppApiSettings>,
+) -> Result<Json<AppApiSettings>> {
+    Ok(Json(service.set_app_api_settings(settings).await?))
 }
 
 pub async fn get_storage(State(service): State<ControlService>) -> Result<Json<StatisticsStorage>> {
@@ -236,30 +248,53 @@ pub async fn update_review(
     }))
 }
 
-pub async fn get_system_prompt(
-    State(service): State<ControlService>,
-) -> Result<Json<SystemPromptView>> {
-    Ok(Json(SystemPromptView {
-        prompt: service.global_system_prompt().await?,
-    }))
-}
-
-pub async fn update_system_prompt(
-    State(service): State<ControlService>,
-    Json(input): Json<SystemPromptInput>,
-) -> Result<Json<SystemPromptView>> {
-    Ok(Json(SystemPromptView {
-        prompt: service.set_global_system_prompt(&input.prompt).await?,
-    }))
-}
-
+/// Settings view for Auto-review of Shell, WebFetch and MCP calls.
+/// `model_configured` reports whether the selected reviewer model still exists.
 #[derive(Serialize)]
-pub struct SystemPromptView {
-    pub prompt: String,
+pub struct AutoReviewSettingsView {
+    pub enabled: bool,
+    pub review_shell: bool,
+    pub review_web: bool,
+    pub review_mcp: bool,
+    pub model_id: String,
+    pub model_configured: bool,
 }
 
-#[derive(Deserialize)]
-pub struct SystemPromptInput {
-    #[serde(default)]
-    pub prompt: String,
+impl AutoReviewSettingsView {
+    fn new(settings: AutoReviewSettings, model_configured: bool) -> Self {
+        Self {
+            enabled: settings.enabled,
+            review_shell: settings.review_shell,
+            review_web: settings.review_web,
+            review_mcp: settings.review_mcp,
+            model_id: settings.model_id,
+            model_configured,
+        }
+    }
+}
+
+pub async fn get_auto_review(
+    State(service): State<ControlService>,
+) -> Result<Json<AutoReviewSettingsView>> {
+    let settings = service.auto_review_settings().await?;
+    let model_configured = settings.review_model_id().is_none()
+        || service
+            .review_model_configured(settings.review_model_id().unwrap_or_default())
+            .await?;
+    Ok(Json(AutoReviewSettingsView::new(
+        settings,
+        model_configured,
+    )))
+}
+
+pub async fn update_auto_review(
+    State(service): State<ControlService>,
+    Json(settings): Json<AutoReviewSettings>,
+) -> Result<Json<AutoReviewSettingsView>> {
+    let saved = service.set_auto_review_settings(settings).await?;
+    let model_configured = saved.review_model_id().is_none()
+        || service
+            .review_model_configured(saved.review_model_id().unwrap_or_default())
+            .await?;
+    Ok(Json(AutoReviewSettingsView::new(saved, model_configured)))
 }

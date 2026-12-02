@@ -16,6 +16,8 @@ pub(super) fn output(
         Message::McpResult(value) => mcp(value),
         Message::ReadMcpResourceExecResult(value) => read_mcp(value),
         Message::SubagentResult(value) => task(value, call),
+        Message::ForceBackgroundSubagentResult(value) => force_background(value),
+        Message::SubagentAwaitResult(value) => subagent_await(value),
         _ => Err(Error::Protocol(
             "unsupported terminal ExecClientMessage".into(),
         )),
@@ -433,13 +435,61 @@ fn task(value: &pb::SubagentResult, call: &ToolCall) -> Result<(String, bool)> {
     }
 }
 
+fn force_background(value: &pb::ForceBackgroundSubagentResult) -> Result<(String, bool)> {
+    match value.status() {
+        pb::ForceBackgroundSubagentStatus::Accepted => {
+            Ok(("background agent started".into(), false))
+        }
+        pb::ForceBackgroundSubagentStatus::NotFound => {
+            Ok(("background agent not found".into(), true))
+        }
+        pb::ForceBackgroundSubagentStatus::Unspecified => {
+            Ok(("background agent status was not reported".into(), true))
+        }
+    }
+}
+
+fn subagent_await(value: &pb::SubagentAwaitResult) -> Result<(String, bool)> {
+    use pb::subagent_await_result::Result as R;
+    match value
+        .result
+        .as_ref()
+        .ok_or_else(|| missing("subagent await"))?
+    {
+        R::Complete(value) => Ok((
+            value
+                .final_message
+                .clone()
+                .filter(|message| !message.is_empty())
+                .unwrap_or_else(|| format!("background agent completed: {}", value.agent_id)),
+            false,
+        )),
+        R::StillRunning(value) => Ok((
+            format!("background agent still running: {}", value.agent_id),
+            false,
+        )),
+        R::NotFound(value) => Ok((
+            format!("background agent not found: {}", value.agent_id),
+            true,
+        )),
+        R::Error(value) => Ok((value.error.clone(), true)),
+    }
+}
+
 fn creates_subagent(call: &ToolCall) -> bool {
-    matches!(
-        call.arguments
-            .get("resume")
-            .and_then(serde_json::Value::as_str),
-        None | Some("self")
-    )
+    let name: String = call
+        .name
+        .chars()
+        .filter(|character| character.is_ascii_alphanumeric())
+        .flat_map(char::to_lowercase)
+        .collect();
+    name == "task"
+        && matches!(
+            call.arguments
+                .get("resume")
+                .and_then(serde_json::Value::as_str),
+            None | Some("self")
+        )
 }
 
 fn missing(name: &str) -> Error {

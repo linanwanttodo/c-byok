@@ -140,7 +140,7 @@ fn every_prompt_mode_loads_the_captured_tool_set() {
             .as_path(),
     )
     .unwrap();
-    assert_eq!(assets.mode(Mode::Agent).tools.len(), 23);
+    assert_eq!(assets.mode(Mode::Agent).tools.len(), 26);
     assert_eq!(
         assets
             .mode(Mode::Agent)
@@ -172,6 +172,9 @@ fn every_prompt_mode_loads_the_captured_tool_set() {
             "SembleFindRelated",
             "CreateGoal",
             "UpdateGoal",
+            "create-agent",
+            "send-message-to-agent",
+            "AWAIT",
         ]
     );
     assert_mode(
@@ -275,8 +278,11 @@ fn every_prompt_mode_loads_the_captured_tool_set() {
             "SembleFindRelated",
             "CreateGoal",
             "UpdateGoal",
+            "create-agent",
+            "send-message-to-agent",
+            "AWAIT",
         ],
-        "13774ead2df62df3b565aebf865babbba7da479fe2303a8f78a598e83cf8ff8c",
+        "815c8a7fe25be959176541424001e394b408fd2ab294e4106cf060fc78882af3",
     );
     assert_mode(
         &assets,
@@ -313,7 +319,7 @@ fn every_prompt_mode_loads_the_captured_tool_set() {
     );
     assert_eq!(
         schema_digest(&assets.mode(Mode::Agent).tools),
-        "442bcd65aab394a9604ab9bc6eabc00fd06f4fc77574b225060745a4b9729929"
+        "b03066b6b515c4aadc4cea13445f5d0921eddc4ce5d53a68009a6848f5cf7ded"
     );
     let task = assets
         .mode(Mode::Agent)
@@ -348,6 +354,7 @@ fn every_prompt_mode_loads_the_captured_tool_set() {
         Mode::Ask,
         Mode::Debug,
         Mode::Multitask,
+        Mode::Projects,
         Mode::Subagent,
         Mode::Compaction,
     ] {

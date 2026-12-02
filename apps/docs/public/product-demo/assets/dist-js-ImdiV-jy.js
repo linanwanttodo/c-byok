@@ -1,0 +1,1 @@
+import{i as e}from"./core-C6vcUs2R.js";import"./src-DV9nBdga.js";async function t(t,n){await e(`plugin:clipboard-manager|write_text`,{label:n?.label,text:t})}export{t as writeText};

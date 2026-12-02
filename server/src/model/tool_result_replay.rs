@@ -1,7 +1,22 @@
 //! Restores provider-visible Tool results from persisted data.
 use serde_json::Value;
 
+use super::{ContentPart, ToolResultContent};
+
 const KIB: usize = 1024;
+
+/// Bounds a persisted Tool result the same way the completion gate bounds a
+/// live one, leaving the canonical stored message untouched.
+pub(crate) fn project_tool_result(result: &ToolResultContent) -> ToolResultContent {
+    let mut projected = result.clone();
+    projected.content = limit_tool_result_text(&result.name, &projected.content);
+    for part in &mut projected.provider_parts {
+        if let ContentPart::Text { text } = part {
+            *text = limit_tool_result_text(&result.name, text);
+        }
+    }
+    projected
+}
 
 pub(crate) fn limit_tool_result_text(name: &str, content: &str) -> String {
     let Some(limit) = replay_limit(name) else {
@@ -192,4 +207,56 @@ fn utf8_suffix(value: &str, limit: usize) -> &str {
         start += 1;
     }
     &value[start..]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::model::{
+        project_messages, CanonicalMessage, MessageContent, Origin, ProjectedContent, Role,
+    };
+
+    #[test]
+    fn oversized_historical_tool_results_are_bounded_on_replay() {
+        let original = format!("HEAD{}TAIL", "x".repeat(1024 * KIB));
+        let message = CanonicalMessage {
+            message_id: "result".into(),
+            role: Role::Tool,
+            origin: Origin::Tool,
+            content: MessageContent::ToolResult(ToolResultContent {
+                call_id: "call".into(),
+                name: "Read".into(),
+                content: original.clone(),
+                is_error: false,
+                image: None,
+                provider_parts: vec![ContentPart::Text {
+                    text: original.clone(),
+                }],
+            }),
+            runtime_event_id: None,
+        };
+
+        let projected = project_messages(std::slice::from_ref(&message)).unwrap();
+        let ProjectedContent::ToolResult(result) = &projected[0].content else {
+            panic!("expected projected tool result");
+        };
+
+        assert!(result.content.len() <= 64 * KIB);
+        assert!(result.content.starts_with("HEAD"));
+        assert!(result.content.contains("truncated"));
+        let [ContentPart::Text { text }] = result.provider_parts.as_slice() else {
+            panic!("expected projected text part");
+        };
+        assert!(text.len() <= 64 * KIB);
+        assert!(text.starts_with("HEAD"));
+
+        let MessageContent::ToolResult(stored) = &message.content else {
+            panic!("expected canonical tool result");
+        };
+        assert_eq!(stored.content, original);
+        assert_eq!(
+            stored.provider_parts[0],
+            ContentPart::Text { text: original }
+        );
+    }
 }

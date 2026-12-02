@@ -121,7 +121,7 @@ fn failure(call: &ToolCall, error: &str) -> Result<ToolCompletion> {
             return Err(Error::Protocol(format!(
                 "{} has no Cursor goal representation",
                 call.name
-            )))
+            )));
         }
     }
     let tool = rendered
