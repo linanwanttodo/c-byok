@@ -236,6 +236,9 @@ export default function HomeScreen() {
         ))}
         {sessions.length === 0 && <Text style={styles.sidebarEmpty}>{t("还没有会话")}</Text>}
       </ScrollView>
+      <Pressable style={styles.sidebarItem} onPress={() => { setSidebar(false); router.push("/terminal"); }}>
+        <Text style={styles.sidebarItemText}>{t("终端")}</Text>
+      </Pressable>
       <Pressable style={styles.sidebarItem} onPress={() => { setSidebar(false); router.push("/settings"); }}>
         <Text style={styles.sidebarItemText}>{t("设置")}</Text>
       </Pressable>

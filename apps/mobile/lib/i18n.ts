@@ -58,6 +58,10 @@ const enUS: Record<string, string> = {
   "界面语言": "Language",
   "跟随系统": "System",
   "不可用": "unavailable",
+  "终端": "Terminal",
+  "终端已结束": "Terminal exited",
+  "输入命令…": "Type a command…",
+  "运行": "Run",
 };
 
 const ptBR: Record<string, string> = {
@@ -114,6 +118,10 @@ const ptBR: Record<string, string> = {
   "界面语言": "Idioma",
   "跟随系统": "Sistema",
   "不可用": "indisponível",
+  "终端": "Terminal",
+  "终端已结束": "Terminal encerrado",
+  "输入命令…": "Digite um comando…",
+  "运行": "Executar",
 };
 
 const ruRU: Record<string, string> = {
@@ -170,6 +178,10 @@ const ruRU: Record<string, string> = {
   "界面语言": "Язык",
   "跟随系统": "Системный",
   "不可用": "недоступно",
+  "终端": "Терминал",
+  "终端已结束": "Терминал завершён",
+  "输入命令…": "Введите команду…",
+  "运行": "Выполнить",
 };
 
 const localeMessages: Record<Locale, Record<string, string>> = {

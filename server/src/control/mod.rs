@@ -12,6 +12,7 @@ mod plugins;
 mod redact;
 mod service;
 mod settings;
+mod terminal;
 
 use axum::{
     body::{to_bytes, Body},
