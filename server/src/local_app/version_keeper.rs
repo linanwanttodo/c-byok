@@ -163,14 +163,14 @@ fn user_settings_path() -> Option<PathBuf> {
     }
     #[cfg(target_os = "macos")]
     {
-        return std::env::var_os("HOME").map(|home| {
+        std::env::var_os("HOME").map(|home| {
             PathBuf::from(home).join("Library/Application Support/Cursor/User/settings.json")
-        });
+        })
     }
     #[cfg(target_os = "windows")]
     {
-        return std::env::var_os("APPDATA")
-            .map(|app_data| PathBuf::from(app_data).join("Cursor/User/settings.json"));
+        std::env::var_os("APPDATA")
+            .map(|app_data| PathBuf::from(app_data).join("Cursor/User/settings.json"))
     }
 }
 
