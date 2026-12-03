@@ -353,7 +353,10 @@ mod tests {
     #[test]
     fn classifies_http_and_absolute_repos() {
         assert!(is_http_repo("https://github.com/owner/repo.git"));
+        #[cfg(unix)]
         assert!(is_absolute_fs_repo("/home/user/project"));
+        #[cfg(windows)]
+        assert!(is_absolute_fs_repo(r"C:\Users\user\project"));
         assert!(!is_absolute_fs_repo("relative/path"));
         assert!(!is_absolute_fs_repo("https://example.com/repo"));
     }
