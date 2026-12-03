@@ -19,7 +19,7 @@ type MenuItem =
   | { kind: "page"; path: string; label: string; icon: IconifyIcon | string }
   | { kind: "group"; label: string };
 
-const keptAlivePages = ["/", "/calls", "/settings", "/aliases", "/harness/cursor", "/acp", "/redact", "/plugins", "/tab", "/tutorial", "/diagnostics", "/mobile"];
+const keptAlivePages = ["/", "/calls", "/settings", "/aliases", "/harness/cursor", "/acp", "/redact", "/sessions", "/plugins", "/tab", "/tutorial", "/diagnostics", "/mobile"];
 
 export function AppLayout() {
   const { busy, cursorHarness } = useAppStore();
@@ -39,6 +39,7 @@ export function AppLayout() {
     { kind: "page", path: "/tab", label: t("TAB 补全"), icon: flatColorDataConfigurationIcon },
     { kind: "page", path: "/tutorial", label: t("使用教程"), icon: flatColorAboutIcon },
     { kind: "page", path: "/mobile", label: t("移动端"), icon: flatColorSmartphoneIcon },
+    { kind: "page", path: "/sessions", label: t("会话"), icon: flatColorAboutIcon },
     { kind: "page", path: "/plugins", label: t("插件配置"), icon: flatColorCrystalOscillatorIcon },
     { kind: "page", path: "/diagnostics", label: t("诊断报告"), icon: flatColorBarChartIcon },
     { kind: "page", path: "/settings", label: t("系统设置"), icon: flatColorSettingsIcon },

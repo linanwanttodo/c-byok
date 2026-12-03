@@ -160,6 +160,10 @@ pub fn api_router(service: ControlService) -> Router {
             "/__byok-api__/api/mobile/pairing-info",
             post(mobile::api_regenerate_pairing),
         )
+        .route(
+            "/__byok-api__/api/mobile/sessions",
+            get(mobile::api_sessions),
+        )
         .route("/__byok-api__/api/acp/agents", get(acp::api::list_agents))
         .route(
             "/__byok-api__/api/acp/selection",

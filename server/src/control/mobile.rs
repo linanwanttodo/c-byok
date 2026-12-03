@@ -65,6 +65,11 @@ async fn pairing_token(State(state): State<MobileState>) -> Result<Json<Value>, 
     Ok(Json(json!({ "token": token })))
 }
 
+/// 桌面 UI 只读查看手机端保存的会话。
+pub async fn api_sessions(State(service): State<ControlService>) -> Json<Value> {
+    Json(stored_sessions(&service).await)
+}
+
 /// 桌面 UI 生成二维码所需的完整配对信息（LAN 网关与主 API 共用）。
 pub async fn pairing_info_value(service: &ControlService) -> Result<Value, StatusCode> {
     let token = ensure_token(service)

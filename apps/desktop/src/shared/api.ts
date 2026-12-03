@@ -448,6 +448,19 @@ export interface RedactState {
   by_kind: Record<string, number>;
 }
 
+export interface MobileSessionMessage {
+  role: "user" | "assistant";
+  content: string;
+}
+
+export interface MobileSession {
+  id: string;
+  title: string;
+  agent: { kind: "byok" | "acp"; label: string } | null;
+  messages: MobileSessionMessage[];
+  updatedAt: number;
+}
+
 export type AutoModelTier = "fast" | "balanced" | "reasoning";
 
 export interface AutoModelTierTag {
@@ -705,6 +718,7 @@ export const api = {
   acpStatus: () => request<AcpStatus>("/acp/status"),
   redactSettings: () => request<RedactState>("/redact"),
   setRedactEnabled: (enabled: boolean) => request<RedactState>("/redact", { method: "PUT", body: JSON.stringify({ enabled }) }),
+  mobileSessions: () => request<MobileSession[]>("/mobile/sessions"),
   autoRoutingSettings: () => request<AutoRoutingSettings>("/models/auto-routing"),
   setAutoRoutingSettings: (settings: AutoRoutingSettings) => request<AutoRoutingSettings>("/models/auto-routing", { method: "PUT", body: JSON.stringify(settings) }),
   defaultModel: () => request<string | null>("/models/default"),

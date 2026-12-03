@@ -8,6 +8,7 @@ import { AppLayout } from "./shell/AppLayout";
 import { AliasesPage } from "./features/aliases/AliasesPage";
 import { AcpPage } from "./features/acp/AcpPage";
 import { RedactPage } from "./features/redact/RedactPage";
+import { SessionsPage } from "./features/sessions/SessionsPage";
 import { CallsPage } from "./features/calls/CallsPage";
 import { CallDetailsPage } from "./features/calls/CallDetailsPage";
 import { DiagnosticsPage } from "./features/diagnostics/DiagnosticsPage";
@@ -37,6 +38,7 @@ export function App() {
               <Route path="harness/cursor" element={<CursorSettingsPage />} />
               <Route path="acp" element={<AcpPage />} />
               <Route path="redact" element={<RedactPage />} />
+              <Route path="sessions" element={<SessionsPage />} />
               <Route path="plugins" element={<PluginManagementPage />} />
               <Route path="settings" element={<SettingsPage />} />
               <Route path="diagnostics" element={<DiagnosticsPage />} />

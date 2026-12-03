@@ -515,6 +515,18 @@
         }
       ]
     },
+    "0d0e1a86b3aa7877": {
+      "source": "用户",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/sessions/SessionsPage.tsx",
+          "line": 56,
+          "column": 52
+        }
+      ]
+    },
     "0d2dab3d62eb73d6": {
       "source": "全部统计数据已清理",
       "kind": "text",
@@ -539,7 +551,7 @@
         },
         {
           "file": "shell/AppLayout.tsx",
-          "line": 43,
+          "line": 44,
           "column": 50
         }
       ]
@@ -672,7 +684,7 @@
       "refs": [
         {
           "file": "features/acp/AcpPage.tsx",
-          "line": 118,
+          "line": 123,
           "column": 40
         }
       ]
@@ -684,7 +696,7 @@
       "refs": [
         {
           "file": "features/acp/AcpPage.tsx",
-          "line": 82,
+          "line": 87,
           "column": 25
         },
         {
@@ -725,12 +737,12 @@
       "refs": [
         {
           "file": "features/redact/RedactPage.tsx",
-          "line": 79,
+          "line": 84,
           "column": 44
         },
         {
           "file": "features/redact/RedactPage.tsx",
-          "line": 82,
+          "line": 87,
           "column": 44
         }
       ]
@@ -1507,7 +1519,7 @@
       "refs": [
         {
           "file": "features/redact/RedactPage.tsx",
-          "line": 92,
+          "line": 97,
           "column": 48
         }
       ]
@@ -1521,6 +1533,18 @@
           "file": "features/mobile/MobilePairingPage.tsx",
           "line": 69,
           "column": 13
+        }
+      ]
+    },
+    "2c471a0beb1c5071": {
+      "source": "未选择 Agent",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/sessions/SessionsPage.tsx",
+          "line": 47,
+          "column": 46
         }
       ]
     },
@@ -2086,6 +2110,18 @@
         }
       ]
     },
+    "3b5110664aa4cadb": {
+      "source": "条消息",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/sessions/SessionsPage.tsx",
+          "line": 48,
+          "column": 22
+        }
+      ]
+    },
     "3b63f1f9d5922e65": {
       "source": "缓存写入价格（$/1M）",
       "kind": "text",
@@ -2124,6 +2160,18 @@
           "file": "features/plugins/PluginSystemPromptPanel.tsx",
           "line": 63,
           "column": 22
+        }
+      ]
+    },
+    "3c23520aeeb85fb7": {
+      "source": "手机会话",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/sessions/SessionsPage.tsx",
+          "line": 34,
+          "column": 26
         }
       ]
     },
@@ -2237,7 +2285,7 @@
       "refs": [
         {
           "file": "features/acp/AcpPage.tsx",
-          "line": 79,
+          "line": 84,
           "column": 23
         }
       ]
@@ -2447,7 +2495,7 @@
         },
         {
           "file": "shell/AppLayout.tsx",
-          "line": 68,
+          "line": 69,
           "column": 24
         }
       ]
@@ -2914,7 +2962,7 @@
       "refs": [
         {
           "file": "features/acp/AcpPage.tsx",
-          "line": 114,
+          "line": 119,
           "column": 28
         }
       ]
@@ -3142,7 +3190,7 @@
       "refs": [
         {
           "file": "features/acp/AcpPage.tsx",
-          "line": 104,
+          "line": 109,
           "column": 16
         }
       ]
@@ -3711,7 +3759,7 @@
       "refs": [
         {
           "file": "shared/api.ts",
-          "line": 659,
+          "line": 672,
           "column": 43
         }
       ]
@@ -3857,7 +3905,7 @@
       "refs": [
         {
           "file": "features/redact/RedactPage.tsx",
-          "line": 62,
+          "line": 67,
           "column": 50
         }
       ]
@@ -3910,7 +3958,7 @@
       "refs": [
         {
           "file": "shell/AppLayout.tsx",
-          "line": 44,
+          "line": 45,
           "column": 47
         }
       ]
@@ -4029,7 +4077,7 @@
         },
         {
           "file": "shell/AppLayout.tsx",
-          "line": 70,
+          "line": 71,
           "column": 64
         }
       ]
@@ -4301,7 +4349,7 @@
       "refs": [
         {
           "file": "shared/api.ts",
-          "line": 654,
+          "line": 667,
           "column": 43
         }
       ]
@@ -4416,7 +4464,7 @@
       "refs": [
         {
           "file": "App.tsx",
-          "line": 76,
+          "line": 78,
           "column": 21
         }
       ]
@@ -4476,7 +4524,7 @@
       "refs": [
         {
           "file": "features/redact/RedactPage.tsx",
-          "line": 84,
+          "line": 89,
           "column": 44
         }
       ]
@@ -4515,7 +4563,7 @@
       "refs": [
         {
           "file": "shared/api.ts",
-          "line": 585,
+          "line": 598,
           "column": 21
         }
       ]
@@ -4539,7 +4587,7 @@
       "refs": [
         {
           "file": "features/acp/AcpPage.tsx",
-          "line": 89,
+          "line": 94,
           "column": 16
         }
       ]
@@ -4702,7 +4750,7 @@
         },
         {
           "file": "shell/AppLayout.tsx",
-          "line": 70,
+          "line": 71,
           "column": 51
         }
       ]
@@ -4801,7 +4849,7 @@
       "refs": [
         {
           "file": "features/redact/RedactPage.tsx",
-          "line": 78,
+          "line": 83,
           "column": 28
         }
       ]
@@ -4837,7 +4885,7 @@
       "refs": [
         {
           "file": "features/redact/RedactPage.tsx",
-          "line": 62,
+          "line": 67,
           "column": 39
         }
       ]
@@ -4883,7 +4931,7 @@
       "refs": [
         {
           "file": "features/acp/AcpPage.tsx",
-          "line": 117,
+          "line": 122,
           "column": 43
         }
       ]
@@ -5233,7 +5281,7 @@
       "refs": [
         {
           "file": "features/redact/RedactPage.tsx",
-          "line": 104,
+          "line": 109,
           "column": 39
         }
       ]
@@ -5261,6 +5309,18 @@
           "file": "shared/ui/ModelSelect.tsx",
           "line": 120,
           "column": 44
+        }
+      ]
+    },
+    "98b9751bbf8566de": {
+      "source": "暂无消息",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/sessions/SessionsPage.tsx",
+          "line": 62,
+          "column": 52
         }
       ]
     },
@@ -5578,7 +5638,7 @@
       "refs": [
         {
           "file": "features/acp/AcpPage.tsx",
-          "line": 53,
+          "line": 58,
           "column": 68
         }
       ]
@@ -5804,6 +5864,23 @@
         }
       ]
     },
+    "a63280253f17d440": {
+      "source": "会话",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/sessions/SessionsPage.tsx",
+          "line": 81,
+          "column": 14
+        },
+        {
+          "file": "shell/AppLayout.tsx",
+          "line": 42,
+          "column": 47
+        }
+      ]
+    },
     "a66e11477dcc97c1": {
       "source": "添加 {name} 账号",
       "kind": "template",
@@ -6025,7 +6102,7 @@
       "refs": [
         {
           "file": "shared/api.ts",
-          "line": 632,
+          "line": 645,
           "column": 43
         }
       ]
@@ -6085,7 +6162,7 @@
       "refs": [
         {
           "file": "features/acp/AcpPage.tsx",
-          "line": 121,
+          "line": 126,
           "column": 12
         }
       ]
@@ -6197,13 +6274,18 @@
           "column": 84
         },
         {
+          "file": "features/sessions/SessionsPage.tsx",
+          "line": 32,
+          "column": 49
+        },
+        {
           "file": "shell/AppLayout.tsx",
-          "line": 82,
+          "line": 83,
           "column": 104
         },
         {
           "file": "shell/AppLayout.tsx",
-          "line": 82,
+          "line": 83,
           "column": 165
         }
       ]
@@ -6648,7 +6730,7 @@
       "refs": [
         {
           "file": "features/acp/AcpPage.tsx",
-          "line": 56,
+          "line": 61,
           "column": 26
         }
       ]
@@ -6719,7 +6801,7 @@
       "refs": [
         {
           "file": "features/redact/RedactPage.tsx",
-          "line": 64,
+          "line": 69,
           "column": 16
         }
       ]
@@ -6810,7 +6892,7 @@
       "refs": [
         {
           "file": "features/acp/AcpPage.tsx",
-          "line": 81,
+          "line": 86,
           "column": 25
         }
       ]
@@ -7134,7 +7216,7 @@
       "refs": [
         {
           "file": "features/acp/AcpPage.tsx",
-          "line": 107,
+          "line": 112,
           "column": 16
         }
       ]
@@ -7216,12 +7298,12 @@
       "refs": [
         {
           "file": "features/redact/RedactPage.tsx",
-          "line": 59,
+          "line": 64,
           "column": 26
         },
         {
           "file": "features/redact/RedactPage.tsx",
-          "line": 69,
+          "line": 74,
           "column": 20
         }
       ]
@@ -7599,7 +7681,7 @@
       "refs": [
         {
           "file": "features/redact/RedactPage.tsx",
-          "line": 112,
+          "line": 117,
           "column": 14
         },
         {
@@ -7666,7 +7748,7 @@
       "refs": [
         {
           "file": "shell/AppLayout.tsx",
-          "line": 49,
+          "line": 50,
           "column": 54
         }
       ]
@@ -7832,6 +7914,18 @@
           "file": "features/aliases/AliasesPage.tsx",
           "line": 199,
           "column": 32
+        }
+      ]
+    },
+    "ddccb3d97a09b15a": {
+      "source": "还没有手机会话。在手机端发起对话后会出现在这里。",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/sessions/SessionsPage.tsx",
+          "line": 71,
+          "column": 16
         }
       ]
     },
@@ -8154,7 +8248,7 @@
       "refs": [
         {
           "file": "features/acp/AcpPage.tsx",
-          "line": 96,
+          "line": 101,
           "column": 16
         }
       ]
@@ -8236,6 +8330,18 @@
         }
       ]
     },
+    "e5ce5f6da7bd985e": {
+      "source": "助手",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/sessions/SessionsPage.tsx",
+          "line": 56,
+          "column": 62
+        }
+      ]
+    },
     "e6fc5eb8c3b83c01": {
       "source": "未启动",
       "kind": "text",
@@ -8243,7 +8349,7 @@
       "refs": [
         {
           "file": "features/acp/AcpPage.tsx",
-          "line": 114,
+          "line": 119,
           "column": 39
         }
       ]
@@ -8714,7 +8820,7 @@
         },
         {
           "file": "shell/AppLayout.tsx",
-          "line": 42,
+          "line": 43,
           "column": 46
         }
       ]
@@ -8810,7 +8916,7 @@
       "refs": [
         {
           "file": "features/redact/RedactPage.tsx",
-          "line": 89,
+          "line": 94,
           "column": 26
         }
       ]
