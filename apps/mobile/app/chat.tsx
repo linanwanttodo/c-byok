@@ -32,6 +32,7 @@ export default function ChatScreen() {
   const cancelRef = useRef<(() => void) | null>(null);
   const acpSessionRef = useRef<string | null>(null);
   const activeAcpAgent = useRef<string | null>(null);
+  const acpCwd = useRef<string | null>(null);
   const assistantRef = useRef("");
   const alive = useRef(true);
 
@@ -147,9 +148,13 @@ export default function ChatScreen() {
         acpSessionRef.current = null;
       }
       if (!acpSessionRef.current) {
+        if (!acpCwd.current) {
+          const info = (await request("desktop_info")) as { home?: string };
+          acpCwd.current = info?.home ?? "/";
+        }
         const started = (await request("acp_request", {
           method: "session/new",
-          params: { cwd: "/", mcpServers: [] },
+          params: { cwd: acpCwd.current, mcpServers: [] },
         })) as { sessionId?: string };
         acpSessionRef.current = started?.sessionId ?? null;
       }

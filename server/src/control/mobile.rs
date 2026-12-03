@@ -390,6 +390,15 @@ async fn handle(service: &ControlService, request: Value) -> Value {
             let sessions = stored_sessions(service).await;
             json!({ "type": "sessions_list", "data": sessions })
         }
+        "desktop_info" => json!({
+            "type": "desktop_info",
+            "data": {
+                "home": dirs::home_dir()
+                    .map(|path| path.to_string_lossy().into_owned())
+                    .unwrap_or_else(|| "/".into()),
+                "hostname": std::env::var("HOSTNAME").unwrap_or_default(),
+            }
+        }),
         "sessions_save" => {
             let session = request.get("data").cloned().unwrap_or(Value::Null);
             match upsert_session(service, session).await {

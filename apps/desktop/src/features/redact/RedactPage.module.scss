@@ -52,7 +52,8 @@
   position: relative;
   height: 2px;
   border-radius: 1px;
-  background: var(--border);
+  background: var(--text-secondary);
+  opacity: 0.35;
 }
 
 .dot {
