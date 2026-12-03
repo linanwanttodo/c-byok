@@ -1,4 +1,4 @@
-// 首页：连接向导（未配对时）→ 会话列表（左侧可折叠会话栏）。
+// 首页：连接向导（未配对时）-> 会话列表（左侧可折叠会话栏）。
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,

@@ -80,7 +80,7 @@ export function RedactPage() {
           </div>
           <div className={styles.flow}>
             <span className={styles.node}>{t("BYOK 脱敏")}</span>
-            <Line caption="{{PHONE_xxxxxxxx}} · {{API_KEY_xxxxxxxx}}" />
+            <Line caption="{{PHONE_xxxxxxxx}} / {{API_KEY_xxxxxxxx}}" />
             <span className={styles.node}>{t("模型厂商")}</span>
           </div>
         </div>

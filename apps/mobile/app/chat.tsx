@@ -31,6 +31,7 @@ export default function ChatScreen() {
   const [error, setError] = useState<string | null>(null);
   const cancelRef = useRef<(() => void) | null>(null);
   const acpSessionRef = useRef<string | null>(null);
+  const activeAcpAgent = useRef<string | null>(null);
   const assistantRef = useRef("");
   const alive = useRef(true);
 
@@ -137,8 +138,14 @@ export default function ChatScreen() {
     }
 
     try {
-      await request("acp_select", { id: session.agent.id });
-      await request("acp_start");
+      // 一个会话只绑定一个 Agent：切换会话时重启桌面宿主，避免沿用上一个 Agent。
+      if (activeAcpAgent.current !== session.agent.id) {
+        await request("acp_stop").catch(() => undefined);
+        await request("acp_select", { id: session.agent.id });
+        await request("acp_start");
+        activeAcpAgent.current = session.agent.id;
+        acpSessionRef.current = null;
+      }
       if (!acpSessionRef.current) {
         const started = (await request("acp_request", {
           method: "session/new",
@@ -156,6 +163,8 @@ export default function ChatScreen() {
       });
       await finish(assistantRef.current, nextMessages);
     } catch (cause) {
+      activeAcpAgent.current = null;
+      acpSessionRef.current = null;
       setError(cause instanceof Error ? cause.message : String(cause));
       setStreaming(false);
     }
