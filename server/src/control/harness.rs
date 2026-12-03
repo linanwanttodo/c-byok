@@ -43,19 +43,26 @@ pub async fn cursor_patch_status() -> Json<crate::local_app::cursor_patch::Curso
     Json(crate::local_app::cursor_patch::status())
 }
 
-pub async fn apply_cursor_patch() -> Result<Json<crate::local_app::cursor_patch::CursorPatchStatus>>
-{
+pub async fn apply_cursor_patch(
+    State(service): State<ControlService>,
+) -> Result<Json<crate::local_app::cursor_patch::CursorPatchStatus>> {
     let status = tokio::task::spawn_blocking(crate::local_app::cursor_patch::apply_elevated)
         .await
         .map_err(|error| crate::Error::Config(format!("cursor patch task failed: {error}")))??;
+    // argv.json 持久携带 test-backend-url：双击图标启动（无 CLI 参数）时
+    // 注入键才有值，Agent 与模型目录才能落到本地服务。
+    let service_url = format!("http://127.0.0.1:{}", service.store().port_settings().await?.service_port);
+    crate::local_app::cursor_patch::write_argv_entry(&service_url)?;
     Ok(Json(status))
 }
 
-pub async fn remove_cursor_patch() -> Result<Json<crate::local_app::cursor_patch::CursorPatchStatus>>
-{
+pub async fn remove_cursor_patch(
+    State(service): State<ControlService>,
+) -> Result<Json<crate::local_app::cursor_patch::CursorPatchStatus>> {
     let status = tokio::task::spawn_blocking(crate::local_app::cursor_patch::unpatch_elevated)
         .await
         .map_err(|error| crate::Error::Config(format!("cursor patch task failed: {error}")))??;
+    crate::local_app::cursor_patch::remove_argv_entry()?;
     Ok(Json(status))
 }
 

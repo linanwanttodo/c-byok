@@ -12,7 +12,8 @@ use std::{
     process::Command,
 };
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
 
 use crate::{Error, Result};
 
@@ -183,6 +184,40 @@ fn elevate(executable: &Path, argument: &str) -> Result<i32> {
 fn patch_source(source: &str) -> Result<String> {
     let injected = inject_window_argument(source)?;
     Ok(injected.replace(ARGV_FILTER, ARGV_FILTER_PATCHED))
+}
+
+fn argv_json_path() -> Result<PathBuf> {
+    let home = dirs::home_dir()
+        .ok_or_else(|| Error::Config("cannot resolve user home directory".into()))?;
+    Ok(home.join(".cursor/argv.json"))
+}
+
+/// 双击图标启动 Cursor 时没有命令行参数，`test-backend-url` 只能靠 argv.json
+/// 持久携带；补丁的 ARGV_FILTER 改动保证该键不会被 VS Code 的过滤器清除。
+pub fn write_argv_entry(service_url: &str) -> Result<()> {
+    let path = argv_json_path()?;
+    let source = fs::read_to_string(&path).unwrap_or_else(|_| "{}".into());
+    let mut parsed: Value = json5::from_str(&source)
+        .map_err(|error| Error::Config(format!("cannot parse {}: {error}", path.display())))?;
+    parsed
+        .as_object_mut()
+        .ok_or_else(|| Error::Config(format!("{} is not an object", path.display())))?
+        .insert("test-backend-url".into(), Value::String(service_url.into()));
+    write_atomically(&path, &serde_json::to_string_pretty(&parsed)?)
+}
+
+pub fn remove_argv_entry() -> Result<()> {
+    let path = argv_json_path()?;
+    if !path.exists() {
+        return Ok(());
+    }
+    let mut parsed: Value = json5::from_str(&fs::read_to_string(&path)?)
+        .map_err(|error| Error::Config(format!("cannot parse {}: {error}", path.display())))?;
+    parsed
+        .as_object_mut()
+        .ok_or_else(|| Error::Config(format!("{} is not an object", path.display())))?
+        .remove("test-backend-url");
+    write_atomically(&path, &serde_json::to_string_pretty(&parsed)?)
 }
 
 fn inject_window_argument(source: &str) -> Result<String> {

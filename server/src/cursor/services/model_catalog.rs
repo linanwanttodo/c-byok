@@ -560,10 +560,17 @@ fn default_model_response(
     configured: Option<&str>,
 ) -> DefaultModelResponse {
     let model = default_model_id(models, plugin_models, configured).to_owned();
+    // Max 开关随默认模型的真实上下文位档走：模型配置了超出默认档（200k）
+    // 的上下文即视为支持 Max，而不是硬编码关闭导致选择器里 Max 消失。
+    let max_mode = models
+        .iter()
+        .find(|config| config.model_hash == model)
+        .map(|config| available_model(config).supports_max_mode == Some(true))
+        .unwrap_or(false);
     DefaultModelResponse {
         thinking_model: model.clone(),
         model,
-        max_mode: false,
+        max_mode,
         next_default_set_date: String::new(),
     }
 }

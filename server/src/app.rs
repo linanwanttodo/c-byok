@@ -8,6 +8,7 @@ use crate::{
     api,
     config::{Config, ConsoleSource},
     control,
+    control::ControlService,
     cursor::{
         prompting::{PromptAssets, PromptCompiler},
         transport::TransportRegistry,
@@ -27,6 +28,7 @@ pub struct App {
     registry: TransportRegistry,
     harness: CursorHarness,
     store: Store,
+    control: ControlService,
 }
 
 impl App {
@@ -129,6 +131,7 @@ impl App {
             registry,
             harness,
             store,
+            control,
             config,
         })
     }
@@ -155,6 +158,14 @@ impl App {
 
     pub fn store(&self) -> Store {
         self.store.clone()
+    }
+
+    pub fn control(&self) -> ControlService {
+        self.control.clone()
+    }
+
+    pub fn mobile_listen_addr(&self) -> SocketAddr {
+        self.config.mobile_listen_addr
     }
 
     pub fn router(&self) -> axum::Router {

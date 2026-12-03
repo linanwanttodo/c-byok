@@ -14,6 +14,7 @@ import { HomePage } from "./features/home/HomePage";
 import { PluginManagementPage } from "./features/plugins/PluginManagementPage";
 import { SettingsPage } from "./features/settings/SettingsPage";
 import { TabPage } from "./features/settings/TabPage";
+import { MobilePairingPage } from "./features/mobile/MobilePairingPage";
 import { TutorialPage } from "./features/tutorial/TutorialPage";
 import { useAppStore } from "./shared/store/appStore";
 import { updateStore } from "./shared/store/updateStore";
@@ -36,6 +37,7 @@ export function App() {
               <Route path="settings" element={<SettingsPage />} />
               <Route path="diagnostics" element={<DiagnosticsPage />} />
               <Route path="tab" element={<TabPage />} />
+              <Route path="mobile" element={<MobilePairingPage />} />
               <Route path="tutorial" element={<TutorialPage />} />
             </Route>
             <Route path="*" element={<Navigate to="/" replace />} />

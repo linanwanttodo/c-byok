@@ -8,7 +8,7 @@ import { Card } from "../shared/ui/Card";
 import controls from "../shared/ui/Controls.module.scss";
 import { Icon } from "../shared/ui/Icon";
 import { TooltipTrigger } from "../shared/ui/TooltipTrigger";
-import { flatColorAboutIcon, flatColorAreaChartIcon, flatColorBarChartIcon, flatColorCrystalOscillatorIcon, flatColorDataConfigurationIcon, flatColorOrganizationIcon, flatColorSalesPerformanceIcon, flatColorSettingsIcon, refreshIcon } from "../shared/ui/icons";
+import { flatColorAboutIcon, flatColorAreaChartIcon, flatColorBarChartIcon, flatColorCrystalOscillatorIcon, flatColorDataConfigurationIcon, flatColorOrganizationIcon, flatColorSalesPerformanceIcon, flatColorSettingsIcon, flatColorSmartphoneIcon, refreshIcon } from "../shared/ui/icons";
 import { VirtualList } from "../shared/virtual/VirtualList";
 import { appStore, useAppStore } from "../shared/store/appStore";
 import { useUpdateStore } from "../shared/store/updateStore";
@@ -19,7 +19,7 @@ type MenuItem =
   | { kind: "page"; path: string; label: string; icon: IconifyIcon | string }
   | { kind: "group"; label: string };
 
-const keptAlivePages = ["/", "/calls", "/settings", "/aliases", "/harness/cursor", "/plugins", "/tab", "/tutorial", "/diagnostics"];
+const keptAlivePages = ["/", "/calls", "/settings", "/aliases", "/harness/cursor", "/plugins", "/tab", "/tutorial", "/diagnostics", "/mobile"];
 
 export function AppLayout() {
   const { busy, cursorHarness } = useAppStore();
@@ -36,6 +36,7 @@ export function AppLayout() {
     { kind: "group", label: t("设置") },
     { kind: "page", path: "/tab", label: t("TAB 补全"), icon: flatColorDataConfigurationIcon },
     { kind: "page", path: "/tutorial", label: t("使用教程"), icon: flatColorAboutIcon },
+    { kind: "page", path: "/mobile", label: t("移动端"), icon: flatColorSmartphoneIcon },
     { kind: "page", path: "/plugins", label: t("插件配置"), icon: flatColorCrystalOscillatorIcon },
     { kind: "page", path: "/diagnostics", label: t("诊断报告"), icon: flatColorBarChartIcon },
     { kind: "page", path: "/settings", label: t("系统设置"), icon: flatColorSettingsIcon },

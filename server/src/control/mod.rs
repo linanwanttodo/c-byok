@@ -1,10 +1,12 @@
 //! Exposes the local control API.
+mod acp;
 mod aliases;
 mod app_api;
 mod calls;
 mod diagnostics;
 mod harness;
 mod models;
+mod mobile;
 mod overview;
 mod plugins;
 mod service;
@@ -27,6 +29,7 @@ pub use service::{
     CallDetail, CallSummary, ControlService, DiscoveredModels, ModelConnectivityResult,
     ModelDiscoveryInput, ObservabilitySettings,
 };
+pub use mobile::{router as mobile_router, set_advertised_port as set_mobile_advertised_port};
 
 pub fn web_router(service: ControlService, assets: impl AsRef<std::path::Path>) -> Router {
     Router::new()
@@ -150,6 +153,11 @@ pub fn api_router(service: ControlService) -> Router {
         )
         .route("/__byok-api__/api/llm-calls", get(calls::list))
         .route("/__byok-api__/api/llm-calls/{call_id}", get(calls::detail))
+        .route("/__byok-api__/api/mobile/pairing-info", get(mobile::api_pairing_info))
+        .route(
+            "/__byok-api__/api/mobile/pairing-info",
+            post(mobile::api_regenerate_pairing),
+        )
         .route("/__byok-api__/api/plugins", get(plugins::list))
         .route(
             "/__byok-api__/api/plugins/import-directory",
