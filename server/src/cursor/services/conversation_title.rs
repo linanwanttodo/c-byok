@@ -76,11 +76,7 @@ pub async fn name_tab(
 }
 
 fn name_tab_response(title: String) -> Response<Body> {
-    let payload = ai::NameTabResponse {
-        name: title,
-        ..Default::default()
-    }
-    .encode_to_vec();
+    let payload = ai::NameTabResponse { name: title }.encode_to_vec();
     let mut response = Response::new(Body::from(payload));
     *response.status_mut() = StatusCode::OK;
     response.headers_mut().insert(
@@ -179,14 +175,15 @@ mod tests {
     use super::*;
 
     fn request_with(texts: &[&str]) -> ai::NameTabRequest {
-        let mut request = ai::NameTabRequest::default();
-        request.messages = texts
-            .iter()
-            .map(|text| ai::NameTabConversationMessage {
-                text: (*text).to_owned(),
-            })
-            .collect();
-        request
+        ai::NameTabRequest {
+            messages: texts
+                .iter()
+                .map(|text| ai::NameTabConversationMessage {
+                    text: (*text).to_owned(),
+                })
+                .collect(),
+            ..Default::default()
+        }
     }
 
     #[test]

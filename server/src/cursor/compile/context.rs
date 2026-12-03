@@ -867,7 +867,6 @@ mod dynamic_tools_tests {
                     }],
                     ..Default::default()
                 }],
-                ..Default::default()
             }),
             ..Default::default()
         }
@@ -906,7 +905,6 @@ mod resume_context_tests {
                             }),
                             ..Default::default()
                         }),
-                        ..Default::default()
                     },
                 )),
                 ..Default::default()

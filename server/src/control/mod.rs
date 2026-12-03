@@ -5,8 +5,8 @@ mod app_api;
 mod calls;
 mod diagnostics;
 mod harness;
-mod models;
 mod mobile;
+mod models;
 mod overview;
 mod plugins;
 mod service;
@@ -25,11 +25,11 @@ use tower_http::{
 };
 use url::{Host, Url};
 
+pub use mobile::{router as mobile_router, set_advertised_port as set_mobile_advertised_port};
 pub use service::{
     CallDetail, CallSummary, ControlService, DiscoveredModels, ModelConnectivityResult,
     ModelDiscoveryInput, ObservabilitySettings,
 };
-pub use mobile::{router as mobile_router, set_advertised_port as set_mobile_advertised_port};
 
 pub fn web_router(service: ControlService, assets: impl AsRef<std::path::Path>) -> Router {
     Router::new()

@@ -96,8 +96,8 @@ pub(crate) fn models_from_configs(models: &[ModelConfig]) -> Vec<ByokModel> {
 
 pub(crate) fn assign_slugs(models: &mut [ByokModel], reserved: &HashSet<String>) {
     let mut ordered = Vec::with_capacity(models.len());
-    for index in 0..models.len() {
-        ordered.push((models[index].hash.clone(), index));
+    for (index, model) in models.iter().enumerate() {
+        ordered.push((model.hash.clone(), index));
     }
     ordered.sort();
     let mut used = reserved.clone();

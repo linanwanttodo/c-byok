@@ -111,10 +111,7 @@ struct CppConfigResponse {
     allows_tab_chunks: bool,
 }
 
-pub async fn handle(
-    registry: TransportRegistry,
-    request: Request<Body>,
-) -> Result<Response<Body>> {
+pub async fn handle(registry: TransportRegistry, request: Request<Body>) -> Result<Response<Body>> {
     match request.uri().path() {
         "/aiserver.v1.AiService/StreamCpp" => stream_cpp(registry, request).await,
         "/aiserver.v1.CppService/AvailableModels" => available_models(&registry).await,
@@ -145,10 +142,7 @@ async fn cpp_config() -> Result<Response<Body>> {
     })
 }
 
-async fn stream_cpp(
-    registry: TransportRegistry,
-    request: Request<Body>,
-) -> Result<Response<Body>> {
+async fn stream_cpp(registry: TransportRegistry, request: Request<Body>) -> Result<Response<Body>> {
     let settings = registry.store().tab_settings().await?;
     let body = to_bytes(request.into_body(), MAX_REQUEST_BYTES)
         .await
@@ -169,7 +163,10 @@ async fn stream_cpp(
         suffix_len = suffix.len(),
         start_line = file.contents_start_at_line,
         cursor_line = file.cursor_position.as_ref().map(|position| position.line),
-        cursor_column = file.cursor_position.as_ref().map(|position| position.column),
+        cursor_column = file
+            .cursor_position
+            .as_ref()
+            .map(|position| position.column),
         "FIM StreamCpp request"
     );
     if prefix.trim().is_empty() && suffix.trim().is_empty() {
@@ -215,7 +212,14 @@ async fn call_fim(
         .await
         .map_err(|error| Error::Provider(format!("FIM request failed: {error}")))?;
     let status = response.status();
-    record_fim_call(registry, settings, prefix.len() + suffix.len(), status, started).await;
+    record_fim_call(
+        registry,
+        settings,
+        prefix.len() + suffix.len(),
+        status,
+        started,
+    )
+    .await;
     if !status.is_success() {
         let body = response.text().await.unwrap_or_default();
         let body = truncate_chars(body.trim(), ERROR_BODY_LIMIT);
@@ -244,7 +248,10 @@ async fn record_fim_call(
         provider_type: crate::model::ProviderType::OpenAiChat,
         provider_url: settings.fim_base_url.clone(),
         request_type: crate::model::ProviderType::OpenAiChat,
-        request_url: format!("{}/completions", settings.fim_base_url.trim_end_matches('/')),
+        request_url: format!(
+            "{}/completions",
+            settings.fim_base_url.trim_end_matches('/')
+        ),
         model_id: model_name(settings),
         display_name: model_name(settings),
         reasoning_effort: None,
@@ -626,7 +633,8 @@ mod tests {
     #[test]
     fn long_context_is_trimmed_from_the_far_side() {
         let contents = format!("{}{}", "a".repeat(PREFIX_CHARS + 10), "b".repeat(10));
-        let (prefix, suffix) = split_at_cursor(&contents, Some(&position(0, (PREFIX_CHARS + 10) as i32)), 0);
+        let (prefix, suffix) =
+            split_at_cursor(&contents, Some(&position(0, (PREFIX_CHARS + 10) as i32)), 0);
         assert_eq!(prefix.chars().count(), PREFIX_CHARS);
         assert_eq!(suffix, "bbbbbbbbbb");
     }

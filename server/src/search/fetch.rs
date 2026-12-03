@@ -420,6 +420,10 @@ fn public_v6(ip: Ipv6Addr) -> bool {
     segments[0] & 0xe000 == 0x2000 && !(segments[0] == 0x2001 && segments[1] == 0x0db8)
 }
 
+fn failure(message: impl Into<String>) -> FetchError {
+    FetchError(message.into())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -542,8 +546,4 @@ mod tests {
         assert_eq!(parameters["required"], json!(["url"]));
         assert_eq!(parameters["properties"]["content_id"]["type"], "string");
     }
-}
-
-fn failure(message: impl Into<String>) -> FetchError {
-    FetchError(message.into())
 }

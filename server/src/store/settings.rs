@@ -751,7 +751,11 @@ impl Store {
     }
 
     pub async fn set_tab_settings(&self, mut settings: TabSettings) -> Result<TabSettings> {
-        settings.fim_base_url = settings.fim_base_url.trim().trim_end_matches('/').to_owned();
+        settings.fim_base_url = settings
+            .fim_base_url
+            .trim()
+            .trim_end_matches('/')
+            .to_owned();
         settings.fim_model = settings.fim_model.trim().to_owned();
         settings.fim_api_key = settings.fim_api_key.trim().to_owned();
         if settings.mode == TabMode::Fim {

@@ -70,9 +70,7 @@ impl AutoReviewContext {
         if !settings.enabled {
             return None;
         }
-        let Some(env) = request_context.env.as_ref() else {
-            return None;
-        };
+        let env = request_context.env.as_ref()?;
         tracing::info!(
             client_flag = ?env.smart_mode_classifier_auto_mode_enabled,
             model_id,
@@ -224,6 +222,7 @@ impl AutoReviewer {
     }
 
     /// Holds the reserved request until review settles, then sends `message`.
+    #[allow(clippy::too_many_arguments)]
     pub(crate) fn start(
         &self,
         runtime: CursorToolRuntime,

@@ -260,9 +260,7 @@ async fn deliver_exec_result(session: &PendingReview, result: agent::ExecClientM
 /// Accumulates streaming shell events; returns the completed summary once a
 /// terminal event lands (fork `routeExecClientResult` semantics).
 fn accumulate_shell_stream(wait: &mut ToolWait, stream: &agent::ShellStream) -> Option<String> {
-    let Some(event) = stream.event.as_ref() else {
-        return None;
-    };
+    let event = stream.event.as_ref()?;
     let accum = wait.shell.get_or_insert_with(ShellAccum::default);
     match event {
         agent::shell_stream::Event::Stdout(stdout) => {
@@ -305,6 +303,7 @@ fn accumulate_shell_stream(wait: &mut ToolWait, stream: &agent::ShellStream) -> 
 /// carrying a Start and does NOT decode as an Agent run request with an explicit
 /// model (the agent marker Cursor always sends; review Start has no
 /// requested_model field, and the Start fields never produce one).
+#[allow(clippy::large_enum_variant)]
 enum ReviewAppend {
     Start(ai::StreamBugBotRequest),
     ExecResult(agent::ExecClientMessage),
@@ -1569,16 +1568,18 @@ fn parse_review_answer(answer: &str) -> Result<(Vec<ai::BugReport>, String)> {
                 .and_then(serde_json::Value::as_str)
                 .map(str::to_owned),
             confidence,
-            locations: (!file.is_empty())
-                .then(|| {
+            locations: if !file.is_empty() {
+                {
                     vec![ai::BugLocation {
                         file: file.clone(),
                         start_line,
                         end_line,
                         code_lines: Vec::new(),
                     }]
-                })
-                .unwrap_or_default(),
+                }
+            } else {
+                Default::default()
+            },
             category: None,
         });
     }
@@ -1639,7 +1640,7 @@ fn strip_code_fence(value: &str) -> String {
 }
 
 #[cfg(test)]
-pub(crate) fn session_table_for_tests() -> &'static SessionTable {
+fn session_table_for_tests() -> &'static SessionTable {
     sessions()
 }
 
@@ -1973,7 +1974,6 @@ mod tests {
             stream_event(agent::shell_stream::Event::Stdout(
                 agent::ShellStreamStdout {
                     data: "partial ".into(),
-                    ..Default::default()
                 },
             )),
         )

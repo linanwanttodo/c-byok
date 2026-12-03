@@ -63,14 +63,14 @@ fn package_held() -> bool {
     #[cfg(target_os = "linux")]
     {
         let output = Command::new("apt-mark").arg("showhold").output();
-        return output
+        output
             .map(|output| {
                 output.status.success()
                     && String::from_utf8_lossy(&output.stdout)
                         .lines()
                         .any(|line| line.trim() == LINUX_PACKAGE)
             })
-            .unwrap_or(false);
+            .unwrap_or(false)
     }
     #[cfg(not(target_os = "linux"))]
     false
@@ -154,8 +154,8 @@ fn set_update_mode(path: &std::path::Path, held: bool) -> Result<()> {
 fn user_settings_path() -> Option<PathBuf> {
     #[cfg(target_os = "linux")]
     {
-        return std::env::var_os("HOME")
-            .map(|home| PathBuf::from(home).join(".config/Cursor/User/settings.json"));
+        std::env::var_os("HOME")
+            .map(|home| PathBuf::from(home).join(".config/Cursor/User/settings.json"))
     }
     #[cfg(target_os = "macos")]
     {

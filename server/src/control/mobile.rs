@@ -15,7 +15,6 @@ use axum::{
     Json, Router,
 };
 use serde_json::{json, Value};
-use tokio::sync::Mutex as AsyncMutex;
 
 use crate::control::ControlService;
 
@@ -31,9 +30,11 @@ struct MobileState {
 
 /// 手机网关独立路由：仅供 LAN 监听器挂载。
 pub fn router(service: ControlService) -> Router {
-    use axum::http::HeaderValue;
     Router::new()
-        .route("/__byok-api__/api/mobile/token", axum::routing::get(pairing_token))
+        .route(
+            "/__byok-api__/api/mobile/token",
+            axum::routing::get(pairing_token),
+        )
         .route(
             "/__byok-api__/api/mobile/pairing-info",
             axum::routing::get(pairing_info),
@@ -53,16 +54,18 @@ pub fn set_advertised_port(port: u16) {
 }
 
 /// 返回（必要时生成）配对 token，供桌面 UI 展示。
-async fn pairing_token(
-    State(state): State<MobileState>,
-) -> Result<Json<Value>, StatusCode> {
-    let token = ensure_token(&state.service).await.map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+async fn pairing_token(State(state): State<MobileState>) -> Result<Json<Value>, StatusCode> {
+    let token = ensure_token(&state.service)
+        .await
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
     Ok(Json(json!({ "token": token })))
 }
 
 /// 桌面 UI 生成二维码所需的完整配对信息（LAN 网关与主 API 共用）。
 pub async fn pairing_info_value(service: &ControlService) -> Result<Value, StatusCode> {
-    let token = ensure_token(service).await.map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    let token = ensure_token(service)
+        .await
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
     let port = ADVERTISED_PORT
         .lock()
         .expect("mobile port lock")
@@ -99,9 +102,7 @@ pub async fn api_regenerate_pairing(
 }
 
 /// 桌面 UI 生成二维码所需的完整配对信息。
-async fn pairing_info(
-    State(state): State<MobileState>,
-) -> Result<Json<Value>, StatusCode> {
+async fn pairing_info(State(state): State<MobileState>) -> Result<Json<Value>, StatusCode> {
     let value = pairing_info_value(&state.service).await?;
     Ok(Json(value))
 }
@@ -127,11 +128,8 @@ async fn ws(
     upgrade.on_upgrade(move |socket| session(socket, state.service))
 }
 
-async fn session(
-    socket: axum::extract::ws::WebSocket,
-    service: ControlService,
-) {
-    use axum::extract::ws::{Message, WebSocket};
+async fn session(socket: axum::extract::ws::WebSocket, service: ControlService) {
+    use axum::extract::ws::Message;
     use futures_util::{SinkExt, StreamExt};
 
     let (mut sink, mut stream) = socket.split();
@@ -173,7 +171,10 @@ async fn session(
 }
 
 async fn handle(service: &ControlService, request: Value) -> Value {
-    let kind = request.get("type").and_then(Value::as_str).unwrap_or_default();
+    let kind = request
+        .get("type")
+        .and_then(Value::as_str)
+        .unwrap_or_default();
     let id = request.get("id").cloned();
     let mut reply = match kind {
         "ping" => json!({ "type": "pong" }),
@@ -231,7 +232,10 @@ async fn ensure_token(service: &ControlService) -> Result<String, StatusCode> {
         return Ok(token);
     }
     let token = uuid::Uuid::new_v4().simple().to_string();
-    store.set_mobile_pairing_token(&token).await.map_err(internal_error)?;
+    store
+        .set_mobile_pairing_token(&token)
+        .await
+        .map_err(internal_error)?;
     Ok(token)
 }
 
@@ -261,6 +265,10 @@ fn constant_time_eq(left: &[u8], right: &[u8]) -> bool {
     diff == 0
 }
 
+// SocketAddr 仅在构造监听器时使用，避免未使用告警。
+#[allow(dead_code)]
+fn assert_socket_addr(_: SocketAddr) {}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -284,11 +292,10 @@ mod tests {
     #[test]
     fn advertised_port_defaults_when_unset() {
         // 未设置时使用默认端口。
-        let port = ADVERTISED_PORT.lock().unwrap().unwrap_or(DEFAULT_MOBILE_PORT);
+        let port = ADVERTISED_PORT
+            .lock()
+            .unwrap()
+            .unwrap_or(DEFAULT_MOBILE_PORT);
         assert_eq!(port, DEFAULT_MOBILE_PORT);
     }
 }
-
-// SocketAddr 仅在构造监听器时使用，避免未使用告警。
-#[allow(dead_code)]
-fn assert_socket_addr(_: SocketAddr) {}

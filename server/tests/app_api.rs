@@ -19,8 +19,10 @@ use cursor_server::{
 use serde_json::{json, Value};
 use tower::ServiceExt;
 
-async fn setup() -> (Router, cursor_server::store::Store) {
-    let (_directory, store) = fixtures::temp_store().await;
+async fn setup() -> (tempfile::TempDir, Router, cursor_server::store::Store) {
+    // The guard must outlive the router: dropping the temp directory closes
+    // the SQLite file and fresh pool connections fail to reopen it.
+    let (directory, store) = fixtures::temp_store().await;
     let runtime = PluginRuntime::managed().unwrap();
     let plugins = PluginRegistry::managed(store.clone(), runtime.clone(), "0.1.0".into()).unwrap();
     let clients = NetworkClients::new(store.clone());
@@ -31,8 +33,10 @@ async fn setup() -> (Router, cursor_server::store::Store) {
         Duration::from_secs(5),
         Duration::from_secs(5),
     ));
-    let control = control::ControlService::new(store.clone(), provider, runtime, plugins, clients, false).unwrap();
-    (control::api_router(control), store)
+    let control =
+        control::ControlService::new(store.clone(), provider, runtime, plugins, clients, false)
+            .unwrap();
+    (directory, control::api_router(control), store)
 }
 
 fn model_input() -> ModelConfigInput {
@@ -102,7 +106,7 @@ fn api_key(key: &str) -> HeaderMap {
 
 #[tokio::test]
 async fn disabled_application_api_rejects_agents_without_blocking_the_desktop() {
-    let (router, _store) = setup().await;
+    let (_directory, router, _store) = setup().await;
     let (status, body) = send(
         router.clone(),
         "GET",
@@ -132,7 +136,7 @@ async fn disabled_application_api_rejects_agents_without_blocking_the_desktop() 
 
 #[tokio::test]
 async fn enabled_application_api_can_add_a_model_and_change_settings() {
-    let (router, store) = setup().await;
+    let (_directory, router, store) = setup().await;
     store
         .set_app_api_settings(AppApiSettings {
             enabled: true,
@@ -179,7 +183,7 @@ async fn enabled_application_api_can_add_a_model_and_change_settings() {
 
 #[tokio::test]
 async fn application_api_accepts_only_the_selected_authorization_method() {
-    let (router, store) = setup().await;
+    let (_directory, router, store) = setup().await;
     store
         .set_app_api_settings(AppApiSettings {
             enabled: true,

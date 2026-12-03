@@ -99,20 +99,6 @@ pub(super) fn section(
 
 /// A turn-scoped skill keeps its absolute path; built-in descriptions stay
 /// inline because they carry instructions the model needs before reading.
-pub(super) fn entry(skill: &pb::AgentSkill) -> String {
-    let description = builtin_root(&skill.full_path)
-        .then_some(skill.description.trim())
-        .filter(|description| !description.is_empty());
-    match description {
-        Some(description) => format!(
-            "<agent_skill fullPath=\"{}\">{}</agent_skill>",
-            xml(&skill.full_path),
-            xml(description)
-        ),
-        None => format!("<agent_skill fullPath=\"{}\" />", xml(&skill.full_path)),
-    }
-}
-
 fn entry_at(path: &str, description: &str, aliases: &HashMap<&str, usize>) -> String {
     let Some((root, tail)) = split_root(path) else {
         return format!("<agent_skill fullPath=\"{}\" />", xml(path));
@@ -164,10 +150,6 @@ fn split_root(path: &str) -> Option<(&str, &str)> {
     let end = boundary?;
     let tail = path.get(end..)?;
     (!tail.trim_start_matches(['/', '\\']).is_empty()).then_some((&path[..end], tail))
-}
-
-fn builtin_root(path: &str) -> bool {
-    split_root(path).is_some_and(|(root, _)| is_builtin(root))
 }
 
 fn is_builtin(root: &str) -> bool {
@@ -350,15 +332,19 @@ mod tests {
 
     #[test]
     fn turn_scoped_builtin_skills_keep_descriptions() {
+        let aliases: HashMap<&str, usize> = HashMap::from([
+            ("/home/u/.cursor/skills-cursor", 0),
+            ("/repo/.cursor/skills", 1),
+        ]);
         let builtin = skill("/home/u/.cursor/skills-cursor/loop/SKILL.md", "loop skill");
         assert_eq!(
-            entry(&builtin),
-            "<agent_skill fullPath=\"/home/u/.cursor/skills-cursor/loop/SKILL.md\">loop skill</agent_skill>"
+            entry_at(&builtin.full_path, &builtin.description, &aliases),
+            "<agent_skill fullPath=\"$0/loop/SKILL.md\">loop skill</agent_skill>"
         );
         let user = skill("/repo/.cursor/skills/tdd/SKILL.md", "tdd skill");
         assert_eq!(
-            entry(&user),
-            "<agent_skill fullPath=\"/repo/.cursor/skills/tdd/SKILL.md\" />"
+            entry_at(&user.full_path, &user.description, &aliases),
+            "<agent_skill fullPath=\"$1/tdd/SKILL.md\" />"
         );
     }
 }

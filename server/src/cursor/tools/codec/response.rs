@@ -296,10 +296,7 @@ async fn complete_semble_snapshot(
     snapshot: SembleSnapshot,
     wire_result: pb::exec_client_message::Message,
 ) -> Result<ClientExecEvent> {
-    let output = match snapshot_search_output(&entry, &snapshot, &wire_result).await {
-        Ok(value) => Ok(value),
-        Err(error) => Err(error),
-    };
+    let output = snapshot_search_output(&entry, &snapshot, &wire_result).await;
     Ok(ClientExecEvent::Completed(Box::new(result::semble(
         &entry.call,
         entry.started_at_ms,

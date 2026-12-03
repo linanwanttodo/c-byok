@@ -54,9 +54,11 @@ pub fn router(registry: TransportRegistry, clients: NetworkClients) -> Router {
         registry,
         conversations: Arc::new(Mutex::new(HashMap::new())),
     };
-    let tab = tab::TAB_PATHS.into_iter().fold(Router::new(), |router, path| {
-        router.route(path, post(agent_tab))
-    });
+    let tab = tab::TAB_PATHS
+        .into_iter()
+        .fold(Router::new(), |router, path| {
+            router.route(path, post(agent_tab))
+        });
     Router::new()
         .route("/agent.v1.AgentService/Run", post(run))
         .merge(tab)
@@ -446,12 +448,11 @@ mod tests {
         use crate::cursor::protocol::proto::agent::v1 as agent;
         use crate::{
             cursor::prompting::{PromptAssets, PromptCompiler},
-            cursor::services::auto_router,
-            store::{AutoRoutingMode, AutoRoutingSettings, ModelTier, ModelTierTag},
             cursor::transport::TransportRegistry,
             model::{ModelConfigInput, ModelType, OPENAI_CHAT_ENDPOINT},
             provider::{ModelEvent, Provider, ProviderStream},
             store::Store,
+            store::{AutoRoutingMode, AutoRoutingSettings, ModelTierTag},
         };
         use futures_util::stream;
         use tokio_util::sync::CancellationToken;
@@ -543,8 +544,16 @@ mod tests {
         .expect("Auto should resolve locally");
         assert_eq!(resolved, model.model_hash);
         super::handlers::rewrite_agent_run_model(&mut message, "auto", &resolved);
-        assert!(super::handlers::is_local_model(state.registry.store(), &resolved).await.unwrap());
-        assert!(!super::handlers::is_local_model(state.registry.store(), "auto").await.unwrap());
+        assert!(
+            super::handlers::is_local_model(state.registry.store(), &resolved)
+                .await
+                .unwrap()
+        );
+        assert!(
+            !super::handlers::is_local_model(state.registry.store(), "auto")
+                .await
+                .unwrap()
+        );
     }
 
     #[test]

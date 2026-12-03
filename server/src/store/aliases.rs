@@ -69,7 +69,7 @@ impl Store {
                 let (old_name, created_at_ms) =
                     current.ok_or_else(|| Error::RunNotFound(format!("alias {id}")))?;
                 if !old_name.eq_ignore_ascii_case(&input.name) {
-                    ensure_model_name_available(&mut transaction, &input.name, &id).await?;
+                    ensure_model_name_available(&mut transaction, &input.name, id).await?;
                 }
                 (id.to_owned(), created_at_ms)
             }
@@ -213,7 +213,7 @@ mod tests {
         assert_eq!(store.aliases().await.unwrap(), vec![saved.clone()]);
 
         let mut reordered = saved.config.clone();
-        reordered.targets = vec!["c", "a", "b"].iter().map(|s| s.to_string()).collect();
+        reordered.targets = ["c", "a", "b"].iter().map(|s| s.to_string()).collect();
         let updated = store.save_alias(Some(&saved.id), &reordered).await.unwrap();
         assert_eq!(updated.created_at_ms, saved.created_at_ms);
         assert_eq!(

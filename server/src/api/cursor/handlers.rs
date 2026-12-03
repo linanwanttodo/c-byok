@@ -732,12 +732,8 @@ async fn bidi_handler(
             let trace = registry.trace(&decoded.request_id);
             let routing = registry.store().auto_routing_settings().await?;
             let resolved = if routing.auto_uses_custom {
-                match resolve_agent_intent(
-                    registry.store(),
-                    registry.plugins(),
-                    &decoded.message,
-                )
-                .await
+                match resolve_agent_intent(registry.store(), registry.plugins(), &decoded.message)
+                    .await
                 {
                     Ok(resolved) => resolved,
                     Err(error) => {
@@ -945,8 +941,7 @@ pub(crate) fn rewrite_agent_run_model(
     requested: &str,
     resolved: &str,
 ) {
-    let Some(agent::agent_client_message::Message::RunRequest(request)) =
-        message.message.as_mut()
+    let Some(agent::agent_client_message::Message::RunRequest(request)) = message.message.as_mut()
     else {
         return;
     };
@@ -995,11 +990,8 @@ pub(crate) async fn resolve_agent_intent(
     if !is_auto_intent(requested) {
         return Ok(None);
     }
-    let candidates = crate::cursor::services::auto_router::configured_model_ids(
-        store,
-        plugins,
-    )
-    .await?;
+    let candidates =
+        crate::cursor::services::auto_router::configured_model_ids(store, plugins).await?;
     let settings = store.auto_routing_settings().await?;
     if candidates.is_empty() && settings.auto_uses_custom {
         return Err(crate::Error::Config(format!(
@@ -1007,13 +999,8 @@ pub(crate) async fn resolve_agent_intent(
         )));
     }
     let signals = crate::cursor::services::auto_router::signals_for_agent_request(request);
-    crate::cursor::services::auto_router::resolve_model_intent(
-        store,
-        plugins,
-        requested,
-        signals,
-    )
-    .await
+    crate::cursor::services::auto_router::resolve_model_intent(store, plugins, requested, signals)
+        .await
 }
 
 /// Configured models, plugin adapters and model aliases are served locally.

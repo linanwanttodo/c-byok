@@ -888,6 +888,8 @@ mod launcher_tests {
     #[test]
     fn launcher_override_ignores_entries_without_exec() {
         assert!(rewrite_launcher("[Desktop Entry]\nName=Empty\n", "http://127.0.0.1:1").is_none());
-        assert!(rewrite_launcher("Name=No section\nExec=cursor %F\n", "http://127.0.0.1:1").is_none());
+        assert!(
+            rewrite_launcher("Name=No section\nExec=cursor %F\n", "http://127.0.0.1:1").is_none()
+        );
     }
 }

@@ -365,7 +365,8 @@ async fn control_router(
     let shared = Arc::new(router);
     let clients = NetworkClients::new(store.clone());
     let control =
-        control::ControlService::new(store, shared.clone(), runtime, plugins, clients, false).unwrap();
+        control::ControlService::new(store, shared.clone(), runtime, plugins, clients, false)
+            .unwrap();
     (control::api_router(control), shared)
 }
 

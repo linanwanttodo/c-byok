@@ -5,11 +5,7 @@
 //! the configured default model, while Smart picks an exact tier tag with the
 //! configured default as its only fallback.
 
-use crate::{
-    plugin::PluginRegistry,
-    store::Store,
-    Result,
-};
+use crate::{plugin::PluginRegistry, store::Store, Result};
 
 use crate::store::{AutoRoutingSettings, ModelTier, ModelTierTag};
 
@@ -105,7 +101,9 @@ pub fn resolve(
     }
     let tier = if intent == "auto" {
         match settings.mode {
-            crate::store::AutoRoutingMode::Default => return default_candidate(candidates, fallback),
+            crate::store::AutoRoutingMode::Default => {
+                return default_candidate(candidates, fallback)
+            }
             crate::store::AutoRoutingMode::Smart => tier_for(signals),
         }
     } else if settings.mode == crate::store::AutoRoutingMode::Default {
@@ -174,53 +172,59 @@ pub async fn resolve_model_intent(
 }
 
 /// Complexity signals extracted from an Agent Run request.
-pub fn signals_for_agent_request(request: &crate::cursor::protocol::proto::agent::v1::AgentRunRequest) -> RoutingSignals {
+pub fn signals_for_agent_request(
+    request: &crate::cursor::protocol::proto::agent::v1::AgentRunRequest,
+) -> RoutingSignals {
     use crate::cursor::protocol::proto::agent::v1 as agent;
 
     let mut texts = Vec::new();
-    let mut continued = request
-        .conversation_state
-        .as_ref()
-        .is_some_and(|state| !state.turns.is_empty() || !state.root_prompt_messages_json.is_empty());
-    if let Some(action) = request
+    let mut continued = request.conversation_state.as_ref().is_some_and(|state| {
+        !state.turns.is_empty() || !state.root_prompt_messages_json.is_empty()
+    });
+    if let Some(agent::conversation_action::Action::UserMessageAction(user)) = request
         .action
         .as_ref()
         .and_then(|action| action.action.as_ref())
     {
-        if let agent::conversation_action::Action::UserMessageAction(user) = action {
-            if let Some(message) = user.user_message.as_ref() {
-                if !message.text.is_empty() {
-                    texts.push(message.text.as_str());
-                }
-            }
-            if let Some(history) = user.conversation_history.as_ref() {
-                for message in &history.messages {
-                    match message.message.as_ref() {
-                        Some(agent::conversation_history_message::Message::User(user)) => {
-                            for content in &user.content {
-                                if let Some(agent::conversation_history_user_content::Content::Text(text)) =
-                                    content.content.as_ref()
-                                {
-                                    texts.push(text.text.as_str());
-                                }
-                            }
-                        }
-                        Some(agent::conversation_history_message::Message::Assistant(assistant)) => {
-                            for content in &assistant.content {
-                                if let Some(agent::conversation_history_assistant_content::Content::Text(text)) =
-                                    content.content.as_ref()
-                                {
-                                    texts.push(text.text.as_str());
-                                }
-                            }
-                        }
-                        _ => {}
-                    }
-                }
-            }
-            continued |= user.conversation_history.is_some()
-                && user.user_message.as_ref().is_none_or(|message| message.text.is_empty());
+        if let Some(message) = user
+            .user_message
+            .as_ref()
+            .filter(|message| !message.text.is_empty())
+        {
+            texts.push(message.text.as_str());
         }
+        if let Some(history) = user.conversation_history.as_ref() {
+            for message in &history.messages {
+                match message.message.as_ref() {
+                    Some(agent::conversation_history_message::Message::User(user)) => {
+                        for content in &user.content {
+                            if let Some(agent::conversation_history_user_content::Content::Text(
+                                text,
+                            )) = content.content.as_ref()
+                            {
+                                texts.push(text.text.as_str());
+                            }
+                        }
+                    }
+                    Some(agent::conversation_history_message::Message::Assistant(assistant)) => {
+                        for content in &assistant.content {
+                            if let Some(
+                                agent::conversation_history_assistant_content::Content::Text(text),
+                            ) = content.content.as_ref()
+                            {
+                                texts.push(text.text.as_str());
+                            }
+                        }
+                    }
+                    _ => {}
+                }
+            }
+        }
+        continued |= user.conversation_history.is_some()
+            && user
+                .user_message
+                .as_ref()
+                .is_none_or(|message| message.text.is_empty());
     }
     signals_for(texts.into_iter(), continued)
 }
@@ -242,13 +246,11 @@ mod agent_signal_tests {
                 message: Some(agent::conversation_history_message::Message::User(
                     agent::ConversationHistoryUserMessage {
                         content: vec![agent::ConversationHistoryUserContent {
-                            content: Some(
-                                agent::conversation_history_user_content::Content::Text(
-                                    agent::ConversationHistoryTextContent {
-                                        text: "x".repeat(2_500),
-                                    },
-                                ),
-                            ),
+                            content: Some(agent::conversation_history_user_content::Content::Text(
+                                agent::ConversationHistoryTextContent {
+                                    text: "x".repeat(2_500),
+                                },
+                            )),
                         }],
                     },
                 )),
@@ -256,19 +258,19 @@ mod agent_signal_tests {
             ..Default::default()
         };
         let request = agent::AgentRunRequest {
-                action: Some(agent::ConversationAction {
-                    action: Some(agent::conversation_action::Action::UserMessageAction(
-                        agent::UserMessageAction {
-                            user_message: Some(agent::UserMessage {
-                                text: "hello".into(),
-                                ..Default::default()
-                            }),
-                            conversation_history: Some(history),
+            action: Some(agent::ConversationAction {
+                action: Some(agent::conversation_action::Action::UserMessageAction(
+                    agent::UserMessageAction {
+                        user_message: Some(agent::UserMessage {
+                            text: "hello".into(),
                             ..Default::default()
-                        },
-                    )),
-                    ..Default::default()
-                }),
+                        }),
+                        conversation_history: Some(history),
+                        ..Default::default()
+                    },
+                )),
+                ..Default::default()
+            }),
             ..Default::default()
         };
         let signals = signals_for_agent_request(&request);
@@ -360,11 +362,7 @@ mod tests {
 
     #[test]
     fn smart_mode_selects_the_exact_tagged_tier() {
-        let candidates = vec![
-            "fast-hash".into(),
-            "deep-hash".into(),
-            "plugin-hash".into(),
-        ];
+        let candidates = vec!["fast-hash".into(), "deep-hash".into(), "plugin-hash".into()];
         let settings = AutoRoutingSettings {
             auto_uses_custom: true,
             mode: crate::store::AutoRoutingMode::Smart,
@@ -465,10 +463,7 @@ mod tests {
 
     #[test]
     fn smart_mode_accepts_plugin_and_group_candidate_ids() {
-        let candidates = vec![
-            "plugin:test/provider/model".into(),
-            "group-route".into(),
-        ];
+        let candidates = vec!["plugin:test/provider/model".into(), "group-route".into()];
         let settings = AutoRoutingSettings {
             auto_uses_custom: true,
             mode: crate::store::AutoRoutingMode::Smart,

@@ -147,6 +147,7 @@ pub mod aiserver {
         }
 
         pub mod stream_bug_bot_agentic_client_message {
+            #[allow(clippy::large_enum_variant)]
             #[derive(Clone, PartialEq, ::prost::Oneof)]
             pub enum Message {
                 #[prost(message, tag = "1")]
@@ -168,6 +169,7 @@ pub mod aiserver {
         }
 
         pub mod stream_bug_bot_agentic_server_message {
+            #[allow(clippy::large_enum_variant)]
             #[derive(Clone, PartialEq, ::prost::Oneof)]
             pub enum Message {
                 #[prost(message, tag = "1")]

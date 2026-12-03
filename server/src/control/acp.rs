@@ -11,7 +11,7 @@ use std::process::Stdio;
 use std::sync::{Arc, OnceLock};
 
 use serde_json::{json, Value};
-use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
+use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::process::{Child, ChildStdin};
 use tokio::sync::{broadcast, mpsc, oneshot, Mutex};
 
@@ -21,18 +21,28 @@ static AGENT: OnceLock<mpsc::Sender<AgentCommand>> = OnceLock::new();
 static EVENTS: OnceLock<broadcast::Sender<String>> = OnceLock::new();
 
 enum AgentCommand {
-    Start { command: String, reply: oneshot::Sender<Result<Value>> },
-    Request { method: String, params: Value, reply: oneshot::Sender<Result<Value>> },
-    Stop { reply: oneshot::Sender<()> },
+    Start {
+        command: String,
+        reply: oneshot::Sender<Result<Value>>,
+    },
+    Request {
+        method: String,
+        params: Value,
+        reply: oneshot::Sender<Result<Value>>,
+    },
+    Stop {
+        reply: oneshot::Sender<()>,
+    },
 }
 
 fn agent_channel() -> mpsc::Sender<AgentCommand> {
-    AGENT.get_or_init(|| {
-        let (tx, rx) = mpsc::channel(32);
-        tokio::spawn(run_agent(rx));
-        tx
-    })
-    .clone()
+    AGENT
+        .get_or_init(|| {
+            let (tx, rx) = mpsc::channel(32);
+            tokio::spawn(run_agent(rx));
+            tx
+        })
+        .clone()
 }
 
 fn event_channel() -> broadcast::Sender<String> {
@@ -48,20 +58,31 @@ pub fn subscribe_events() -> broadcast::Receiver<String> {
 pub async fn start(command: &str) -> Result<Value> {
     let (reply_tx, reply_rx) = oneshot::channel();
     agent_channel()
-        .send(AgentCommand::Start { command: command.into(), reply: reply_tx })
+        .send(AgentCommand::Start {
+            command: command.into(),
+            reply: reply_tx,
+        })
         .await
         .map_err(|_| Error::Config("ACP 宿主不可用".into()))?;
-    reply_rx.await.map_err(|_| Error::Config("ACP 宿主响应丢失".into()))?
+    reply_rx
+        .await
+        .map_err(|_| Error::Config("ACP 宿主响应丢失".into()))?
 }
 
 /// 透传一个 JSON-RPC 请求（session/new、session/prompt 等），等待响应。
 pub async fn request(method: &str, params: Value) -> Result<Value> {
     let (reply_tx, reply_rx) = oneshot::channel();
     agent_channel()
-        .send(AgentCommand::Request { method: method.into(), params, reply: reply_tx })
+        .send(AgentCommand::Request {
+            method: method.into(),
+            params,
+            reply: reply_tx,
+        })
         .await
         .map_err(|_| Error::Config("ACP 宿主不可用".into()))?;
-    reply_rx.await.map_err(|_| Error::Config("ACP 宿主响应丢失".into()))?
+    reply_rx
+        .await
+        .map_err(|_| Error::Config("ACP 宿主响应丢失".into()))?
 }
 
 /// 停止 Agent 子进程。
@@ -71,7 +92,9 @@ pub async fn stop() -> Result<()> {
         .send(AgentCommand::Stop { reply: reply_tx })
         .await
         .map_err(|_| Error::Config("ACP 宿主不可用".into()))?;
-    reply_rx.await.map_err(|_| Error::Config("ACP 宿主响应丢失".into()))
+    reply_rx
+        .await
+        .map_err(|_| Error::Config("ACP 宿主响应丢失".into()))
 }
 
 type PendingMap = Arc<Mutex<HashMap<i64, oneshot::Sender<Result<Value>>>>>;
@@ -117,9 +140,8 @@ async fn run_agent(mut rx: mpsc::Receiver<AgentCommand>) {
                             .err()
                             .or_else(|| flush_result.and_then(|result| result.err()))
                         {
-                            let _ = reply.send(Err(Error::Config(format!(
-                                "ACP Agent 初始化失败: {error}"
-                            ))));
+                            let _ = reply
+                                .send(Err(Error::Config(format!("ACP Agent 初始化失败: {error}"))));
                             continue;
                         }
                         pending.lock().await.insert(id, reply);
@@ -131,7 +153,11 @@ async fn run_agent(mut rx: mpsc::Receiver<AgentCommand>) {
                     }
                 }
             }
-            AgentCommand::Request { method, params, reply } => {
+            AgentCommand::Request {
+                method,
+                params,
+                reply,
+            } => {
                 let Some(sin) = writer.as_mut() else {
                     let _ = reply.send(Err(Error::Config("ACP Agent 未启动".into())));
                     continue;
@@ -161,7 +187,8 @@ async fn run_agent(mut rx: mpsc::Receiver<AgentCommand>) {
                 {
                     let sender = pending.lock().await.remove(&id);
                     if let Some(sender) = sender {
-                        let _ = sender.send(Err(Error::Config(format!("ACP 请求写入失败: {error}"))));
+                        let _ =
+                            sender.send(Err(Error::Config(format!("ACP 请求写入失败: {error}"))));
                     }
                     continue;
                 }
@@ -194,10 +221,7 @@ fn spawn_agent(command: &str) -> Result<(Child, ChildStdin)> {
     Ok((child, stdin))
 }
 
-fn spawn_reader(
-    stdout: tokio::process::ChildStdout,
-    pending: PendingMap,
-) {
+fn spawn_reader(stdout: tokio::process::ChildStdout, pending: PendingMap) {
     tokio::spawn(async move {
         let events = event_channel();
         let mut reader = BufReader::new(stdout);
@@ -275,22 +299,4 @@ mod tests {
         // serde_json 默认按键名排序（BTreeMap）。
         assert_eq!(frame, "{\"id\":1,\"jsonrpc\":\"2.0\"}\n");
     }
-
-    #[test]
-    fn constant_time_eq_matches_only_equal_inputs() {
-        assert!(constant_time_eq(b"abc", b"abc"));
-        assert!(!constant_time_eq(b"abc", b"abd"));
-        assert!(!constant_time_eq(b"abc", b"abcd"));
-    }
-}
-
-fn constant_time_eq(left: &[u8], right: &[u8]) -> bool {
-    if left.len() != right.len() {
-        return false;
-    }
-    let mut diff = 0_u8;
-    for (l, r) in left.iter().zip(right.iter()) {
-        diff |= l ^ r;
-    }
-    diff == 0
 }

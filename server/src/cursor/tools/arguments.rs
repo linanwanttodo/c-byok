@@ -43,14 +43,12 @@ fn normalize_value(value: &mut Value, schema: &Value, depth: usize) {
     }
     let kind = schema.get("type").and_then(Value::as_str);
     if let Value::String(text) = value {
-        if matches!(kind, Some("array") | Some("object")) {
-            if numbers_round_trip(text) {
-                if let Ok(parsed) = serde_json::from_str::<Value>(text) {
-                    let matches_kind = (kind == Some("array") && parsed.is_array())
-                        || (kind == Some("object") && parsed.is_object());
-                    if matches_kind {
-                        *value = parsed;
-                    }
+        if matches!(kind, Some("array") | Some("object")) && numbers_round_trip(text) {
+            if let Ok(parsed) = serde_json::from_str::<Value>(text) {
+                let matches_kind = (kind == Some("array") && parsed.is_array())
+                    || (kind == Some("object") && parsed.is_object());
+                if matches_kind {
+                    *value = parsed;
                 }
             }
         }
@@ -155,11 +153,9 @@ fn safe_number(token: &str) -> bool {
                     .saturating_mul(10)
                     .saturating_add(i32::from(byte - b'0'));
             }
-            b'0'..=b'9' => {
-                if byte != b'0' || seen_non_zero {
-                    seen_non_zero = true;
-                    significant += 1;
-                }
+            b'0'..=b'9' if (byte != b'0' || seen_non_zero) => {
+                seen_non_zero = true;
+                significant += 1;
             }
             _ => {}
         }

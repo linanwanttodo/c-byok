@@ -884,12 +884,14 @@ fn unary_payload(body: &Bytes) -> Result<(bool, std::borrow::Cow<'_, [u8]>)> {
 fn available_model(model: &ModelConfig) -> AvailableModel {
     let contexts = context_options(model.context_window_tokens);
     let configured = configured_context(model.context_window_tokens);
-    let normal_limit = parse_token_count(DEFAULT_CONTEXT)
-        .and_then(|tokens| i32::try_from(tokens).ok());
-    let (normal_contexts, max_contexts): (Vec<_>, Vec<_>) = contexts
-        .iter()
-        .cloned()
-        .partition(|(value, _)| parse_token_count(value).is_none_or(|tokens| tokens <= parse_token_count(DEFAULT_CONTEXT).unwrap_or(u64::MAX)));
+    let normal_limit =
+        parse_token_count(DEFAULT_CONTEXT).and_then(|tokens| i32::try_from(tokens).ok());
+    let (normal_contexts, max_contexts): (Vec<_>, Vec<_>) =
+        contexts.iter().cloned().partition(|(value, _)| {
+            parse_token_count(value).is_none_or(|tokens| {
+                tokens <= parse_token_count(DEFAULT_CONTEXT).unwrap_or(u64::MAX)
+            })
+        });
     let max_default = configured
         .as_ref()
         .map(|(value, _)| value.clone())
@@ -994,9 +996,7 @@ pub(crate) fn cursor_catalog_entries(models: &[ModelConfig]) -> Vec<Value> {
         .collect()
 }
 
-pub(crate) fn cursor_catalog_entry_for_alias(
-    alias: &crate::alias::AliasCatalogEntry,
-) -> Value {
+pub(crate) fn cursor_catalog_entry_for_alias(alias: &crate::alias::AliasCatalogEntry) -> Value {
     available_model_json(&available_alias(alias))
 }
 
@@ -1247,12 +1247,9 @@ fn model_parameters(
                     .map(|(value, display_name)| EnumParameterValue {
                         value: value.clone(),
                         display_name: Some(display_name.clone()),
-                        increases_model_cost: Some(
-                            normal_limit.is_some_and(|limit| {
-                                parse_token_count(value)
-                                    .is_some_and(|tokens| tokens > limit as u64)
-                            }),
-                        ),
+                        increases_model_cost: Some(normal_limit.is_some_and(|limit| {
+                            parse_token_count(value).is_some_and(|tokens| tokens > limit as u64)
+                        })),
                         markdown_tooltip: None,
                     })
                     .collect(),
@@ -1350,6 +1347,7 @@ fn model_variants(
     variants
 }
 
+#[allow(clippy::too_many_arguments)]
 fn model_variant(
     name: &str,
     display_name: &str,
@@ -1637,11 +1635,13 @@ mod tests {
         assert!(max_variants
             .iter()
             .any(|variant| variant.is_default_max_config == Some(true)));
-        assert!(entry
-            .variants
-            .iter()
-            .any(|variant| !variant.is_max_mode
-                && variant.is_default_non_max_config == Some(true)));
+        assert!(
+            entry
+                .variants
+                .iter()
+                .any(|variant| !variant.is_max_mode
+                    && variant.is_default_non_max_config == Some(true))
+        );
     }
 
     #[test]
@@ -1716,10 +1716,7 @@ mod tests {
         assert_eq!(intents.len(), 5);
         assert_eq!(intents[4], "plugin:test/provider/model");
 
-        let intents = allowed_model_intents(&[
-            "local-model-hash".into(),
-            "group-route".into(),
-        ]);
+        let intents = allowed_model_intents(&["local-model-hash".into(), "group-route".into()]);
         assert_eq!(intents[4], "group-route");
     }
 }
@@ -1818,7 +1815,9 @@ mod catalog_cache_tests {
         cached.extend_from_slice(&payload);
 
         let names = std::collections::HashSet::from(["local-model-hash".to_string()]);
-        let out = Bytes::from(fallback_catalog_body(Some(Bytes::from(cached)), b"FRESH", &names).unwrap());
+        let out = Bytes::from(
+            fallback_catalog_body(Some(Bytes::from(cached)), b"FRESH", &names).unwrap(),
+        );
         let (framed, body) = unary_payload(&out).unwrap();
         assert!(framed);
         let body = String::from_utf8_lossy(&body);
@@ -1829,12 +1828,7 @@ mod catalog_cache_tests {
 
     #[test]
     fn fallback_requires_a_cached_catalog() {
-        assert!(fallback_catalog_body(
-            None,
-            b"FRESH",
-            &std::collections::HashSet::new()
-        )
-        .is_err());
+        assert!(fallback_catalog_body(None, b"FRESH", &std::collections::HashSet::new()).is_err());
     }
 
     #[test]

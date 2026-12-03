@@ -368,7 +368,9 @@ impl CursorHarness {
 
     pub async fn initialize_ca(&self) -> Result<CursorHarnessStatus> {
         if !self.inner.manage_cursor {
-            return Err(Error::Config("Cursor takeover is managed by the desktop app".into()));
+            return Err(Error::Config(
+                "Cursor takeover is managed by the desktop app".into(),
+            ));
         }
         let _initialization = self.inner.ca_initialization.lock().await;
         let manager = self.inner.ca.clone();
@@ -380,7 +382,9 @@ impl CursorHarness {
 
     pub async fn set_enabled(&self, enabled: bool) -> Result<CursorHarnessStatus> {
         if !self.inner.manage_cursor {
-            return Err(Error::Config("Cursor takeover is managed by the desktop app".into()));
+            return Err(Error::Config(
+                "Cursor takeover is managed by the desktop app".into(),
+            ));
         }
         if enabled {
             self.inner.store.set_cursor_takeover_enabled(true).await?;
@@ -418,7 +422,9 @@ impl CursorHarness {
     /// supported way to keep Agent Run/Bidi on the local HTTP/1.1 endpoint.
     pub async fn restart_cursor(&self) -> Result<()> {
         if !self.inner.manage_cursor {
-            return Err(Error::Config("Cursor takeover is managed by the desktop app".into()));
+            return Err(Error::Config(
+                "Cursor takeover is managed by the desktop app".into(),
+            ));
         }
         if !self.inner.store.cursor_takeover_enabled().await? {
             return Err(Error::Config("Cursor takeover is not enabled".into()));
@@ -642,15 +648,11 @@ impl CursorHarness {
             %version,
             "Cursor version changed while running; restarting with the local backend"
         );
-        if let Err(error) = process::stop_cursor().await {
-            return Err(error);
-        }
+        process::stop_cursor().await?;
         if let Err(error) = self.sync_model_cache().await {
             tracing::warn!(%error, "failed to sync Cursor model cache before version restart");
         }
-        if let Err(error) = process::launch_cursor_with_backend(&service_url).await {
-            return Err(error);
-        }
+        process::launch_cursor_with_backend(&service_url).await?;
         self.record_cursor_version().await;
         Ok(())
     }
@@ -828,8 +830,7 @@ mod tests {
     #[tokio::test]
     async fn standalone_harness_cannot_disable_takeover() {
         let (_directory, harness) = standalone_harness().await;
-        harness
-            .set_backend_addr("127.0.0.1:43210".parse().unwrap());
+        harness.set_backend_addr("127.0.0.1:43210".parse().unwrap());
 
         harness.auto_restore().await.unwrap();
         harness.cleanup_stale_settings().await.unwrap();
@@ -838,15 +839,17 @@ mod tests {
 
         let status = harness.status().await.unwrap();
         assert!(matches!(status.integration, IntegrationState::Disabled));
-        assert!(matches!(status.ca, CaState::Missing | CaState::Untrusted | CaState::Invalid | CaState::Ready));
+        assert!(matches!(
+            status.ca,
+            CaState::Missing | CaState::Untrusted | CaState::Invalid | CaState::Ready
+        ));
         assert_eq!(status.proxy_url, None);
     }
 
     #[tokio::test]
     async fn standalone_management_calls_are_rejected_without_state_changes() {
         let (_directory, harness) = standalone_harness().await;
-        harness
-            .set_backend_addr("127.0.0.1:43210".parse().unwrap());
+        harness.set_backend_addr("127.0.0.1:43210".parse().unwrap());
 
         assert!(harness.initialize_ca().await.is_err());
         assert!(harness.set_enabled(true).await.is_err());

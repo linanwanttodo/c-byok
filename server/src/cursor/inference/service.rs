@@ -184,11 +184,9 @@ impl InferenceService {
                 .as_deref()
                 .is_some_and(|id| !id.is_empty()),
         );
-        let candidates = auto_router::configured_model_ids(
-            self.registry.store(),
-            self.registry.plugins(),
-        )
-        .await?;
+        let candidates =
+            auto_router::configured_model_ids(self.registry.store(), self.registry.plugins())
+                .await?;
         let fallback = self.registry.store().default_model_id().await?;
         let routed = auto_router::resolve(
             model_id,
@@ -1467,7 +1465,11 @@ mod tests {
         provider: &RecordingProvider,
     ) -> String {
         let InferenceRoute::Local(run) = service
-            .begin(request_id, &run_inference_request("auto"), &HeaderMap::new())
+            .begin(
+                request_id,
+                &run_inference_request("auto"),
+                &HeaderMap::new(),
+            )
             .await
             .unwrap()
         else {

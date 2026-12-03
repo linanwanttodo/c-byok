@@ -12,9 +12,7 @@ use crate::{
     Result,
 };
 
-use super::{
-    ControlService, DiscoveredModels, ModelConnectivityResult, ModelDiscoveryInput,
-};
+use super::{ControlService, DiscoveredModels, ModelConnectivityResult, ModelDiscoveryInput};
 
 #[derive(Deserialize)]
 pub struct SaveModels {

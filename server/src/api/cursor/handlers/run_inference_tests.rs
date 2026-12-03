@@ -76,14 +76,21 @@ fn named_model_input(name: &str, sort_order: i64) -> ModelConfigInput {
 #[tokio::test]
 async fn bidi_auto_resolves_before_locality_check() {
     let (_directory, store) = temp_store().await;
-    let models = vec![
-        store.create_model(&named_model_input("Default", 1)).await.unwrap(),
-        store.create_model(&named_model_input("Fast", 2)).await.unwrap(),
+    let models = [
+        store
+            .create_model(&named_model_input("Default", 1))
+            .await
+            .unwrap(),
+        store
+            .create_model(&named_model_input("Fast", 2))
+            .await
+            .unwrap(),
     ];
     store
-        .set_auto_routing_settings(auto_settings(AutoRoutingMode::Smart, &[
-            (models[1].model_hash.as_str(), ModelTier::Fast),
-        ]))
+        .set_auto_routing_settings(auto_settings(
+            AutoRoutingMode::Smart,
+            &[(models[1].model_hash.as_str(), ModelTier::Fast)],
+        ))
         .await
         .unwrap();
     store
@@ -105,8 +112,16 @@ async fn bidi_auto_resolves_before_locality_check() {
         request.requested_model.as_ref().unwrap().model_id,
         models[1].model_hash
     );
-    assert!(crate::api::cursor::handlers::is_local_model(&store, &resolved).await.unwrap());
-    assert!(!crate::api::cursor::handlers::is_local_model(&store, "auto").await.unwrap());
+    assert!(
+        crate::api::cursor::handlers::is_local_model(&store, &resolved)
+            .await
+            .unwrap()
+    );
+    assert!(
+        !crate::api::cursor::handlers::is_local_model(&store, "auto")
+            .await
+            .unwrap()
+    );
 }
 
 #[tokio::test]
@@ -118,9 +133,11 @@ async fn malformed_custom_auto_does_not_fail_open_upstream() {
         .unwrap();
     store.set_default_model_id(None).await.unwrap();
     let message = auto_agent_message("auto");
-    assert!(crate::api::cursor::handlers::resolve_agent_intent(&store, None, &message)
-        .await
-        .is_err());
+    assert!(
+        crate::api::cursor::handlers::resolve_agent_intent(&store, None, &message)
+            .await
+            .is_err()
+    );
 }
 
 #[tokio::test]
@@ -1042,4 +1059,3 @@ fn model_input() -> ModelConfigInput {
         thinking_budget_tokens: None,
     }
 }
-

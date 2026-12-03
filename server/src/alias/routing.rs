@@ -36,9 +36,7 @@ fn classify_message(message: &str) -> FailureKind {
         .next()
         .unwrap_or_default()
         .split_whitespace()
-        .find(|token| {
-            token.len() == 3 && token.bytes().all(|byte| byte.is_ascii_digit())
-        })
+        .find(|token| token.len() == 3 && token.bytes().all(|byte| byte.is_ascii_digit()))
         .unwrap_or_default();
     match status {
         "429" => FailureKind::RateLimit,

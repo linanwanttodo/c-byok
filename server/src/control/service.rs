@@ -303,11 +303,8 @@ impl ControlService {
     }
 
     async fn available_model_ids(&self) -> Result<Vec<String>> {
-        crate::cursor::services::auto_router::configured_model_ids(
-            &self.store,
-            Some(&self.plugins),
-        )
-        .await
+        crate::cursor::services::auto_router::configured_model_ids(&self.store, Some(&self.plugins))
+            .await
     }
 
     pub async fn auto_routing_settings(&self) -> Result<AutoRoutingSettings> {

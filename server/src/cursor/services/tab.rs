@@ -7,9 +7,7 @@ use axum::{
     Router,
 };
 
-use crate::{
-    api::cursor::proxy, cursor::transport::TransportRegistry, store::TabMode, Result,
-};
+use crate::{api::cursor::proxy, cursor::transport::TransportRegistry, store::TabMode, Result};
 
 use super::tab_fim;
 

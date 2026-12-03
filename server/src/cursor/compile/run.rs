@@ -1131,7 +1131,6 @@ mod resume_tests {
                             }),
                             ..Default::default()
                         }),
-                        ..Default::default()
                     },
                 )),
                 ..Default::default()

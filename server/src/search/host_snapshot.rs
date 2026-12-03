@@ -344,9 +344,9 @@ mod tests {
         let encoded = BASE64.encode(content.as_bytes());
         format!(
             "{}\n{}\n{}\n",
-            serde_json::json!({"v":1,"ok":true,"files":1,"bytes":content.len()}).to_string(),
-            serde_json::json!({"p":relative,"b":encoded}).to_string(),
-            serde_json::json!({"v":1,"done":true,"files":1,"bytes":content.len()}).to_string(),
+            serde_json::json!({"v":1,"ok":true,"files":1,"bytes":content.len()}),
+            serde_json::json!({"p":relative,"b":encoded}),
+            serde_json::json!({"v":1,"done":true,"files":1,"bytes":content.len()}),
         )
     }
 
