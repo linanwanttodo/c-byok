@@ -15,6 +15,7 @@ use serde::Serialize;
 use crate::{Error, Result};
 
 const UPDATE_MODE_KEY: &str = "update.mode";
+#[cfg(target_os = "linux")]
 const LINUX_PACKAGE: &str = "cursor";
 
 #[derive(Debug, Clone, Serialize)]
