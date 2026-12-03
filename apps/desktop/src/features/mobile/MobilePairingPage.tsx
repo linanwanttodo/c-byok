@@ -65,9 +65,9 @@ export function MobilePairingPage() {
         <div className={styles.details}>
           <Steps items={[
             t("手机与电脑连接同一网络（如手机开热点、电脑连热点）"),
-            t("打开手机上的 Grok Build App，进入连接设置"),
-            t("扫描左侧二维码，或手动输入下方的主机地址与配对码"),
-            t("连接成功后即可在手机上使用你的 BYOK 模型对话"),
+            t("打开手机上的 Grok Build App，点「扫码连接」"),
+            t("扫描左侧二维码，只需一次；之后手机会记住这台电脑并自动连接"),
+            t("也可手动输入下方的主机地址与配对码"),
           ]} />
           {info && <div className={styles.manual}>
             <div className={styles.field}><span className={styles.label}>{t("主机地址")}</span><code>{info.ip}:{info.port}</code></div>
@@ -79,6 +79,7 @@ export function MobilePairingPage() {
     <TitledCard title={t("说明")} action={<button type="button" className={styles.regenerate} onClick={() => void regenerate()}>{t("重新生成配对码")}</button>}>
       <Steps items={[
         t("配对码与电脑一一对应，仅在局域网内有效，不会上传到任何服务器"),
+        t("手机保存配对凭证后无需再次扫码，打开 App 即自动连接"),
         t("如需断开已配对的手机，点击「重新生成配对码」后旧配对码立即失效"),
       ]} />
     </TitledCard>

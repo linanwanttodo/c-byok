@@ -191,6 +191,8 @@ impl ProviderRouter {
         let stream_idle_timeout = self.stream_idle_timeout;
         Box::pin(try_stream! {
             let selected = invocation.request.model.model_id.clone();
+            let redact_enabled = store.redact_enabled().await?;
+            let mut redactor: Option<crate::redact::Redactor> = None;
             // 两条分支只负责装配 Recorder 与 Provider 流;
             // 事件消费(空闲超时看门狗、记录、错误规范化)对两者完全一致。
             let (recorder, _cancel_on_drop, mut stream): (CallRecorder, CancelOnDrop, ProviderStream) =
@@ -209,6 +211,9 @@ impl ProviderRouter {
                         registry: plugins.clone(),
                         recorder: recorder.clone(),
                     })));
+                    if redact_enabled {
+                        redactor = Some(crate::redact::redact_request(&mut routed.request));
+                    }
                     (recorder, guard, provider.stream(routed, cancellation.clone()))
                 } else {
                     let mut routed = invocation.clone();
@@ -242,6 +247,9 @@ impl ProviderRouter {
                     };
                     let client = clients.provider_client(request_timeout).await?;
                     let provider = build_observed(&config, recorder.clone(), client)?;
+                    if redact_enabled {
+                        redactor = Some(crate::redact::redact_request(&mut routed.request));
+                    }
                     (recorder, guard, provider.stream(routed, cancellation.clone()))
                 };
 
@@ -305,7 +313,14 @@ impl ProviderRouter {
                         if let Some(usage) = synthetic_usage {
                             yield super::ModelEvent::Usage(usage);
                         }
-                        yield event;
+                        match redactor.as_mut() {
+                            Some(redactor) => {
+                                for restored in redactor.restore_event(event) {
+                                    yield restored;
+                                }
+                            }
+                            None => yield event,
+                        }
                     }
                     Err(error) => {
                         let error = normalize_provider_stream_error(error, request_timeout);

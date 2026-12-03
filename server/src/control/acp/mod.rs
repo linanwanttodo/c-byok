@@ -17,6 +17,10 @@ use tokio::sync::{broadcast, mpsc, oneshot, Mutex};
 
 use crate::{Error, Result};
 
+pub mod api;
+mod catalog;
+mod detect;
+
 static AGENT: OnceLock<mpsc::Sender<AgentCommand>> = OnceLock::new();
 static EVENTS: OnceLock<broadcast::Sender<String>> = OnceLock::new();
 
@@ -32,6 +36,9 @@ enum AgentCommand {
     },
     Stop {
         reply: oneshot::Sender<()>,
+    },
+    Status {
+        reply: oneshot::Sender<Value>,
     },
 }
 
@@ -97,10 +104,23 @@ pub async fn stop() -> Result<()> {
         .map_err(|_| Error::Config("ACP 宿主响应丢失".into()))
 }
 
+/// 当前 Agent 子进程状态：`{ running, command }`。
+pub async fn status() -> Result<Value> {
+    let (reply_tx, reply_rx) = oneshot::channel();
+    agent_channel()
+        .send(AgentCommand::Status { reply: reply_tx })
+        .await
+        .map_err(|_| Error::Config("ACP 宿主不可用".into()))?;
+    reply_rx
+        .await
+        .map_err(|_| Error::Config("ACP 宿主响应丢失".into()))
+}
+
 type PendingMap = Arc<Mutex<HashMap<i64, oneshot::Sender<Result<Value>>>>>;
 
 async fn run_agent(mut rx: mpsc::Receiver<AgentCommand>) {
     let pending: PendingMap = Arc::new(Mutex::new(HashMap::new()));
+    let running: Arc<Mutex<Option<String>>> = Arc::new(Mutex::new(None));
     let mut child: Option<Child> = None;
     let mut writer: Option<ChildStdin> = None;
     let mut next_id = 0;
@@ -108,7 +128,11 @@ async fn run_agent(mut rx: mpsc::Receiver<AgentCommand>) {
         match command {
             AgentCommand::Start { command, reply } => {
                 if writer.is_some() {
-                    let _ = reply.send(Ok(json!({ "status": "already-running" })));
+                    let current = running.lock().await.clone();
+                    let _ = reply.send(Ok(json!({
+                        "status": "already-running",
+                        "command": current,
+                    })));
                     continue;
                 }
                 match spawn_agent(&command) {
@@ -116,6 +140,7 @@ async fn run_agent(mut rx: mpsc::Receiver<AgentCommand>) {
                         spawn_reader(
                             new_child.stdout.take().expect("ACP Agent stdout piped"),
                             pending.clone(),
+                            running.clone(),
                         );
                         // initialize 握手：调用方 oneshot 直接注册为 pending，
                         // reader 收到响应后即回给调用方。
@@ -147,6 +172,7 @@ async fn run_agent(mut rx: mpsc::Receiver<AgentCommand>) {
                         pending.lock().await.insert(id, reply);
                         child = Some(new_child);
                         writer = Some(new_writer);
+                        *running.lock().await = Some(command);
                     }
                     Err(error) => {
                         let _ = reply.send(Err(error));
@@ -199,7 +225,15 @@ async fn run_agent(mut rx: mpsc::Receiver<AgentCommand>) {
                 }
                 child = None;
                 writer = None;
+                *running.lock().await = None;
                 let _ = reply.send(());
+            }
+            AgentCommand::Status { reply } => {
+                let current = running.lock().await.clone();
+                let _ = reply.send(json!({
+                    "running": current.is_some(),
+                    "command": current,
+                }));
             }
         }
     }
@@ -221,7 +255,11 @@ fn spawn_agent(command: &str) -> Result<(Child, ChildStdin)> {
     Ok((child, stdin))
 }
 
-fn spawn_reader(stdout: tokio::process::ChildStdout, pending: PendingMap) {
+fn spawn_reader(
+    stdout: tokio::process::ChildStdout,
+    pending: PendingMap,
+    running: Arc<Mutex<Option<String>>>,
+) {
     tokio::spawn(async move {
         let events = event_channel();
         let mut reader = BufReader::new(stdout);
@@ -254,6 +292,7 @@ fn spawn_reader(stdout: tokio::process::ChildStdout, pending: PendingMap) {
             }
         }
         // 子进程结束：如实关闭所有等待中的请求。
+        *running.lock().await = None;
         for (_, pending) in pending.lock().await.drain() {
             let _ = pending.send(Err(Error::Protocol(
                 "ACP Agent 进程已退出，会话中断".into(),

@@ -12,6 +12,7 @@ pub mod model;
 pub mod network;
 pub mod plugin;
 pub mod provider;
+pub mod redact;
 pub mod run;
 pub mod search;
 pub mod store;

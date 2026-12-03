@@ -420,6 +420,34 @@ export interface AliasInput {
   targets: string[];
 }
 
+export interface AcpAgent {
+  id: string;
+  label: string;
+  command: string;
+  args: string[];
+  env: Record<string, string>;
+  source: string;
+  available: boolean;
+}
+
+export interface AcpAgents {
+  agents: AcpAgent[];
+  selected_id: string | null;
+  command: string | null;
+}
+
+export interface AcpStatus {
+  running: boolean;
+  command: string | null;
+  configured: string | null;
+}
+
+export interface RedactState {
+  enabled: boolean;
+  total: number;
+  by_kind: Record<string, number>;
+}
+
 export type AutoModelTier = "fast" | "balanced" | "reasoning";
 
 export interface AutoModelTierTag {
@@ -670,6 +698,13 @@ export const api = {
   updateAlias: (id: string, input: AliasInput) => request<Alias>(`/aliases/${encodeURIComponent(id)}`, { method: "PUT", body: JSON.stringify(input) }),
   deleteAlias: (id: string) => request<void>(`/aliases/${encodeURIComponent(id)}`, { method: "DELETE" }),
   reorderAliasTargets: (id: string, targets: string[]) => request<Alias>(`/aliases/${encodeURIComponent(id)}/targets`, { method: "PUT", body: JSON.stringify({ targets }) }),
+  acpAgents: () => request<AcpAgents>("/acp/agents"),
+  selectAcpAgent: (id: string) => request<AcpAgents>("/acp/selection", { method: "PUT", body: JSON.stringify({ id }) }),
+  startAcp: () => request<{ command: string; initialize: unknown }>("/acp/start", { method: "POST" }),
+  stopAcp: () => request<{ running: boolean }>("/acp/stop", { method: "POST" }),
+  acpStatus: () => request<AcpStatus>("/acp/status"),
+  redactSettings: () => request<RedactState>("/redact"),
+  setRedactEnabled: (enabled: boolean) => request<RedactState>("/redact", { method: "PUT", body: JSON.stringify({ enabled }) }),
   autoRoutingSettings: () => request<AutoRoutingSettings>("/models/auto-routing"),
   setAutoRoutingSettings: (settings: AutoRoutingSettings) => request<AutoRoutingSettings>("/models/auto-routing", { method: "PUT", body: JSON.stringify(settings) }),
   defaultModel: () => request<string | null>("/models/default"),

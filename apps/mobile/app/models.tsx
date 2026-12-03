@@ -1,8 +1,10 @@
-// 模型列表：从桌面网关拉取 BYOK 模型并展示。
-import { useEffect, useState } from "react";
+// 模型列表：展示 BYOK 模型；进入时若连接已断开则用记忆的配对自动重连。
+import { useCallback, useEffect, useState } from "react";
 import { FlatList, Pressable, StyleSheet, Text, View } from "react-native";
 import { router } from "expo-router";
-import { connected, disconnect, request } from "../lib/gateway";
+import { connect, connected, disconnect, request } from "../lib/gateway";
+import { buildPairingUrl, clearPairing, loadPairing } from "../lib/pairing";
+import { useT } from "../lib/i18n";
 
 interface ModelInfo {
   model_hash: string;
@@ -12,37 +14,53 @@ interface ModelInfo {
 }
 
 export default function ModelsScreen() {
+  const t = useT();
   const [models, setModels] = useState<ModelInfo[]>([]);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (!connected()) {
-      router.replace("/");
-      return;
-    }
-    request("models", (data, failure) => {
-      if (failure) {
-        setError(failure);
-        return;
-      }
+  const load = useCallback(async () => {
+    try {
+      const data = await request("models");
       setModels(Array.isArray(data) ? (data as ModelInfo[]) : []);
-    });
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause));
+    }
   }, []);
+
+  useEffect(() => {
+    void (async () => {
+      if (!connected()) {
+        const saved = await loadPairing();
+        if (!saved) {
+          router.replace("/");
+          return;
+        }
+        try {
+          await connect(buildPairingUrl(saved));
+        } catch (cause) {
+          setError(cause instanceof Error ? cause.message : String(cause));
+          return;
+        }
+      }
+      await load();
+    })();
+  }, [load]);
+
+  const unpair = async () => {
+    await clearPairing();
+    disconnect();
+    router.replace("/");
+  };
 
   return (
     <View style={styles.root}>
       <View style={styles.header}>
-        <Text style={styles.title}>模型</Text>
-        <Pressable
-          onPress={() => {
-            disconnect();
-            router.replace("/");
-          }}
-        >
-          <Text style={styles.disconnect}>断开</Text>
+        <Text style={styles.title}>{t("模型")}</Text>
+        <Pressable onPress={() => void unpair()}>
+          <Text style={styles.disconnect}>{t("解除配对")}</Text>
         </Pressable>
       </View>
-      {error && <Text style={styles.error}>{error}</Text>}
+      {error && <Text style={styles.error}>{t(error)}</Text>}
       <FlatList
         data={models}
         keyExtractor={(item) => item.model_hash}
@@ -52,7 +70,7 @@ export default function ModelsScreen() {
             <Text style={styles.type}>{item.type ?? "openai"}</Text>
           </View>
         )}
-        ListEmptyComponent={!error ? <Text style={styles.empty}>暂无模型</Text> : null}
+        ListEmptyComponent={!error ? <Text style={styles.empty}>{t("暂无模型")}</Text> : null}
       />
     </View>
   );

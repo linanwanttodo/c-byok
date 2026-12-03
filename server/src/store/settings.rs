@@ -21,6 +21,7 @@ pub(crate) const DEFAULT_MODEL_KEY: &str = "default_model";
 const CURSOR_VERSION_KEY: &str = "cursor_version";
 const MOBILE_PAIRING_TOKEN_KEY: &str = "mobile_pairing_token";
 const ACP_AGENT_COMMAND_KEY: &str = "acp_agent_command";
+const REDACT_ENABLED_KEY: &str = "redact_enabled";
 const AUTO_ROUTING_KEY: &str = "auto_routing";
 
 /// Embedded default system prompts for commit message generation.
@@ -503,6 +504,31 @@ impl Store {
         let _write = self.writes.lock().await;
         sqlx::query("INSERT INTO service_settings(setting_key, value_json, updated_at_ms) VALUES (?, ?, ?) ON CONFLICT(setting_key) DO UPDATE SET value_json = excluded.value_json, updated_at_ms = excluded.updated_at_ms")
             .bind(ACP_AGENT_COMMAND_KEY)
+            .bind(value_json)
+            .bind(now_ms())
+            .execute(&self.pool)
+            .await?;
+        Ok(())
+    }
+
+    /// 是否对发往模型厂商的请求做脱敏；默认开启。
+    pub async fn redact_enabled(&self) -> Result<bool> {
+        let value = sqlx::query_scalar::<_, String>(
+            "SELECT value_json FROM service_settings WHERE setting_key = ?",
+        )
+        .bind(REDACT_ENABLED_KEY)
+        .fetch_optional(&self.pool)
+        .await?;
+        Ok(value
+            .and_then(|value| serde_json::from_str::<bool>(&value).ok())
+            .unwrap_or(true))
+    }
+
+    pub async fn set_redact_enabled(&self, enabled: bool) -> Result<()> {
+        let value_json = serde_json::to_string(&enabled)?;
+        let _write = self.writes.lock().await;
+        sqlx::query("INSERT INTO service_settings(setting_key, value_json, updated_at_ms) VALUES (?, ?, ?) ON CONFLICT(setting_key) DO UPDATE SET value_json = excluded.value_json, updated_at_ms = excluded.updated_at_ms")
+            .bind(REDACT_ENABLED_KEY)
             .bind(value_json)
             .bind(now_ms())
             .execute(&self.pool)

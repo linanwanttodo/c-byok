@@ -19,7 +19,7 @@ type MenuItem =
   | { kind: "page"; path: string; label: string; icon: IconifyIcon | string }
   | { kind: "group"; label: string };
 
-const keptAlivePages = ["/", "/calls", "/settings", "/aliases", "/harness/cursor", "/plugins", "/tab", "/tutorial", "/diagnostics", "/mobile"];
+const keptAlivePages = ["/", "/calls", "/settings", "/aliases", "/harness/cursor", "/acp", "/redact", "/plugins", "/tab", "/tutorial", "/diagnostics", "/mobile"];
 
 export function AppLayout() {
   const { busy, cursorHarness } = useAppStore();
@@ -31,8 +31,10 @@ export function AppLayout() {
     { kind: "page", path: "/", label: t("数据概览"), icon: flatColorAreaChartIcon },
     { kind: "page", path: "/calls", label: t("调用详细"), icon: flatColorSalesPerformanceIcon },
     { kind: "group", label: t("模型配置") },
-    { kind: "page", path: "/aliases", label: t("模型别名"), icon: flatColorOrganizationIcon },
+    { kind: "page", path: "/aliases", label: t("路由组"), icon: flatColorOrganizationIcon },
     { kind: "page", path: "/harness/cursor", label: "Agent", icon: cursorIconUrl },
+    { kind: "page", path: "/acp", label: "ACP", icon: flatColorCrystalOscillatorIcon },
+    { kind: "page", path: "/redact", label: t("脱敏"), icon: flatColorDataConfigurationIcon },
     { kind: "group", label: t("设置") },
     { kind: "page", path: "/tab", label: t("TAB 补全"), icon: flatColorDataConfigurationIcon },
     { kind: "page", path: "/tutorial", label: t("使用教程"), icon: flatColorAboutIcon },

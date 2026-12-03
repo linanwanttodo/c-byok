@@ -9,6 +9,7 @@ mod mobile;
 mod models;
 mod overview;
 mod plugins;
+mod redact;
 mod service;
 mod settings;
 
@@ -157,6 +158,18 @@ pub fn api_router(service: ControlService) -> Router {
         .route(
             "/__byok-api__/api/mobile/pairing-info",
             post(mobile::api_regenerate_pairing),
+        )
+        .route("/__byok-api__/api/acp/agents", get(acp::api::list_agents))
+        .route(
+            "/__byok-api__/api/acp/selection",
+            put(acp::api::select_agent),
+        )
+        .route("/__byok-api__/api/acp/start", post(acp::api::start))
+        .route("/__byok-api__/api/acp/stop", post(acp::api::stop))
+        .route("/__byok-api__/api/acp/status", get(acp::api::status))
+        .route(
+            "/__byok-api__/api/redact",
+            get(redact::get).put(redact::update),
         )
         .route("/__byok-api__/api/plugins", get(plugins::list))
         .route(

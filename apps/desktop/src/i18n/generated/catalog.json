@@ -539,7 +539,7 @@
         },
         {
           "file": "shell/AppLayout.tsx",
-          "line": 41,
+          "line": 43,
           "column": 50
         }
       ]
@@ -665,11 +665,28 @@
         }
       ]
     },
+    "1182c5454f113db5": {
+      "source": "未选择",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/acp/AcpPage.tsx",
+          "line": 118,
+          "column": 40
+        }
+      ]
+    },
     "12129b289261ad0f": {
       "source": "未找到",
       "kind": "text",
       "placeholders": [],
       "refs": [
+        {
+          "file": "features/acp/AcpPage.tsx",
+          "line": 82,
+          "column": 25
+        },
         {
           "file": "features/plugins/PluginVersionKeeperPanel.tsx",
           "line": 32,
@@ -698,6 +715,23 @@
           "file": "features/home/metrics/HomeMetrics.tsx",
           "line": 153,
           "column": 40
+        }
+      ]
+    },
+    "12796604d0b1561c": {
+      "source": "BYOK 脱敏",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/redact/RedactPage.tsx",
+          "line": 79,
+          "column": 44
+        },
+        {
+          "file": "features/redact/RedactPage.tsx",
+          "line": 82,
+          "column": 44
         }
       ]
     },
@@ -1466,6 +1500,30 @@
         }
       ]
     },
+    "2a472f25ecd3922b": {
+      "source": "本次运行累计",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/redact/RedactPage.tsx",
+          "line": 92,
+          "column": 48
+        }
+      ]
+    },
+    "2b0632485344db6d": {
+      "source": "扫描左侧二维码，只需一次；之后手机会记住这台电脑并自动连接",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/mobile/MobilePairingPage.tsx",
+          "line": 69,
+          "column": 13
+        }
+      ]
+    },
     "2caeaec539e78898": {
       "source": "思考预算 Token",
       "kind": "text",
@@ -1591,6 +1649,18 @@
         }
       ]
     },
+    "2e84500343ba0029": {
+      "source": "打开手机上的 Grok Build App，点「扫码连接」",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/mobile/MobilePairingPage.tsx",
+          "line": 68,
+          "column": 13
+        }
+      ]
+    },
     "2eb2bf7c6597ab9a": {
       "source": "详细记录",
       "kind": "text",
@@ -1684,18 +1754,6 @@
           "file": "features/models/CursorSettingsPage.tsx",
           "line": 363,
           "column": 15
-        }
-      ]
-    },
-    "2f9bd68a1a161129": {
-      "source": "模型别名",
-      "kind": "text",
-      "placeholders": [],
-      "refs": [
-        {
-          "file": "shell/AppLayout.tsx",
-          "line": 34,
-          "column": 46
         }
       ]
     },
@@ -2172,6 +2230,18 @@
         }
       ]
     },
+    "3f4ebc4aad9793b6": {
+      "source": "已选择",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/acp/AcpPage.tsx",
+          "line": 79,
+          "column": 23
+        }
+      ]
+    },
     "3f695a3dc345bfb6": {
       "source": "DeepSeek 使用 deepseek-flash；其他服务填写其 completions 模型名。",
       "kind": "text",
@@ -2307,18 +2377,6 @@
         }
       ]
     },
-    "422965adec057354": {
-      "source": "打开手机上的 Grok Build App，进入连接设置",
-      "kind": "text",
-      "placeholders": [],
-      "refs": [
-        {
-          "file": "features/mobile/MobilePairingPage.tsx",
-          "line": 68,
-          "column": 13
-        }
-      ]
-    },
     "4262c45dc797bb0c": {
       "source": "说明",
       "kind": "text",
@@ -2389,7 +2447,7 @@
         },
         {
           "file": "shell/AppLayout.tsx",
-          "line": 66,
+          "line": 68,
           "column": 24
         }
       ]
@@ -2403,6 +2461,18 @@
           "file": "features/models/RemoteSshHelp.tsx",
           "line": 36,
           "column": 38
+        }
+      ]
+    },
+    "4376f941730baa2f": {
+      "source": "也可手动输入下方的主机地址与配对码",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/mobile/MobilePairingPage.tsx",
+          "line": 70,
+          "column": 13
         }
       ]
     },
@@ -2837,6 +2907,18 @@
         }
       ]
     },
+    "4ef6221d6213436e": {
+      "source": "已启动",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/acp/AcpPage.tsx",
+          "line": 114,
+          "column": 28
+        }
+      ]
+    },
     "4fca21653cc118eb": {
       "source": "成员模型（按优先级排序）",
       "kind": "text",
@@ -2954,12 +3036,12 @@
       "refs": [
         {
           "file": "features/mobile/MobilePairingPage.tsx",
-          "line": 87,
+          "line": 88,
           "column": 30
         },
         {
           "file": "shell/AppLayout.tsx",
-          "line": 39,
+          "line": 41,
           "column": 45
         }
       ]
@@ -3029,6 +3111,18 @@
         }
       ]
     },
+    "55aa8b420aa77be6": {
+      "source": "路由组",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "shell/AppLayout.tsx",
+          "line": 34,
+          "column": 46
+        }
+      ]
+    },
     "55eab4d9d2dbd218": {
       "source": "Cursor 的 Agent 循环在云端执行，本地安装的只是界面。保持当前版本不会影响 Agent 能力，还能避免客户端更新后本地后端失效。",
       "kind": "text",
@@ -3038,6 +3132,18 @@
           "file": "features/plugins/PluginVersionKeeperPanel.tsx",
           "line": 35,
           "column": 8
+        }
+      ]
+    },
+    "56410fc65314dfb5": {
+      "source": "启动",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/acp/AcpPage.tsx",
+          "line": 104,
+          "column": 16
         }
       ]
     },
@@ -3605,7 +3711,7 @@
       "refs": [
         {
           "file": "shared/api.ts",
-          "line": 631,
+          "line": 659,
           "column": 43
         }
       ]
@@ -3744,6 +3850,18 @@
         }
       ]
     },
+    "6744b4c6a9aa0038": {
+      "source": "已关闭",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/redact/RedactPage.tsx",
+          "line": 62,
+          "column": 50
+        }
+      ]
+    },
     "67b1c1bd8ac59f1b": {
       "source": "可生成新密钥，也可粘贴已有密钥。保存后生效。",
       "kind": "text",
@@ -3792,7 +3910,7 @@
       "refs": [
         {
           "file": "shell/AppLayout.tsx",
-          "line": 42,
+          "line": 44,
           "column": 47
         }
       ]
@@ -3911,7 +4029,7 @@
         },
         {
           "file": "shell/AppLayout.tsx",
-          "line": 68,
+          "line": 70,
           "column": 64
         }
       ]
@@ -4111,7 +4229,7 @@
         },
         {
           "file": "shell/AppLayout.tsx",
-          "line": 37,
+          "line": 39,
           "column": 42
         }
       ]
@@ -4183,7 +4301,7 @@
       "refs": [
         {
           "file": "shared/api.ts",
-          "line": 626,
+          "line": 654,
           "column": 43
         }
       ]
@@ -4298,7 +4416,7 @@
       "refs": [
         {
           "file": "App.tsx",
-          "line": 72,
+          "line": 76,
           "column": 21
         }
       ]
@@ -4351,6 +4469,18 @@
         }
       ]
     },
+    "7fa2908417d2ec77": {
+      "source": "模型厂商",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/redact/RedactPage.tsx",
+          "line": 84,
+          "column": 44
+        }
+      ]
+    },
     "802b0faf0ceb513e": {
       "source": "{label} 剩余 {percent}%",
       "kind": "template",
@@ -4385,7 +4515,7 @@
       "refs": [
         {
           "file": "shared/api.ts",
-          "line": 557,
+          "line": 585,
           "column": 21
         }
       ]
@@ -4399,6 +4529,18 @@
           "file": "features/settings/AutoReviewSettingsCard.tsx",
           "line": 178,
           "column": 22
+        }
+      ]
+    },
+    "8191bb0154ca2416": {
+      "source": "未找到 ACP Agent。安装任意一个支持 ACP 的 CLI（如 OpenCode、Cline），或在 JetBrains / Zed 中配置 agent_servers 后重新检测。",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/acp/AcpPage.tsx",
+          "line": 89,
+          "column": 16
         }
       ]
     },
@@ -4560,7 +4702,7 @@
         },
         {
           "file": "shell/AppLayout.tsx",
-          "line": 68,
+          "line": 70,
           "column": 51
         }
       ]
@@ -4652,6 +4794,18 @@
         }
       ]
     },
+    "8805bccb9aeafa9d": {
+      "source": "原值：手机号 / 密钥 / 密码",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/redact/RedactPage.tsx",
+          "line": 78,
+          "column": 28
+        }
+      ]
+    },
     "8911e4f1407d58cb": {
       "source": "正在下载插件运行时",
       "kind": "text",
@@ -4673,6 +4827,18 @@
           "file": "features/models/CursorModelEditor.tsx",
           "line": 163,
           "column": 115
+        }
+      ]
+    },
+    "8a4ef3e48e4e8a5a": {
+      "source": "已开启",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/redact/RedactPage.tsx",
+          "line": 62,
+          "column": 39
         }
       ]
     },
@@ -4710,15 +4876,15 @@
         }
       ]
     },
-    "8ba3b158ed900e4e": {
-      "source": "连接成功后即可在手机上使用你的 BYOK 模型对话",
+    "8b76184a7d6ee9fd": {
+      "source": "启动命令",
       "kind": "text",
       "placeholders": [],
       "refs": [
         {
-          "file": "features/mobile/MobilePairingPage.tsx",
-          "line": 70,
-          "column": 13
+          "file": "features/acp/AcpPage.tsx",
+          "line": 117,
+          "column": 43
         }
       ]
     },
@@ -5060,6 +5226,18 @@
         }
       ]
     },
+    "96a7da1b501dfea9": {
+      "source": "还没有脱敏记录。发起一次包含手机号或密钥的对话即可看到统计。",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/redact/RedactPage.tsx",
+          "line": 104,
+          "column": 39
+        }
+      ]
+    },
     "9845c165151daee3": {
       "source": "已使用",
       "kind": "text",
@@ -5390,6 +5568,18 @@
           "file": "shared/ui/FormControls.tsx",
           "line": 15,
           "column": 81
+        }
+      ]
+    },
+    "a13550662feade03": {
+      "source": "重新检测",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/acp/AcpPage.tsx",
+          "line": 53,
+          "column": 68
         }
       ]
     },
@@ -5835,7 +6025,7 @@
       "refs": [
         {
           "file": "shared/api.ts",
-          "line": 604,
+          "line": 632,
           "column": 43
         }
       ]
@@ -5883,8 +6073,20 @@
       "refs": [
         {
           "file": "features/mobile/MobilePairingPage.tsx",
-          "line": 82,
+          "line": 83,
           "column": 9
+        }
+      ]
+    },
+    "ad6a2f1192c52903": {
+      "source": "ACP Agent 启动后，手机端通过「移动端」网关遥控对话；桌面端只负责拉起进程和转发协议。",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/acp/AcpPage.tsx",
+          "line": 121,
+          "column": 12
         }
       ]
     },
@@ -5996,12 +6198,12 @@
         },
         {
           "file": "shell/AppLayout.tsx",
-          "line": 80,
+          "line": 82,
           "column": 104
         },
         {
           "file": "shell/AppLayout.tsx",
-          "line": 80,
+          "line": 82,
           "column": 165
         }
       ]
@@ -6439,6 +6641,18 @@
         }
       ]
     },
+    "bae258c98955183d": {
+      "source": "本机 ACP Agent",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/acp/AcpPage.tsx",
+          "line": 56,
+          "column": 26
+        }
+      ]
+    },
     "baff6c144180b185": {
       "source": "连通性测试完成：成功 {successful}，失败 {failed}",
       "kind": "template",
@@ -6495,6 +6709,18 @@
           "file": "features/settings/SettingsPage.tsx",
           "line": 300,
           "column": 40
+        }
+      ]
+    },
+    "bda2a48562f5edad": {
+      "source": "开启后，发往模型厂商的手机号、密钥、密码等会替换为占位符；模型回复中的占位符再还原为原值，Agent 看到的内容保持不变。",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/redact/RedactPage.tsx",
+          "line": 64,
+          "column": 16
         }
       ]
     },
@@ -6574,6 +6800,18 @@
           "file": "features/plugins/PluginManagementPage.tsx",
           "line": 360,
           "column": 45
+        }
+      ]
+    },
+    "c11330b85234f9c0": {
+      "source": "选择",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/acp/AcpPage.tsx",
+          "line": 81,
+          "column": 25
         }
       ]
     },
@@ -6889,6 +7127,18 @@
         }
       ]
     },
+    "ca4d973c0b006b75": {
+      "source": "停止",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/acp/AcpPage.tsx",
+          "line": 107,
+          "column": 16
+        }
+      ]
+    },
     "caf9b4c94097a333": {
       "source": "选择插件目录",
       "kind": "text",
@@ -6956,6 +7206,23 @@
           "file": "features/settings/SettingsPage.tsx",
           "line": 151,
           "column": 25
+        }
+      ]
+    },
+    "ce1e242f40586624": {
+      "source": "出站脱敏",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/redact/RedactPage.tsx",
+          "line": 59,
+          "column": 26
+        },
+        {
+          "file": "features/redact/RedactPage.tsx",
+          "line": 69,
+          "column": 20
         }
       ]
     },
@@ -7181,6 +7448,18 @@
         }
       ]
     },
+    "d3e23c5ecc5006bc": {
+      "source": "手机保存配对凭证后无需再次扫码，打开 App 即自动连接",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/mobile/MobilePairingPage.tsx",
+          "line": 82,
+          "column": 9
+        }
+      ]
+    },
     "d40821898f2f36ef": {
       "source": "完全退出程序后删除该目录即可清空全部数据；删除可执行文件即完成卸载。",
       "kind": "text",
@@ -7313,6 +7592,23 @@
         }
       ]
     },
+    "d79753365f454c1e": {
+      "source": "脱敏",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/redact/RedactPage.tsx",
+          "line": 112,
+          "column": 14
+        },
+        {
+          "file": "shell/AppLayout.tsx",
+          "line": 37,
+          "column": 45
+        }
+      ]
+    },
     "d7bf9279da4e5925": {
       "source": "调用时设置请求头 X-Api-Key，值为上方密钥。",
       "kind": "text",
@@ -7370,7 +7666,7 @@
       "refs": [
         {
           "file": "shell/AppLayout.tsx",
-          "line": 47,
+          "line": 49,
           "column": 54
         }
       ]
@@ -7616,7 +7912,7 @@
         },
         {
           "file": "shell/AppLayout.tsx",
-          "line": 36,
+          "line": 38,
           "column": 29
         }
       ]
@@ -7851,6 +8147,18 @@
         }
       ]
     },
+    "e46b0272bd641090": {
+      "source": "运行状态",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/acp/AcpPage.tsx",
+          "line": 96,
+          "column": 16
+        }
+      ]
+    },
     "e4760c6a1df24f17": {
       "source": "完整请求 URL",
       "kind": "text",
@@ -7928,15 +8236,15 @@
         }
       ]
     },
-    "e6f1131cc3732e17": {
-      "source": "扫描左侧二维码，或手动输入下方的主机地址与配对码",
+    "e6fc5eb8c3b83c01": {
+      "source": "未启动",
       "kind": "text",
       "placeholders": [],
       "refs": [
         {
-          "file": "features/mobile/MobilePairingPage.tsx",
-          "line": 69,
-          "column": 13
+          "file": "features/acp/AcpPage.tsx",
+          "line": 114,
+          "column": 39
         }
       ]
     },
@@ -8406,7 +8714,7 @@
         },
         {
           "file": "shell/AppLayout.tsx",
-          "line": 40,
+          "line": 42,
           "column": 46
         }
       ]
@@ -8492,6 +8800,18 @@
           "file": "features/settings/AppLifecycleSettingsCard.tsx",
           "line": 26,
           "column": 35
+        }
+      ]
+    },
+    "f8def1918dd4e7ee": {
+      "source": "脱敏次数",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/redact/RedactPage.tsx",
+          "line": 89,
+          "column": 26
         }
       ]
     },
@@ -8815,7 +9135,7 @@
         },
         {
           "file": "shell/AppLayout.tsx",
-          "line": 38,
+          "line": 40,
           "column": 47
         }
       ]
