@@ -31,6 +31,7 @@ export default function TerminalScreen() {
   const [line, setLine] = useState("");
   const [status, setStatus] = useState<"open" | "exited" | "error">("open");
   const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const handle = useRef<TerminalHandle | null>(null);
   const scroll = useRef<ScrollView | null>(null);
 
@@ -68,7 +69,7 @@ export default function TerminalScreen() {
       handle.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [append]);
+  }, [append, attempt]);
 
   useEffect(() => {
     handle.current?.resize(cols, 40);
@@ -102,7 +103,21 @@ export default function TerminalScreen() {
         ) : (
           <Text style={styles.output} selectable>{screen}</Text>
         )}
-        {status === "exited" && <Text style={styles.exited}>{t("终端已结束")}</Text>}
+        {status === "exited" && (
+          <View style={styles.exitedRow}>
+            <Text style={styles.exited}>{t("终端已结束")}</Text>
+            <Pressable
+              onPress={() => {
+                setScreen("");
+                setError(null);
+                setStatus("open");
+                setAttempt((value) => value + 1);
+              }}
+            >
+              <Text style={styles.relink}>{t("重新连接")}</Text>
+            </Pressable>
+          </View>
+        )}
         {error && <Text style={styles.error}>{t(error)}</Text>}
       </ScrollView>
 
@@ -158,6 +173,8 @@ const styles = StyleSheet.create({
   loading: { paddingTop: 40, alignItems: "center" },
   output: { color: "#d8d8d8", fontFamily: "monospace", fontSize: 12, lineHeight: 16 },
   exited: { color: "#888", fontSize: 12, marginTop: 8 },
+  exitedRow: { flexDirection: "row", alignItems: "center", gap: 12, marginTop: 8 },
+  relink: { color: "#2f6fed", fontSize: 12 },
   error: { color: "#ff6b6b", fontSize: 12, marginTop: 8 },
   keys: { maxHeight: 44, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: "#222" },
   key: { paddingHorizontal: 12, paddingVertical: 10 },
