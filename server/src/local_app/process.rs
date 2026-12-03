@@ -96,7 +96,9 @@ pub async fn remove_launcher_override() -> Result<()> {
     launcher_override_remove_platform().await
 }
 
+#[cfg(target_os = "linux")]
 const LAUNCHER_MARKER: &str = "X-Grok-Build-Byok=true";
+#[cfg(target_os = "linux")]
 const LAUNCHER_FILES: [&str; 2] = ["cursor.desktop", "cursor-url-handler.desktop"];
 
 #[cfg(target_os = "linux")]

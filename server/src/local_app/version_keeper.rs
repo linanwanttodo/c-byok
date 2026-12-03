@@ -5,7 +5,10 @@
 //! silently breaking the local backend. On Linux the package is held with
 //! `apt-mark`; every platform also disables Cursor's in-app updater.
 
-use std::{fs, path::PathBuf, process::Command};
+use std::{fs, path::PathBuf};
+
+#[cfg(target_os = "linux")]
+use std::process::Command;
 
 use serde::Serialize;
 
