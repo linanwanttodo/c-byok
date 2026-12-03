@@ -56,25 +56,26 @@ pub async fn bootstrap_statsig(
     request: Request<Body>,
 ) -> Result<Response<Body>> {
     let user_id = local_app::request_cursor_subject(request.headers());
+    let store = upstream.network().store().clone();
     if local_app::request_uses_local_cursor_token(request.headers()) {
         consume_body(request).await?;
-        return local_response(user_id.as_deref());
+        return local_response(&store, user_id.as_deref()).await;
     }
     match proxy::forward_buffered(&upstream, request).await {
-        Ok(response) if response.status.is_success() => match patch_upstream(response) {
+        Ok(response) if response.status.is_success() => match patch_upstream(&store, response).await {
             Ok(response) => Ok(response),
             Err(error) => {
                 tracing::warn!(%error, "Cursor Statsig bootstrap was invalid; using local bootstrap");
-                local_response(user_id.as_deref())
+                local_response(&store, user_id.as_deref()).await
             }
         },
         Ok(response) => {
             tracing::warn!(status = %response.status, "Cursor Statsig bootstrap was rejected; using local bootstrap");
-            local_response(user_id.as_deref())
+            local_response(&store, user_id.as_deref()).await
         }
         Err(error) => {
             tracing::warn!(%error, "Cursor Statsig bootstrap was unavailable; using local bootstrap");
-            local_response(user_id.as_deref())
+            local_response(&store, user_id.as_deref()).await
         }
     }
 }
@@ -86,38 +87,33 @@ async fn consume_body(request: Request<Body>) -> Result<()> {
     Ok(())
 }
 
-fn patch_upstream(response: proxy::BufferedResponse) -> Result<Response<Body>> {
+async fn patch_upstream(
+    store: &crate::store::Store,
+    response: proxy::BufferedResponse,
+) -> Result<Response<Body>> {
     let (framed, payload) = unary_payload(&response.body)?;
     let mut message = BootstrapStatsigResponse::decode(payload)?;
     let mut config = serde_json::from_str::<Value>(&message.config)?;
+    // 保存 Cursor 的原始配置：本地兜底时以它为基线，新增的门控会自然出现。
+    if let Err(error) = store.set_statsig_cache(&message.config).await {
+        tracing::warn!(%error, "failed to cache the Cursor Statsig config");
+    }
     enable_agent_retries(&mut config)?;
     message.config = serde_json::to_string(&config)?;
     Ok(response.with_body(encode_unary(&message, framed)))
 }
 
-fn local_response(user_id: Option<&str>) -> Result<Response<Body>> {
+async fn local_response(
+    store: &crate::store::Store,
+    user_id: Option<&str>,
+) -> Result<Response<Body>> {
     let generated_at_ms = chrono::Utc::now().timestamp_millis() as u64;
     let user_id = user_id
         .map(str::trim)
         .filter(|value| !value.is_empty())
         .unwrap_or("local_ultra");
-    let mut config = json!({
-        "feature_gates": {},
-        "dynamic_configs": {},
-        "layer_configs": {},
-        "user": {
-            "userID": user_id,
-            "customIDs": { "localUserID": user_id }
-        },
-        "has_updates": true,
-        "hash_used": "none",
-        "sdkParams": {
-            "stableID": user_id,
-            "disableDiagnosticsLogging": true
-        },
-        "time": generated_at_ms
-    });
-    enable_agent_retries(&mut config)?;
+    let cached = store.statsig_cache().await.ok().flatten();
+    let config = local_config(cached.as_deref(), user_id, generated_at_ms)?;
     let message = BootstrapStatsigResponse {
         config: serde_json::to_string(&config)?,
         generated_at_ms,
@@ -137,6 +133,47 @@ fn local_response(user_id: Option<&str>) -> Result<Response<Body>> {
             .expect("body length is a valid header value"),
     );
     Ok(response)
+}
+
+/// 本地兜底配置：以最近一次成功拉取的 Cursor 配置为基线，只覆盖身份字段
+/// 与 BYOK 必须改写的门控。这样 Cursor 新增的功能门控不需要改代码。
+fn local_config(
+    cached: Option<&str>,
+    user_id: &str,
+    generated_at_ms: u64,
+) -> Result<Value> {
+    let mut config = cached
+        .and_then(|raw| serde_json::from_str::<Value>(raw).ok())
+        .filter(Value::is_object)
+        .unwrap_or_else(|| json!({}));
+    let root = config
+        .as_object_mut()
+        .ok_or_else(|| Error::Protocol("Statsig config must be an object".into()))?;
+    root.insert(
+        "user".into(),
+        json!({
+            "userID": user_id,
+            "customIDs": { "localUserID": user_id }
+        }),
+    );
+    root.insert(
+        "sdkParams".into(),
+        json!({
+            "stableID": user_id,
+            "disableDiagnosticsLogging": true
+        }),
+    );
+    root.insert("has_updates".into(), json!(true));
+    root.insert("time".into(), json!(generated_at_ms));
+    root.entry("feature_gates")
+        .or_insert_with(|| Value::Object(Map::new()));
+    root.entry("dynamic_configs")
+        .or_insert_with(|| Value::Object(Map::new()));
+    root.entry("layer_configs")
+        .or_insert_with(|| Value::Object(Map::new()));
+    root.entry("hash_used").or_insert_with(|| json!("none"));
+    enable_agent_retries(&mut config)?;
+    Ok(config)
 }
 
 fn enable_agent_retries(config: &mut Value) -> Result<()> {
@@ -266,6 +303,33 @@ mod tests {
         // backend, so both must be off for agent turns to reach this server.
         assert_eq!(gates[AGENT_HOST_GATE]["value"], false);
         assert_eq!(gates[AGENT_WEBSOCKET_GATE]["value"], false);
+    }
+
+    #[test]
+    fn local_config_keeps_gates_from_the_cached_cursor_config() {
+        let cached = json!({
+            "feature_gates": {
+                "brand_new_feature": {
+                    "name": "brand_new_feature",
+                    "value": true,
+                }
+            },
+            "hash_used": "none",
+        })
+        .to_string();
+        let config = local_config(Some(&cached), "local_ultra", 7).expect("config");
+        assert_eq!(config["feature_gates"]["brand_new_feature"]["value"], true);
+        assert_eq!(config["feature_gates"][MOLTEN_I18N_GATE]["value"], true);
+        assert_eq!(config["hash_used"], "none");
+        assert_eq!(config["time"], 7);
+        assert_eq!(config["user"]["userID"], "local_ultra");
+    }
+
+    #[test]
+    fn local_config_without_a_cache_still_enables_the_local_gates() {
+        let config = local_config(None, "local_ultra", 1).expect("config");
+        assert_eq!(config["feature_gates"][AGENT_RETRIES_GATE]["value"], true);
+        assert_eq!(config["feature_gates"][AGENT_HOST_GATE]["value"], false);
     }
 
     #[test]

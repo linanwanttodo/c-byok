@@ -49,6 +49,11 @@ impl NetworkClients {
         }
     }
 
+    /// 出站请求绑定的存储；Statsig 缓存等 Cursor 侧状态从这里读写。
+    pub(crate) fn store(&self) -> &Store {
+        &self.store
+    }
+
     pub async fn default_client(&self) -> Result<reqwest::Client> {
         self.invalidate_if_proxy_changed().await;
         if let Some(client) = self.cache.read().await.default.clone() {
