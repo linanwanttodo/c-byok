@@ -37,6 +37,11 @@ export function RedactPage() {
 
   useEffect(() => {
     void refresh();
+    // 脱敏发生在模型请求路径上；轮询让计数在对话时实时增长。
+    const timer = setInterval(() => {
+      void api.redactSettings().then(setState).catch(() => undefined);
+    }, 5000);
+    return () => clearInterval(timer);
   }, [refresh]);
 
   const toggle = async (enabled: boolean) => {
