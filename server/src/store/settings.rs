@@ -20,6 +20,7 @@ const COMPACTION_SETTINGS_KEY: &str = "conversation_compaction";
 pub(crate) const DEFAULT_MODEL_KEY: &str = "default_model";
 const CURSOR_VERSION_KEY: &str = "cursor_version";
 const MOBILE_PAIRING_TOKEN_KEY: &str = "mobile_pairing_token";
+const MOBILE_SESSIONS_KEY: &str = "mobile_sessions";
 const ACP_AGENT_COMMAND_KEY: &str = "acp_agent_command";
 const REDACT_ENABLED_KEY: &str = "redact_enabled";
 const STATSIG_CACHE_KEY: &str = "statsig_cache";
@@ -568,6 +569,32 @@ impl Store {
         let _write = self.writes.lock().await;
         sqlx::query("INSERT INTO service_settings(setting_key, value_json, updated_at_ms) VALUES (?, ?, ?) ON CONFLICT(setting_key) DO UPDATE SET value_json = excluded.value_json, updated_at_ms = excluded.updated_at_ms")
             .bind(MOBILE_PAIRING_TOKEN_KEY)
+            .bind(value_json)
+            .bind(now_ms())
+            .execute(&self.pool)
+            .await?;
+        Ok(())
+    }
+
+    /// 手机端会话（标题、Agent、消息历史），以 JSON 数组保存；桌面端是唯一
+    /// 事实来源，手机重装后仍能恢复。
+    pub async fn mobile_sessions(&self) -> Result<Option<String>> {
+        let value = sqlx::query_scalar::<_, String>(
+            "SELECT value_json FROM service_settings WHERE setting_key = ?",
+        )
+        .bind(MOBILE_SESSIONS_KEY)
+        .fetch_optional(&self.pool)
+        .await?;
+        value
+            .map(|value| serde_json::from_str::<Option<String>>(&value).map_err(Into::into))
+            .unwrap_or(Ok(None))
+    }
+
+    pub async fn set_mobile_sessions(&self, sessions: &str) -> Result<()> {
+        let value_json = serde_json::to_string(&sessions)?;
+        let _write = self.writes.lock().await;
+        sqlx::query("INSERT INTO service_settings(setting_key, value_json, updated_at_ms) VALUES (?, ?, ?) ON CONFLICT(setting_key) DO UPDATE SET value_json = excluded.value_json, updated_at_ms = excluded.updated_at_ms")
+            .bind(MOBILE_SESSIONS_KEY)
             .bind(value_json)
             .bind(now_ms())
             .execute(&self.pool)

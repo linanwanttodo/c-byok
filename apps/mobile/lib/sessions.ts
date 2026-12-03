@@ -1,6 +1,6 @@
 // 本地会话存储：一个会话绑定一个 Agent（BYOK 模型或 ACP Agent）。
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import type { ChatMessage } from "./gateway";
+import { request, type ChatMessage } from "./gateway";
 
 export type SessionAgent =
   | { kind: "byok"; model: string; label: string }
@@ -42,6 +42,7 @@ export async function saveSession(session: Session): Promise<void> {
   const sessions = await loadSessions();
   const next = [session, ...sessions.filter((item) => item.id !== session.id)];
   await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+  void request("sessions_save", { session }).catch(() => undefined);
 }
 
 export async function deleteSession(id: string): Promise<void> {
@@ -50,6 +51,26 @@ export async function deleteSession(id: string): Promise<void> {
     STORAGE_KEY,
     JSON.stringify(sessions.filter((session) => session.id !== id)),
   );
+  void request("sessions_delete", { id }).catch(() => undefined);
+}
+
+/** 以桌面端为事实来源合并本地缓存；离线时退化为本地列表。 */
+export async function syncSessions(): Promise<Session[]> {
+  const local = await loadSessions();
+  try {
+    const remote = (await request("sessions_list")) as unknown;
+    if (!Array.isArray(remote)) return local;
+    const byId = new Map<string, Session>();
+    for (const session of [...local, ...remote.filter(isSession)]) {
+      const current = byId.get(session.id);
+      if (!current || session.updatedAt > current.updatedAt) byId.set(session.id, session);
+    }
+    const merged = [...byId.values()].sort((left, right) => right.updatedAt - left.updatedAt);
+    await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(merged));
+    return merged;
+  } catch {
+    return local;
+  }
 }
 
 export function createSession(): Session {

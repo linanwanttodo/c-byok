@@ -20,6 +20,7 @@ use serde_json::{json, Value};
 
 use crate::control::ControlService;
 use crate::provider::ModelEvent;
+use crate::{Error, Result};
 
 const CONNECTED_HINT: &str = "mobile gateway connected";
 const DEFAULT_MOBILE_PORT: u16 = 13294;
@@ -385,6 +386,28 @@ async fn handle(service: &ControlService, request: Value) -> Value {
             Ok(model) => json!({ "type": "default_model", "data": model }),
             Err(error) => error_value(&error),
         },
+        "sessions_list" => {
+            let sessions = stored_sessions(service).await;
+            json!({ "type": "sessions_list", "data": sessions })
+        }
+        "sessions_save" => {
+            let session = request.get("data").cloned().unwrap_or(Value::Null);
+            match upsert_session(service, session).await {
+                Ok(sessions) => json!({ "type": "sessions_saved", "data": sessions }),
+                Err(error) => error_value(&error),
+            }
+        }
+        "sessions_delete" => {
+            let id = request
+                .get("data")
+                .and_then(|data| data.get("id"))
+                .and_then(Value::as_str)
+                .unwrap_or_default();
+            match remove_session(service, id).await {
+                Ok(sessions) => json!({ "type": "sessions_deleted", "data": sessions }),
+                Err(error) => error_value(&error),
+            }
+        }
         "acp_agents" => {
             let command = service.store().acp_agent_command().await.ok().flatten();
             json!({
@@ -467,6 +490,53 @@ fn lan_ip() -> Option<String> {
     let socket = std::net::UdpSocket::bind(("0.0.0.0", 0)).ok()?;
     socket.connect("8.8.8.8:80").ok()?;
     Some(socket.local_addr().ok()?.ip().to_string())
+}
+
+const MAX_SESSIONS: usize = 500;
+
+async fn stored_sessions(service: &ControlService) -> Value {
+    service
+        .store()
+        .mobile_sessions()
+        .await
+        .ok()
+        .flatten()
+        .and_then(|raw| serde_json::from_str::<Value>(&raw).ok())
+        .unwrap_or_else(|| json!([]))
+}
+
+fn session_list(stored: Value) -> Vec<Value> {
+    stored.as_array().cloned().unwrap_or_default()
+}
+
+async fn upsert_session(service: &ControlService, session: Value) -> Result<Value> {
+    let id = session
+        .get("id")
+        .and_then(Value::as_str)
+        .filter(|value| !value.is_empty())
+        .ok_or_else(|| Error::Config("session id is required".into()))?
+        .to_owned();
+    let mut sessions = session_list(stored_sessions(service).await);
+    sessions.retain(|item| item.get("id").and_then(Value::as_str) != Some(id.as_str()));
+    sessions.insert(0, session);
+    sessions.truncate(MAX_SESSIONS);
+    let value = Value::Array(sessions);
+    service
+        .store()
+        .set_mobile_sessions(&serde_json::to_string(&value)?)
+        .await?;
+    Ok(value)
+}
+
+async fn remove_session(service: &ControlService, id: &str) -> Result<Value> {
+    let mut sessions = session_list(stored_sessions(service).await);
+    sessions.retain(|item| item.get("id").and_then(Value::as_str) != Some(id));
+    let value = Value::Array(sessions);
+    service
+        .store()
+        .set_mobile_sessions(&serde_json::to_string(&value)?)
+        .await?;
+    Ok(value)
 }
 
 fn error_value(error: &impl std::fmt::Display) -> Value {

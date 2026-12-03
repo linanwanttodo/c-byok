@@ -14,7 +14,7 @@ import {
 import { router } from "expo-router";
 import { connect, disconnect, request } from "../lib/gateway";
 import { buildPairingUrl, clearPairing, loadPairing, savePairing, type Pairing } from "../lib/pairing";
-import { createSession, deleteSession, loadSessions, saveSession, type Session, type SessionAgent } from "../lib/sessions";
+import { createSession, deleteSession, saveSession, syncSessions, type Session, type SessionAgent } from "../lib/sessions";
 import { useT } from "../lib/i18n";
 
 interface ModelInfo {
@@ -77,7 +77,7 @@ export default function HomeScreen() {
 
   const enterHome = useCallback(async () => {
     setPhase("ready");
-    setSessions(await loadSessions());
+    setSessions(await syncSessions());
     try {
       const models = (await request("models")) as ModelInfo[];
       setModels(Array.isArray(models) ? models : []);
@@ -122,14 +122,14 @@ export default function HomeScreen() {
     session.agent = agent;
     session.title = agent.kind === "byok" ? agent.label : agent.label;
     await saveSession(session);
-    setSessions(await loadSessions());
+    setSessions(await syncSessions());
     setPicker(false);
     router.push({ pathname: "/chat", params: { id: session.id } });
   };
 
   const removeSession = async (id: string) => {
     await deleteSession(id);
-    setSessions(await loadSessions());
+    setSessions(await syncSessions());
   };
 
   const unpair = async () => {
