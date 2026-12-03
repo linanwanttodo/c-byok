@@ -35,7 +35,7 @@ pub fn attach(service: ControlService, api: Router) -> Router {
 
 async fn forward(State(gate): State<Gate>, request: Request<Body>) -> Response {
     if let Err(response) = authorize(&gate.service, request.headers()).await {
-        return response;
+        return *response;
     }
     let (mut parts, body) = request.into_parts();
     let Ok(uri) = rewrite(&parts.uri) else {
@@ -53,23 +53,26 @@ async fn forward(State(gate): State<Gate>, request: Request<Body>) -> Response {
     }
 }
 
-async fn authorize(service: &ControlService, headers: &HeaderMap) -> Result<(), Response> {
+async fn authorize(service: &ControlService, headers: &HeaderMap) -> Result<(), Box<Response>> {
     let settings = service
         .app_api_settings()
         .await
-        .map_err(|error| api_error(StatusCode::INTERNAL_SERVER_ERROR, error))?;
+        .map_err(|error| Box::new(api_error(StatusCode::INTERNAL_SERVER_ERROR, error)))?;
     if !settings.enabled {
-        return Err(api_error(
+        return Err(Box::new(api_error(
             StatusCode::FORBIDDEN,
             "application API is disabled",
-        ));
+        )));
     }
     if !settings.auth_required {
         return Ok(());
     }
     let supplied = credential(settings.auth_method, headers);
     if supplied.is_empty() || !constant_time_eq(supplied.as_bytes(), settings.api_key.as_bytes()) {
-        return Err(api_error(StatusCode::UNAUTHORIZED, "invalid API key"));
+        return Err(Box::new(api_error(
+            StatusCode::UNAUTHORIZED,
+            "invalid API key",
+        )));
     }
     Ok(())
 }
