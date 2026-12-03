@@ -44,16 +44,26 @@ const MAX_MESSAGE_LEN: usize = 64 * 1024 * 1024;
 #[derive(Clone)]
 struct AgentState {
     registry: TransportRegistry,
+    clients: NetworkClients,
     /// Remembers whether a conversation's last turn was served locally, which
     /// a model-less follow-up turn needs to keep the same route.
     conversations: Arc<Mutex<HashMap<String, bool>>>,
 }
 
-pub fn router(registry: TransportRegistry, clients: NetworkClients) -> Router {
-    let state = AgentState {
+fn agent_state(registry: TransportRegistry, clients: NetworkClients) -> AgentState {
+    AgentState {
         registry,
+        clients,
         conversations: Arc::new(Mutex::new(HashMap::new())),
-    };
+    }
+}
+
+fn agent_proxy(state: &AgentState) -> CursorProxy {
+    CursorProxy::agent(state.clients.clone())
+}
+
+pub fn router(registry: TransportRegistry, clients: NetworkClients) -> Router {
+    let state = agent_state(registry.clone(), clients.clone());
     let tab = tab::TAB_PATHS
         .into_iter()
         .fold(Router::new(), |router, path| {
@@ -63,51 +73,51 @@ pub fn router(registry: TransportRegistry, clients: NetworkClients) -> Router {
         .route("/agent.v1.AgentService/Run", post(run))
         .merge(tab)
         .fallback(relay)
-        .layer(Extension(CursorProxy::agent(clients)))
         .layer(DefaultBodyLimit::disable())
         .with_state(state)
 }
 
+/// The agent Run route on its own. Cursor may deliver agent traffic through
+/// its HTTP proxy instead of dialing the advertised listener, so the main
+/// server mounts the same route and the local/upstream decision stays shared.
+pub(crate) fn run_route(registry: TransportRegistry, clients: NetworkClients) -> Router {
+    Router::new()
+        .route("/agent.v1.AgentService/Run", post(run))
+        .layer(DefaultBodyLimit::disable())
+        .with_state(agent_state(registry, clients))
+}
+
 async fn agent_tab(
     State(state): State<AgentState>,
-    Extension(proxy): Extension<CursorProxy>,
     request: Request<Body>,
 ) -> Result<Response<Body>> {
     let mode = state.registry.store().tab_settings().await?.mode;
     match mode {
-        crate::store::TabMode::Direct => proxy::forward(Extension(proxy), request).await,
+        crate::store::TabMode::Direct => {
+            proxy::forward(Extension(agent_proxy(&state)), request).await
+        }
         crate::store::TabMode::Fim => tab_fim::handle(state.registry, request).await,
     }
 }
 
-async fn relay(
-    Extension(proxy): Extension<CursorProxy>,
-    request: Request<Body>,
-) -> Result<Response<Body>> {
+async fn relay(State(state): State<AgentState>, request: Request<Body>) -> Result<Response<Body>> {
     tracing::info!(
         path = request.uri().path(),
         "relaying HTTP/2 agent call to Cursor upstream"
     );
-    proxy::forward(Extension(proxy), request).await
+    proxy::forward(Extension(agent_proxy(&state)), request).await
 }
 
-async fn run(
-    State(state): State<AgentState>,
-    Extension(proxy): Extension<CursorProxy>,
-    request: Request<Body>,
-) -> Response<Body> {
-    match route_run(state, proxy, request).await {
+async fn run(State(state): State<AgentState>, request: Request<Body>) -> Response<Body> {
+    match route_run(state, request).await {
         Ok(response) => response,
         Err(error) => connect_error(error),
     }
 }
 
-async fn route_run(
-    state: AgentState,
-    proxy: CursorProxy,
-    request: Request<Body>,
-) -> Result<Response<Body>> {
+async fn route_run(state: AgentState, request: Request<Body>) -> Result<Response<Body>> {
     let registry = state.registry.clone();
+    let proxy = agent_proxy(&state);
     let (parts, body) = request.into_parts();
     let request_id = match handlers::header_text(&parts.headers, "x-request-id")? {
         Some(request_id) => request_id.to_owned(),
@@ -524,36 +534,25 @@ mod tests {
             std::sync::Arc::new(Recorder),
             PromptCompiler::new(assets),
         );
-        let state = AgentState {
-            registry,
-            conversations: std::sync::Arc::new(tokio::sync::Mutex::new(HashMap::new())),
-        };
         let mut message = run_request("auto");
         if let Some(agent::agent_client_message::Message::RunRequest(request)) =
             message.message.as_mut()
         {
             request.conversation_id = Some("conversation-auto".into());
         }
-        let resolved = super::handlers::resolve_agent_intent(
-            state.registry.store(),
-            state.registry.plugins(),
-            &message,
-        )
-        .await
-        .unwrap()
-        .expect("Auto should resolve locally");
+        let resolved =
+            super::handlers::resolve_agent_intent(registry.store(), registry.plugins(), &message)
+                .await
+                .unwrap()
+                .expect("Auto should resolve locally");
         assert_eq!(resolved, model.model_hash);
         super::handlers::rewrite_agent_run_model(&mut message, "auto", &resolved);
-        assert!(
-            super::handlers::is_local_model(state.registry.store(), &resolved)
-                .await
-                .unwrap()
-        );
-        assert!(
-            !super::handlers::is_local_model(state.registry.store(), "auto")
-                .await
-                .unwrap()
-        );
+        assert!(super::handlers::is_local_model(registry.store(), &resolved)
+            .await
+            .unwrap());
+        assert!(!super::handlers::is_local_model(registry.store(), "auto")
+            .await
+            .unwrap());
     }
 
     #[test]

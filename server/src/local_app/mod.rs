@@ -110,11 +110,9 @@ struct Inner {
     proxy: Mutex<ProxyRuntime>,
     agent: Mutex<Option<AgentEndpoint>>,
     supervisor_started: AtomicBool,
-    /// Serializes stop/sync/launch sequences from the UI, startup reconcile,
-    /// and the version watchdog.
+    /// Serializes stop/sync/launch sequences from the UI and the explicit
+    /// restart action.
     cursor_control: Mutex<()>,
-    /// Backoff for a failed version-triggered restart.
-    cursor_retry_at: Mutex<Option<std::time::Instant>>,
 }
 
 impl CursorHarness {
@@ -132,7 +130,6 @@ impl CursorHarness {
                 agent: Mutex::new(None),
                 supervisor_started: AtomicBool::new(false),
                 cursor_control: Mutex::new(()),
-                cursor_retry_at: Mutex::new(None),
             }),
         })
     }
@@ -163,7 +160,9 @@ impl CursorHarness {
 
     /// Starts one background loop that revives a dead local proxy and repairs
     /// Cursor's `http.proxy` if it drifts while takeover is enabled. The loop
-    /// is a no-op while takeover is disabled.
+    /// is a no-op while takeover is disabled. It never restarts Cursor: the
+    /// takeover works through the HTTP proxy, so a running Cursor keeps its
+    /// windows and its own launch path.
     fn ensure_supervisor(&self) {
         if !self.inner.manage_cursor {
             return;
@@ -226,8 +225,6 @@ impl CursorHarness {
                 apply_cursor_configuration(&live_url).await?;
             }
         }
-        self.ensure_cursor_version().await?;
-        self.ensure_cursor_backend().await?;
         Ok(())
     }
 
@@ -286,16 +283,6 @@ impl CursorHarness {
             proxy_changed,
             "restored Cursor takeover at startup"
         );
-        // Let the HTTP server start before relaunching Cursor against the new
-        // service port. This also refreshes Cursor's process-level proxy/config
-        // after a port change.
-        let harness = self.clone();
-        tokio::spawn(async move {
-            tokio::time::sleep(std::time::Duration::from_secs(2)).await;
-            if let Err(error) = harness.reconcile_cursor_backend(proxy_changed).await {
-                tracing::warn!(%error, "failed to reconcile Cursor backend after startup");
-            }
-        });
         Ok(())
     }
 
@@ -450,156 +437,6 @@ impl CursorHarness {
         Ok(())
     }
 
-    /// Refreshes Cursor after a BYOK restart when either the proxy port changed
-    /// or Cursor still points at a previous local service port. Cursor launched
-    /// for an unrelated backend (or without `--test-backend-url`) is left alone.
-    async fn reconcile_cursor_backend(&self, proxy_changed: bool) -> Result<()> {
-        if !self.inner.store.cursor_takeover_enabled().await? {
-            return Ok(());
-        }
-        let Some(service_url) = self.backend_url() else {
-            return Ok(());
-        };
-        if !process::cursor_running().await? {
-            tracing::info!(
-                service_url,
-                "Cursor is not running; it must be launched with --test-backend-url"
-            );
-            return Ok(());
-        }
-        let current = process::cursor_backend_override().await?;
-        let molten_ok = if current.as_deref().is_some_and(is_managed_local_backend) {
-            process::cursor_has_molten_backend(&service_url).await?
-        } else {
-            None
-        };
-        let (cursor_version, version_changed) = self.cursor_version_change().await;
-        let backend_restart =
-            should_restart_cursor(proxy_changed, current.as_deref(), &service_url, molten_ok);
-        if backend_restart || version_changed {
-            let _control = self.inner.cursor_control.lock().await;
-            if !backend_restart {
-                // Another restart may have recorded this version while we
-                // waited for the lock.
-                let stored = self.inner.store.cursor_version().await.unwrap_or(None);
-                if stored.as_deref() == cursor_version.as_deref() {
-                    return Ok(());
-                }
-            }
-            tracing::info!(
-                service_url,
-                proxy_changed,
-                molten_ok,
-                version_changed,
-                version = ?cursor_version,
-                "restarting Cursor to apply local backend settings"
-            );
-            if let Err(error) = process::stop_cursor().await {
-                crate::diagnostics::capture_process_error("stop_cursor", &error);
-                return Err(error);
-            }
-            if let Err(error) = self.sync_model_cache().await {
-                tracing::warn!(%error, "failed to sync Cursor model cache before restart");
-            }
-            if let Err(error) = process::launch_cursor_with_backend(&service_url).await {
-                crate::diagnostics::capture_process_error("launch_cursor", &error);
-                return Err(error);
-            }
-            self.record_cursor_version().await;
-            return Ok(());
-        }
-        match current {
-            Some(url) if url == service_url => {
-                tracing::info!(service_url, "Cursor already uses the local backend")
-            }
-            Some(url) => {
-                tracing::info!(url, "Cursor uses a non-managed backend URL; not restarting")
-            }
-            None => tracing::info!(
-                "Cursor is running without a detected --test-backend-url; use the restart button"
-            ),
-        }
-        Ok(())
-    }
-
-    async fn cursor_version_change(&self) -> (Option<String>, bool) {
-        let version = match process::cursor_version().await {
-            Ok(version) => version,
-            Err(error) => {
-                tracing::warn!(%error, "failed to read Cursor version");
-                None
-            }
-        };
-        let stored = match self.inner.store.cursor_version().await {
-            Ok(version) => version,
-            Err(error) => {
-                tracing::warn!(%error, "failed to read stored Cursor version");
-                return (version, false);
-            }
-        };
-        let changed = cursor_version_changed(stored.as_deref(), version.as_deref());
-        (version, changed)
-    }
-
-    /// Kills and relaunches a Cursor that is running without
-    /// `--test-backend-url` (dock launch, updater relaunch) or against a stale
-    /// local service port. This is the watchdog half of the launch invariant:
-    /// Cursor's extension host ignores `http.proxy`, so a bare Cursor keeps
-    /// sending Agent runs to the official backend, which rejects BYOK model
-    /// ids as unknown. A Cursor launched for a non-managed backend is left
-    /// alone. Windows cannot read another process's command line, so there
-    /// the decision stays with the startup reconciler.
-    async fn ensure_cursor_backend(&self) -> Result<()> {
-        if !matches!(std::env::consts::OS, "linux" | "macos") {
-            return Ok(());
-        }
-        let Some(service_url) = self.backend_url() else {
-            return Ok(());
-        };
-        if !process::cursor_running().await? {
-            return Ok(());
-        }
-        let current = process::cursor_backend_override().await?;
-        let stale = match current.as_deref() {
-            // A running bare Cursor is exactly the failure mode this watchdog
-            // exists for: nothing else will ever fix it.
-            None => true,
-            Some(url) if is_managed_local_backend(url) => url != service_url,
-            Some(_) => false,
-        };
-        if !stale {
-            return Ok(());
-        }
-        let mut retry_at = self.inner.cursor_retry_at.lock().await;
-        if retry_at.is_some_and(|at| at.elapsed() < Duration::from_secs(60)) {
-            return Ok(());
-        }
-        *retry_at = Some(std::time::Instant::now());
-        drop(retry_at);
-        tracing::warn!(
-            current = current.as_deref().unwrap_or(""),
-            service_url,
-            "Cursor is running without the local backend override; restarting it"
-        );
-        let _control = self.inner.cursor_control.lock().await;
-        if !process::cursor_running().await? {
-            return Ok(());
-        }
-        if let Err(error) = process::stop_cursor().await {
-            crate::diagnostics::capture_process_error("stop_cursor", &error);
-            return Err(error);
-        }
-        if let Err(error) = self.sync_model_cache().await {
-            tracing::warn!(%error, "failed to sync Cursor model cache before restart");
-        }
-        if let Err(error) = process::launch_cursor_with_backend(&service_url).await {
-            crate::diagnostics::capture_process_error("launch_cursor", &error);
-            return Err(error);
-        }
-        self.record_cursor_version().await;
-        Ok(())
-    }
-
     async fn record_cursor_version(&self) {
         match process::cursor_version().await {
             Ok(Some(version)) => {
@@ -610,51 +447,6 @@ impl CursorHarness {
             Ok(None) => {}
             Err(error) => tracing::warn!(%error, "failed to read Cursor version"),
         }
-    }
-
-    /// Cursor's updater relaunches the app without our `--test-backend-url`
-    /// argument. The extension host ignores `http.proxy`, so the first Agent
-    /// run then goes to the official backend and fails with an unknown BYOK
-    /// model ID. Restart Cursor once per version change so it picks the local
-    /// backend up again.
-    async fn ensure_cursor_version(&self) -> Result<()> {
-        if !process::cursor_running().await? {
-            return Ok(());
-        }
-        let (version, changed) = self.cursor_version_change().await;
-        if !changed {
-            return Ok(());
-        }
-        let Some(version) = version else {
-            return Ok(());
-        };
-        let _control = self.inner.cursor_control.lock().await;
-        let stored = self.inner.store.cursor_version().await.unwrap_or(None);
-        if stored.as_deref() == Some(version.as_str()) {
-            return Ok(());
-        }
-        {
-            let mut retry_at = self.inner.cursor_retry_at.lock().await;
-            if retry_at.is_some_and(|at| at.elapsed() < Duration::from_secs(60)) {
-                return Ok(());
-            }
-            *retry_at = Some(std::time::Instant::now());
-        }
-        let Some(service_url) = self.backend_url() else {
-            return Ok(());
-        };
-        tracing::warn!(
-            previous_version = ?stored,
-            %version,
-            "Cursor version changed while running; restarting with the local backend"
-        );
-        process::stop_cursor().await?;
-        if let Err(error) = self.sync_model_cache().await {
-            tracing::warn!(%error, "failed to sync Cursor model cache before version restart");
-        }
-        process::launch_cursor_with_backend(&service_url).await?;
-        self.record_cursor_version().await;
-        Ok(())
     }
 
     pub async fn set_tab_settings(&self, settings: TabSettings) -> Result<TabSettings> {
@@ -782,42 +574,9 @@ async fn apply_cursor_configuration(proxy_url: &str) -> Result<()> {
     settings::write_proxy_settings(proxy_url)
 }
 
-fn is_managed_local_backend(url: &str) -> bool {
-    [
-        "http://127.0.0.1:",
-        "http://localhost:",
-        "https://localhost:",
-    ]
-    .iter()
-    .any(|prefix| url.starts_with(prefix))
-}
-
-fn should_restart_cursor(
-    proxy_changed: bool,
-    current: Option<&str>,
-    service_url: &str,
-    molten_ok: Option<bool>,
-) -> bool {
-    proxy_changed
-        || match current {
-            None => true,
-            Some(url) if is_managed_local_backend(url) => {
-                url != service_url || molten_ok == Some(false)
-            }
-            Some(_) => false,
-        }
-}
-
-fn cursor_version_changed(stored: Option<&str>, current: Option<&str>) -> bool {
-    current.is_some_and(|version| stored != Some(version))
-}
-
 #[cfg(test)]
 mod tests {
-    use super::{
-        cursor_version_changed, is_managed_local_backend, should_restart_cursor, CaState,
-        CursorHarness, IntegrationState,
-    };
+    use super::{CaState, CursorHarness, IntegrationState};
 
     async fn standalone_harness() -> (tempfile::TempDir, CursorHarness) {
         let directory = tempfile::tempdir().unwrap();
@@ -856,55 +615,5 @@ mod tests {
         assert!(harness.set_enabled(false).await.is_err());
         assert!(harness.restart_cursor().await.is_err());
         assert_eq!(harness.proxy_port().await, None);
-    }
-
-    #[test]
-    fn restarts_only_when_the_cursor_version_changes() {
-        assert!(cursor_version_changed(None, Some("3.31.15")));
-        assert!(cursor_version_changed(Some("3.26.13"), Some("3.31.15")));
-        assert!(!cursor_version_changed(Some("3.31.15"), Some("3.31.15")));
-        assert!(!cursor_version_changed(None, None));
-    }
-
-    #[test]
-    fn recognizes_only_managed_local_backend_urls() {
-        assert!(is_managed_local_backend("http://127.0.0.1:59112"));
-        assert!(is_managed_local_backend("http://localhost:59112"));
-        assert!(is_managed_local_backend("https://localhost:8000"));
-        assert!(!is_managed_local_backend("https://api2.cursor.sh"));
-        assert!(!is_managed_local_backend(
-            "https://127.0.0.1.example.com:59112"
-        ));
-    }
-
-    #[test]
-    fn restarts_only_for_changed_proxy_or_stale_managed_backend() {
-        let service = "http://127.0.0.1:59112";
-        assert!(should_restart_cursor(true, None, service, None));
-        assert!(should_restart_cursor(
-            false,
-            Some("http://127.0.0.1:58085"),
-            service,
-            None
-        ));
-        assert!(!should_restart_cursor(
-            false,
-            Some(service),
-            service,
-            Some(true)
-        ));
-        assert!(should_restart_cursor(
-            false,
-            Some(service),
-            service,
-            Some(false)
-        ));
-        assert!(should_restart_cursor(false, None, service, None));
-        assert!(!should_restart_cursor(
-            false,
-            Some("https://api2.cursor.sh"),
-            service,
-            Some(false)
-        ));
     }
 }

@@ -524,18 +524,6 @@ impl Store {
 
     /// Last Cursor version observed while takeover was active. A change means
     /// Cursor's updater relaunched it without `--test-backend-url`.
-    pub(crate) async fn cursor_version(&self) -> Result<Option<String>> {
-        let value = sqlx::query_scalar::<_, String>(
-            "SELECT value_json FROM service_settings WHERE setting_key = ?",
-        )
-        .bind(CURSOR_VERSION_KEY)
-        .fetch_optional(&self.pool)
-        .await?;
-        value
-            .map(|value| serde_json::from_str(&value).map_err(Into::into))
-            .unwrap_or(Ok(None))
-    }
-
     pub(crate) async fn set_cursor_version(&self, version: &str) -> Result<()> {
         let value_json = serde_json::to_string(version)?;
         let _write = self.writes.lock().await;

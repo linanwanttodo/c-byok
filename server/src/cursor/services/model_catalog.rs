@@ -347,17 +347,15 @@ pub async fn available_models(
                     if upstream_models {
                         remember_catalog(&upstream_body);
                         Ok(response)
-                    } else if let Some(cached) = cached_catalog() {
+                    } else {
                         tracing::warn!(
-                            "Cursor AvailableModels returned no models; serving last complete catalog"
+                            "Cursor AvailableModels returned no models; serving the last complete catalog or BYOK-only"
                         );
                         Ok(local_response(fallback_catalog_body(
-                            Some(cached),
+                            cached_catalog(),
                             &local,
                             &local_names,
                         )?))
-                    } else {
-                        Err(missing_catalog_error())
                     }
                 }
                 Err(error) => {
@@ -717,7 +715,14 @@ fn fallback_catalog_body(
     local: &[u8],
     local_names: &std::collections::HashSet<String>,
 ) -> Result<Vec<u8>> {
-    let body = cached.ok_or_else(missing_catalog_error)?;
+    // A missing cache means no complete catalog was ever observed, so Cursor
+    // has no hidden official model IDs to prune. Refusing here would leave a
+    // fresh install with no model list at all, so serve the BYOK models that
+    // are the reason this gateway exists.
+    let Some(body) = cached else {
+        tracing::warn!("no complete Cursor catalog is cached; serving a BYOK-only catalog");
+        return Ok(local.to_vec());
+    };
     tracing::warn!(
         bytes = body.len(),
         "serving the last complete Cursor catalog with fresh BYOK entries"
@@ -768,18 +773,6 @@ fn first_string_field(payload: &[u8], tag: u64) -> Option<&str> {
         }
     }
     None
-}
-
-/// Refuses to answer with a partial catalog. Cursor prunes every hidden model
-/// missing from a successful response, so the local-only fallback used to lose
-/// the user's preferences whenever the first request after a restart failed.
-fn missing_catalog_error() -> Error {
-    tracing::error!(
-        "no complete Cursor catalog is cached; refusing to serve a partial catalog that would reset model preferences"
-    );
-    Error::Protocol(
-        "Cursor AvailableModels is unavailable and no complete catalog is cached".into(),
-    )
 }
 
 /// Names from the repeated `models` field (2). Real `AvailableModels` responses
@@ -1827,8 +1820,15 @@ mod catalog_cache_tests {
     }
 
     #[test]
-    fn fallback_requires_a_cached_catalog() {
-        assert!(fallback_catalog_body(None, b"FRESH", &std::collections::HashSet::new()).is_err());
+    fn fallback_without_a_cached_catalog_serves_byok_models_only() {
+        let local_model = length_delimited(1, b"local-model-hash");
+        let mut local = length_delimited(1, b"local-model-hash");
+        local.extend_from_slice(&length_delimited(2, &local_model));
+
+        let out = fallback_catalog_body(None, &local, &std::collections::HashSet::new()).unwrap();
+
+        assert_eq!(out, local);
+        assert_eq!(top_level_models(&out), vec!["local-model-hash"]);
     }
 
     #[test]

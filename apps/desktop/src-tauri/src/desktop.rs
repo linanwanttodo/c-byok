@@ -142,18 +142,42 @@ fn create_main_window(
 }
 
 /// 按需打开主窗口:webview 仅在需要界面时创建,关闭窗口即销毁释放内存。
-pub(crate) fn open_main_window(app: &AppHandle) -> tauri::Result<()> {
+/// 只能在主线程调用:创建窗口与 setup 之间必须串行,否则两条路径都会看到
+/// 不存在的 "main" 窗口并各自建出一个。
+pub(crate) fn open_main_window(app: &AppHandle, source: &'static str) -> tauri::Result<()> {
     if let Some(window) = app.get_webview_window(MAIN_WINDOW_LABEL) {
+        tracing::info!(source, "showing the existing main window");
         let _ = window.unminimize();
         let _ = window.show();
         let _ = window.set_focus();
         return Ok(());
     }
-    let address = app.state::<DesktopRuntime>().server_addr;
+    let Some(runtime) = app.try_state::<DesktopRuntime>() else {
+        tracing::warn!(
+            source,
+            "main window requested before the desktop runtime is ready"
+        );
+        return Ok(());
+    };
+    let address = runtime.server_addr;
+    tracing::info!(source, "creating the main window");
     let window = create_main_window(app, address)?;
     window.show()?;
     window.set_focus()?;
     Ok(())
+}
+
+/// 单实例转发后由插件回调触发。zbus 的 D-Bus 执行线程不能直接建窗:
+/// setup 完成前 `app.state()` 会 panic,且与 setup 并发时会产生两个窗口。
+fn schedule_main_window(app: &AppHandle) {
+    let handle = app.clone();
+    if let Err(error) = app.run_on_main_thread(move || {
+        if let Err(error) = open_main_window(&handle, "single-instance") {
+            tracing::warn!(%error, "failed to open the main window for a second instance");
+        }
+    }) {
+        tracing::warn!(%error, "failed to schedule the main window for a second instance");
+    }
 }
 
 pub fn run() -> ExitCode {
@@ -201,7 +225,7 @@ pub fn run() -> ExitCode {
         ])
         .plugin(tauri_plugin_single_instance::init(|app, args, _| {
             if !args.iter().any(|arg| arg == AUTOSTART_ARG) {
-                let _ = open_main_window(app);
+                schedule_main_window(app);
             }
         }))
         .plugin(tauri_plugin_clipboard_manager::init())
@@ -257,10 +281,18 @@ pub fn run() -> ExitCode {
             tauri::async_runtime::spawn(async move {
                 match tokio::net::TcpListener::bind(mobile_addr).await {
                     Ok(listener) => {
-                        if let Ok(address) = listener.local_addr() {
-                            cursor_server::control::set_mobile_advertised_port(address.port());
+                        let mobile_address = listener.local_addr().ok();
+                        if let Some(mobile_address) = mobile_address {
+                            cursor_server::control::set_mobile_advertised_port(
+                                mobile_address.port(),
+                            );
                         }
-                        tracing::info!(%address, "mobile pairing gateway listening");
+                        tracing::info!(
+                            address = %mobile_address
+                                .map(|address| address.to_string())
+                                .unwrap_or_default(),
+                            "mobile pairing gateway listening"
+                        );
                         if let Err(error) = axum::serve(
                             listener,
                             cursor_server::control::mobile_router(mobile_control),
@@ -292,7 +324,7 @@ pub fn run() -> ExitCode {
             if desktop_settings.silent_start && started_by_autostart {
                 tracing::info!("silent autostart enabled; starting without the main window");
             } else {
-                open_main_window(app.handle())?;
+                open_main_window(app.handle(), "startup")?;
             }
             tray::create(app)?;
             crate::update::signal_ready_if_requested()?;
@@ -353,7 +385,7 @@ pub fn run() -> ExitCode {
             has_visible_windows: false,
             ..
         } => {
-            let _ = open_main_window(app);
+            let _ = open_main_window(app, "reopen");
         }
         _ => {}
     });

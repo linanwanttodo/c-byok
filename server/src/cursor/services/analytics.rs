@@ -37,6 +37,10 @@ const AGENT_HOST_GATE: &str = "cursor_agent_host";
 const AGENT_WEBSOCKET_GATE: &str = "nal_websocket_client";
 /// Keep JSON schema transport on for MCP tool arguments.
 const MCP_INPUT_SCHEMA_JSON_GATE: &str = "mcp_input_schema_json";
+/// Cursor's Agents window only enables its translations (and the language
+/// switcher in its settings) when this gate is on. The local bootstrap must
+/// mirror it, otherwise the BYOK takeover silently hides the language option.
+const MOLTEN_I18N_GATE: &str = "molten_i18n";
 const LOCAL_RULE: &str = "local_enabled";
 
 #[derive(Clone, PartialEq, Message)]
@@ -144,6 +148,7 @@ fn enable_agent_retries(config: &mut Value) -> Result<()> {
         AGENT_GOAL_CONTINUATION_GATE,
         ENABLE_GOAL_TOOLS_GATE,
         AGENT_HOST_LOCAL_LOOP_GATE,
+        MOLTEN_I18N_GATE,
     ]
     .map(|name| statsig_key(config, name));
     let disabled_gates =
@@ -255,6 +260,8 @@ mod tests {
         assert_eq!(gates[META_MCP_TOOL_GATE]["value"], true);
         assert_eq!(gates[AGENT_HOST_LOCAL_LOOP_GATE]["value"], true);
         assert_eq!(gates[AGENT_GOAL_CONTINUATION_GATE]["value"], true);
+        // Missing this gate hides the Agents window language switcher.
+        assert_eq!(gates[MOLTEN_I18N_GATE]["value"], true);
         // Cursor's own agent host and its WebSocket transport bypass the local
         // backend, so both must be off for agent turns to reach this server.
         assert_eq!(gates[AGENT_HOST_GATE]["value"], false);

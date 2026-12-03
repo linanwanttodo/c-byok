@@ -34,7 +34,7 @@ pub struct NetworkClients {
 struct ClientCache {
     default: Option<reqwest::Client>,
     cursor: Option<reqwest::Client>,
-    cursor_http2: Option<reqwest::Client>,
+    cursor_agent: Option<reqwest::Client>,
     provider: Option<(Duration, reqwest::Client)>,
     /// Fingerprint of the proxy configuration the cached clients were built
     /// with, and when the fingerprint was last recomputed.
@@ -80,23 +80,24 @@ impl NetworkClients {
         Ok(client)
     }
 
-    /// Cursor's agent backend streams requests and responses at once, so it
-    /// needs HTTP/2 while every other client stays on HTTP/1.1.
-    pub async fn cursor_http2_client(&self) -> Result<reqwest::Client> {
+    /// Cursor's agent backend (`agentn.api5.cursor.sh`) only accepts HTTP/2
+    /// while every other Cursor host also speaks HTTP/1.1. The version is
+    /// negotiated through ALPN instead of prior knowledge so a host that only
+    /// offers one of the two still works.
+    pub async fn cursor_agent_client(&self) -> Result<reqwest::Client> {
         self.invalidate_if_proxy_changed().await;
-        if let Some(client) = self.cache.read().await.cursor_http2.clone() {
+        if let Some(client) = self.cache.read().await.cursor_agent.clone() {
             return Ok(client);
         }
         let mut cache = self.cache.write().await;
-        if let Some(client) = cache.cursor_http2.clone() {
+        if let Some(client) = cache.cursor_agent.clone() {
             return Ok(client);
         }
-        let client = client_builder(&self.store)
+        let client = agent_client_builder(&self.store)
             .await?
             .redirect(reqwest::redirect::Policy::none())
-            .http2_prior_knowledge()
             .build()?;
-        cache.cursor_http2 = Some(client.clone());
+        cache.cursor_agent = Some(client.clone());
         Ok(client)
     }
 
@@ -256,11 +257,24 @@ mod macos {
 }
 
 pub async fn client_builder(store: &Store) -> Result<reqwest::ClientBuilder> {
+    builder(store, true).await
+}
+
+/// Client for Cursor's agent hosts. Unlike `client_builder` it does not force
+/// HTTP/1.1, so ALPN negotiates HTTP/2 with the agent backend.
+async fn agent_client_builder(store: &Store) -> Result<reqwest::ClientBuilder> {
+    builder(store, false).await
+}
+
+async fn builder(store: &Store, http1_only: bool) -> Result<reqwest::ClientBuilder> {
     let settings = store.proxy_settings_secret().await?;
     // Use the platform TLS stack for compatibility with provider gateways that
     // only offer legacy TLS 1.2 cipher suites unsupported by rustls. Only the
     // Cursor agent relay opts into HTTP/2.
-    let mut builder = reqwest::Client::builder().use_native_tls().http1_only();
+    let mut builder = reqwest::Client::builder().use_native_tls();
+    if http1_only {
+        builder = builder.http1_only();
+    }
     if settings.mode.is_custom() {
         builder = builder.proxy(custom_proxy(&settings)?);
     }

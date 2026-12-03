@@ -17,7 +17,6 @@ pub const UPSTREAM_URL_HEADER: &str = "x-server-upstream-url";
 pub struct CursorProxy {
     clients: crate::network::NetworkClients,
     upstream: String,
-    http2: bool,
 }
 
 pub struct BufferedResponse {
@@ -52,7 +51,6 @@ impl CursorProxy {
         Self {
             clients,
             upstream: CURSOR_UPSTREAM.into(),
-            http2: false,
         }
     }
 
@@ -61,7 +59,6 @@ impl CursorProxy {
         Self {
             clients,
             upstream: AGENT_UPSTREAM.into(),
-            http2: true,
         }
     }
 
@@ -73,17 +70,36 @@ impl CursorProxy {
         Self {
             clients,
             upstream: upstream.into(),
-            http2: false,
         }
     }
 
-    async fn client(&self) -> Result<reqwest::Client> {
-        if self.http2 {
-            self.clients.cursor_http2_client().await
+    /// The MITM proxy rewrites every Cursor host to the local backend and
+    /// forwards the original URL in a header, so the destination host - not
+    /// the router that received the request - decides the HTTP version.
+    async fn client_for(&self, url: &str) -> Result<reqwest::Client> {
+        let host = reqwest::Url::parse(url)
+            .ok()
+            .and_then(|url| url.host_str().map(str::to_owned));
+        if host.as_deref().is_some_and(is_agent_host) {
+            self.clients.cursor_agent_client().await
         } else {
             self.clients.cursor_client().await
         }
     }
+
+    pub(crate) fn network(&self) -> &crate::network::NetworkClients {
+        &self.clients
+    }
+}
+
+/// Cursor's agent backends only answer over HTTP/2; every other Cursor host
+/// also accepts HTTP/1.1.
+fn is_agent_host(host: &str) -> bool {
+    let host = host.trim_end_matches('.').to_ascii_lowercase();
+    matches!(
+        host.as_str(),
+        "agent.api5.cursor.sh" | "agentn.api5.cursor.sh"
+    )
 }
 
 pub async fn forward(
@@ -123,7 +139,7 @@ async fn forward_request(
     headers.remove(header::HOST);
     remove_hop_by_hop_headers(&mut headers);
 
-    let client = proxy.client().await?;
+    let client = proxy.client_for(&url).await?;
     let upstream = client
         .request(parts.method.clone(), url)
         .headers(headers)
@@ -138,7 +154,7 @@ async fn forward_request(
                 method = %parts.method,
                 path,
                 elapsed_ms = started.elapsed().as_millis(),
-                %error,
+                error = ?error,
                 "Cursor upstream request failed"
             );
             return Err(error.into());
@@ -188,7 +204,7 @@ pub async fn forward_buffered(
         .await
         .map_err(|error| crate::Error::Protocol(format!("cannot read request body: {error}")))?;
     let upstream = proxy
-        .client()
+        .client_for(&url)
         .await?
         .request(parts.method, url)
         .headers(headers)
@@ -252,4 +268,29 @@ fn remove_hop_by_hop_headers(headers: &mut axum::http::HeaderMap) {
         headers.remove(name);
     }
     headers.remove("keep-alive");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_agent_host;
+
+    #[test]
+    fn agent_hosts_are_the_only_ones_needing_http2() {
+        for host in [
+            "agent.api5.cursor.sh",
+            "agentn.api5.cursor.sh",
+            "AGENTN.API5.CURSOR.SH.",
+        ] {
+            assert!(is_agent_host(host), "{host}");
+        }
+        for host in [
+            "api2.cursor.sh",
+            "api3.cursor.sh",
+            "api5.cursor.sh",
+            "example.com",
+            "",
+        ] {
+            assert!(!is_agent_host(host), "{host}");
+        }
+    }
 }

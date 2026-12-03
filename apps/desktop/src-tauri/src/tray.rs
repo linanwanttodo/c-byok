@@ -37,7 +37,7 @@ pub fn create(app: &mut App) -> tauri::Result<()> {
         .show_menu_on_left_click(cfg!(target_os = "macos"))
         .on_menu_event(|app, event| match event.id().as_ref() {
             OPEN_MENU_ID => {
-                let _ = open_main_window(app);
+                let _ = open_main_window(app, "tray-menu");
             }
             QUIT_MENU_ID => app.exit(0),
             _ => {}
@@ -50,7 +50,7 @@ pub fn create(app: &mut App) -> tauri::Result<()> {
                 ..
             } = event
             {
-                let _ = open_main_window(tray.app_handle());
+                let _ = open_main_window(tray.app_handle(), "tray-click");
             }
 
             #[cfg(not(target_os = "windows"))]

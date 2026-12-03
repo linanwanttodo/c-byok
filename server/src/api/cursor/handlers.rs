@@ -16,7 +16,7 @@ use crate::{
     api::cursor::{
         bidi,
         proxy::{self, CursorProxy},
-        run_sse,
+        run_http2, run_sse,
     },
     cursor::{
         inference::{
@@ -59,6 +59,7 @@ fn router_with_proxy(
     let official_catalog = OfficialCatalog::new();
     let inference_service =
         InferenceService::new(registry.clone(), official_catalog.clone(), proxy.clone());
+    let agent_route = run_http2::run_route(registry.clone(), proxy.network().clone());
     let router = Router::new()
         .route("/__byok-api__/healthz", get(health))
         .route("/agent.v1.AgentService/RunSSE", post(run_sse_handler))
@@ -237,7 +238,8 @@ fn router_with_proxy(
         .layer(Extension(free_entitlements))
         .layer(Extension(inference_service.clone()))
         .layer(Extension(official_catalog))
-        .with_state(registry);
+        .with_state(registry)
+        .merge(agent_route);
     (router, Arc::new(inference_service))
 }
 
