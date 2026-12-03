@@ -62,13 +62,15 @@ pub async fn bootstrap_statsig(
         return local_response(&store, user_id.as_deref()).await;
     }
     match proxy::forward_buffered(&upstream, request).await {
-        Ok(response) if response.status.is_success() => match patch_upstream(&store, response).await {
-            Ok(response) => Ok(response),
-            Err(error) => {
-                tracing::warn!(%error, "Cursor Statsig bootstrap was invalid; using local bootstrap");
-                local_response(&store, user_id.as_deref()).await
+        Ok(response) if response.status.is_success() => {
+            match patch_upstream(&store, response).await {
+                Ok(response) => Ok(response),
+                Err(error) => {
+                    tracing::warn!(%error, "Cursor Statsig bootstrap was invalid; using local bootstrap");
+                    local_response(&store, user_id.as_deref()).await
+                }
             }
-        },
+        }
         Ok(response) => {
             tracing::warn!(status = %response.status, "Cursor Statsig bootstrap was rejected; using local bootstrap");
             local_response(&store, user_id.as_deref()).await
@@ -137,11 +139,7 @@ async fn local_response(
 
 /// 本地兜底配置：以最近一次成功拉取的 Cursor 配置为基线，只覆盖身份字段
 /// 与 BYOK 必须改写的门控。这样 Cursor 新增的功能门控不需要改代码。
-fn local_config(
-    cached: Option<&str>,
-    user_id: &str,
-    generated_at_ms: u64,
-) -> Result<Value> {
+fn local_config(cached: Option<&str>, user_id: &str, generated_at_ms: u64) -> Result<Value> {
     let mut config = cached
         .and_then(|raw| serde_json::from_str::<Value>(raw).ok())
         .filter(Value::is_object)

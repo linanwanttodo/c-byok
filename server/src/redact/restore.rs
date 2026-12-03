@@ -61,9 +61,8 @@ impl StreamBuffer {
 
 pub fn restore(text: &str) -> String {
     static PLACEHOLDER: OnceLock<Regex> = OnceLock::new();
-    let regex = PLACEHOLDER.get_or_init(|| {
-        Regex::new(r"\{\{([A-Z_]+)_([0-9a-f]{8})\}\}").expect("placeholder regex")
-    });
+    let regex = PLACEHOLDER
+        .get_or_init(|| Regex::new(r"\{\{([A-Z_]+)_([0-9a-f]{8})\}\}").expect("placeholder regex"));
     regex
         .replace_all(text, |captures: &regex::Captures<'_>| {
             let placeholder = captures.get(0).expect("whole match").as_str();

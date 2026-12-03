@@ -40,8 +40,8 @@ fn is_real_email(value: &str) -> bool {
         return false;
     }
     const FILE_EXTENSIONS: [&str; 15] = [
-        "png", "jpg", "jpeg", "gif", "svg", "webp", "json", "md", "ts", "tsx", "js", "rs",
-        "css", "scss", "html",
+        "png", "jpg", "jpeg", "gif", "svg", "webp", "json", "md", "ts", "tsx", "js", "rs", "css",
+        "scss", "html",
     ];
     match lower.rsplit_once('.') {
         Some((_, extension)) => !FILE_EXTENSIONS.contains(&extension),
@@ -173,7 +173,10 @@ mod tests {
         let first = placeholder("API_KEY", "sk-abcdefghijklmnopqrstuvwxyz");
         let second = placeholder("API_KEY", "sk-abcdefghijklmnopqrstuvwxyz");
         assert_eq!(first, second);
-        assert_ne!(first, placeholder("SECRET", "sk-abcdefghijklmnopqrstuvwxyz"));
+        assert_ne!(
+            first,
+            placeholder("SECRET", "sk-abcdefghijklmnopqrstuvwxyz")
+        );
         assert!(first.starts_with("{{API_KEY_") && first.ends_with("}}"));
     }
 

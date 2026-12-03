@@ -42,7 +42,9 @@ pub async fn start(State(service): State<ControlService>) -> Result<Json<Value>>
         .await?
         .ok_or_else(|| Error::Config("请先在 ACP 页选择一个 Agent".into()))?;
     let initialize = start_agent(&command).await?;
-    Ok(Json(json!({ "command": command, "initialize": initialize })))
+    Ok(Json(
+        json!({ "command": command, "initialize": initialize }),
+    ))
 }
 
 pub async fn stop() -> Result<Json<Value>> {

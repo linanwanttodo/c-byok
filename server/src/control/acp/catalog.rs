@@ -212,8 +212,8 @@ pub const CATALOG: &[LaunchSpec] = &[
 
 /// PATH plus every catalog agent's installer directory.
 pub fn search_path() -> Vec<PathBuf> {
-    let mut dirs = std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default())
-        .collect::<Vec<_>>();
+    let mut dirs =
+        std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default()).collect::<Vec<_>>();
     for spec in CATALOG {
         for dir in spec.install_dirs {
             if let Some(path) = expand_dir(dir) {

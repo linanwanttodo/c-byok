@@ -239,7 +239,10 @@ fn handle_terminal(
     request: &Value,
     terminals: &Arc<Mutex<HashMap<u64, super::terminal::Terminal>>>,
 ) -> Value {
-    let kind = request.get("type").and_then(Value::as_str).unwrap_or_default();
+    let kind = request
+        .get("type")
+        .and_then(Value::as_str)
+        .unwrap_or_default();
     let id = request.get("id").cloned();
     let data = request.get("data").cloned().unwrap_or(Value::Null);
     let Some(terminal_id) = data.get("terminal_id").and_then(Value::as_u64) else {
@@ -265,7 +268,9 @@ fn handle_terminal(
         _ => Ok(()),
     };
     match result {
-        Ok(()) => json!({ "type": "terminal_ack", "id": id, "data": { "terminal_id": terminal_id } }),
+        Ok(()) => {
+            json!({ "type": "terminal_ack", "id": id, "data": { "terminal_id": terminal_id } })
+        }
         Err(error) => json!({ "type": "error", "id": id, "data": error.to_string() }),
     }
 }
@@ -302,7 +307,10 @@ async fn chat_task(
         .unwrap_or_default();
     if model.is_empty() || messages.is_empty() {
         let _ = tx
-            .send(json!({ "type": "error", "id": id, "data": "chat 需要 model 与 messages" }).to_string())
+            .send(
+                json!({ "type": "error", "id": id, "data": "chat 需要 model 与 messages" })
+                    .to_string(),
+            )
             .await;
         return;
     }
@@ -310,7 +318,10 @@ async fn chat_task(
     let token = CancellationToken::new();
     let key = request.get("id").and_then(Value::as_u64);
     if let Some(key) = key {
-        cancellations.lock().expect("chat tokens").insert(key, token.clone());
+        cancellations
+            .lock()
+            .expect("chat tokens")
+            .insert(key, token.clone());
     }
     let mut stream = service.chat_stream(&model, &messages, token.clone());
     while let Some(event) = stream.next().await {
@@ -323,7 +334,11 @@ async fn chat_task(
                 json!({ "type": "chat_thinking", "id": id, "data": { "text": text } }),
                 false,
             ),
-            Ok(ModelEvent::ToolCallStart { index, call_id, name }) => (
+            Ok(ModelEvent::ToolCallStart {
+                index,
+                call_id,
+                name,
+            }) => (
                 json!({ "type": "chat_tool_start", "id": id, "data": { "index": index, "call_id": call_id, "name": name } }),
                 false,
             ),
@@ -386,8 +401,7 @@ async fn handle(service: &ControlService, request: Value) -> Value {
             match crate::control::acp::api::command_for_id(id) {
                 Ok(command) => match service.store().set_acp_agent_command(Some(&command)).await {
                     Ok(()) => {
-                        let payload =
-                            crate::control::acp::api::agents_value(Some(command));
+                        let payload = crate::control::acp::api::agents_value(Some(command));
                         json!({ "type": "acp_agents", "data": payload })
                     }
                     Err(error) => error_value(&error),

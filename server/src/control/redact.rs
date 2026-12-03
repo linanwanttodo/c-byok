@@ -19,10 +19,7 @@ pub async fn update(
     State(service): State<ControlService>,
     Json(settings): Json<RedactSettings>,
 ) -> Result<Json<Value>> {
-    service
-        .store()
-        .set_redact_enabled(settings.enabled)
-        .await?;
+    service.store().set_redact_enabled(settings.enabled).await?;
     Ok(Json(payload(&service).await?))
 }
 

@@ -71,7 +71,7 @@ fn mask_value(value: &mut Value) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::{ModelRequest, ModelSpec, PromptSpec, ProjectedMessage, Role};
+    use crate::model::{ModelRequest, ModelSpec, ProjectedMessage, PromptSpec, Role};
 
     fn request_with_history() -> ModelRequest {
         ModelRequest {
@@ -114,6 +114,9 @@ mod tests {
         mask_value(&mut value);
         assert_eq!(value["model"], "gpt-5");
         assert_eq!(value["call_id"], "abc");
-        assert!(value["payload"].as_str().expect("payload").contains("{{PHONE_"));
+        assert!(value["payload"]
+            .as_str()
+            .expect("payload")
+            .contains("{{PHONE_"));
     }
 }

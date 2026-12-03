@@ -94,7 +94,9 @@ async fn selection_round_trips_through_the_detected_agents() {
     )
     .await;
     assert_eq!(selected["selected_id"], Value::String(id));
-    assert!(selected["command"].as_str().is_some_and(|value| !value.is_empty()));
+    assert!(selected["command"]
+        .as_str()
+        .is_some_and(|value| !value.is_empty()));
 }
 
 #[tokio::test]
