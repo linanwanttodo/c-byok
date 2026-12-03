@@ -6,7 +6,9 @@
 
 use std::collections::HashMap;
 use std::net::SocketAddr;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
+
+use tokio_util::sync::CancellationToken;
 
 use axum::{
     extract::{Query, State, WebSocketUpgrade},
@@ -17,6 +19,7 @@ use axum::{
 use serde_json::{json, Value};
 
 use crate::control::ControlService;
+use crate::provider::ModelEvent;
 
 const CONNECTED_HINT: &str = "mobile gateway connected";
 const DEFAULT_MOBILE_PORT: u16 = 13294;
@@ -133,10 +136,18 @@ async fn session(socket: axum::extract::ws::WebSocket, service: ControlService) 
     use futures_util::{SinkExt, StreamExt};
 
     let (mut sink, mut stream) = socket.split();
-    let _ = sink.send(Message::Text(CONNECTED_HINT.into())).await;
+    let (out_tx, mut out_rx) = tokio::sync::mpsc::channel::<String>(128);
+    let _ = out_tx.send(CONNECTED_HINT.into()).await;
     let mut events = crate::control::acp::subscribe_events();
+    let cancellations: Arc<Mutex<HashMap<u64, CancellationToken>>> = Arc::default();
     loop {
         tokio::select! {
+            // 流式对话与后台任务写回的帧。
+            Some(message) = out_rx.recv() => {
+                if sink.send(Message::Text(message.into())).await.is_err() {
+                    return;
+                }
+            }
             // ACP Agent 通知（session/update 等流式事件）实时推送给手机。
             event = events.recv() => {
                 match event {
@@ -151,22 +162,126 @@ async fn session(socket: axum::extract::ws::WebSocket, service: ControlService) 
                     Err(_) => return,
                 }
             }
-            // 手机端请求：JSON RPC（ping / models / acp_start / acp_request 等）。
+            // 手机端请求：JSON RPC（ping / models / chat / acp_start ...）。
             incoming = stream.next() => {
                 let Some(Ok(Message::Text(text))) = incoming else { return; };
-                let reply = match serde_json::from_str::<Value>(&text) {
-                    Ok(request) => handle(&service, request).await,
-                    Err(error) => json!({ "type": "error", "data": format!("invalid json: {error}") }),
+                let Ok(request) = serde_json::from_str::<Value>(&text) else {
+                    let _ = sink.send(Message::Text(
+                        json!({ "type": "error", "data": "invalid json" }).to_string().into()
+                    )).await;
+                    continue;
                 };
-                let message = match serde_json::to_string(&reply) {
-                    Ok(message) => message,
-                    Err(_) => continue,
-                };
-                if sink.send(Message::Text(message.into())).await.is_err() {
-                    return;
+                let kind = request.get("type").and_then(Value::as_str).unwrap_or_default();
+                match kind {
+                    "chat" => {
+                        let task_service = service.clone();
+                        let tx = out_tx.clone();
+                        let tokens = cancellations.clone();
+                        tokio::spawn(async move {
+                            chat_task(task_service, request, tx, tokens).await;
+                        });
+                    }
+                    "chat_cancel" => {
+                        if let Some(id) = request.get("id").and_then(Value::as_u64) {
+                            if let Some(token) = cancellations.lock().expect("chat tokens").remove(&id) {
+                                token.cancel();
+                            }
+                        }
+                    }
+                    _ => {
+                        let reply = handle(&service, request).await;
+                        let Ok(message) = serde_json::to_string(&reply) else { continue; };
+                        if sink.send(Message::Text(message.into())).await.is_err() {
+                            return;
+                        }
+                    }
                 }
             }
         }
+    }
+}
+
+/// 一个流式对话：把 provider 事件翻译成手机可渲染的增量帧。
+async fn chat_task(
+    service: ControlService,
+    request: Value,
+    tx: tokio::sync::mpsc::Sender<String>,
+    cancellations: Arc<Mutex<HashMap<u64, CancellationToken>>>,
+) {
+    use futures_util::StreamExt;
+
+    let id = request.get("id").cloned();
+    let data = request.get("data").cloned().unwrap_or(Value::Null);
+    let model = data
+        .get("model")
+        .and_then(Value::as_str)
+        .unwrap_or_default()
+        .to_owned();
+    let messages = data
+        .get("messages")
+        .and_then(Value::as_array)
+        .map(|messages| {
+            messages
+                .iter()
+                .filter_map(|message| {
+                    let role = message.get("role")?.as_str()?.to_owned();
+                    let content = message.get("content")?.as_str()?.to_owned();
+                    Some((role, content))
+                })
+                .collect::<Vec<_>>()
+        })
+        .unwrap_or_default();
+    if model.is_empty() || messages.is_empty() {
+        let _ = tx
+            .send(json!({ "type": "error", "id": id, "data": "chat 需要 model 与 messages" }).to_string())
+            .await;
+        return;
+    }
+
+    let token = CancellationToken::new();
+    let key = request.get("id").and_then(Value::as_u64);
+    if let Some(key) = key {
+        cancellations.lock().expect("chat tokens").insert(key, token.clone());
+    }
+    let mut stream = service.chat_stream(&model, &messages, token.clone());
+    while let Some(event) = stream.next().await {
+        let (message, done) = match event {
+            Ok(ModelEvent::TextDelta(text)) => (
+                json!({ "type": "chat_delta", "id": id, "data": { "text": text } }),
+                false,
+            ),
+            Ok(ModelEvent::ThinkingDelta(text)) => (
+                json!({ "type": "chat_thinking", "id": id, "data": { "text": text } }),
+                false,
+            ),
+            Ok(ModelEvent::ToolCallStart { index, call_id, name }) => (
+                json!({ "type": "chat_tool_start", "id": id, "data": { "index": index, "call_id": call_id, "name": name } }),
+                false,
+            ),
+            Ok(ModelEvent::ToolCallArgumentsDelta { index, delta }) => (
+                json!({ "type": "chat_tool_args", "id": id, "data": { "index": index, "delta": delta } }),
+                false,
+            ),
+            Ok(ModelEvent::ToolCallEnd { index }) => (
+                json!({ "type": "chat_tool_end", "id": id, "data": { "index": index } }),
+                false,
+            ),
+            Ok(ModelEvent::Done(reason)) => (
+                json!({ "type": "chat_done", "id": id, "data": { "reason": format!("{reason:?}") } }),
+                true,
+            ),
+            Ok(_) => continue,
+            Err(error) => (
+                json!({ "type": "error", "id": id, "data": error.to_string() }),
+                true,
+            ),
+        };
+        if tx.send(message.to_string()).await.is_err() || done {
+            break;
+        }
+    }
+    if let Some(key) = key {
+        cancellations.lock().expect("chat tokens").remove(&key);
     }
 }
 
@@ -186,6 +301,31 @@ async fn handle(service: &ControlService, request: Value) -> Value {
             Ok(model) => json!({ "type": "default_model", "data": model }),
             Err(error) => error_value(&error),
         },
+        "acp_agents" => {
+            let command = service.store().acp_agent_command().await.ok().flatten();
+            json!({
+                "type": "acp_agents",
+                "data": crate::control::acp::api::agents_value(command),
+            })
+        }
+        "acp_select" => {
+            let id = request
+                .get("data")
+                .and_then(|data| data.get("id"))
+                .and_then(Value::as_str)
+                .unwrap_or_default();
+            match crate::control::acp::api::command_for_id(id) {
+                Ok(command) => match service.store().set_acp_agent_command(Some(&command)).await {
+                    Ok(()) => {
+                        let payload =
+                            crate::control::acp::api::agents_value(Some(command));
+                        json!({ "type": "acp_agents", "data": payload })
+                    }
+                    Err(error) => error_value(&error),
+                },
+                Err(error) => error_value(&error),
+            }
+        }
         "acp_start" => match service.store().acp_agent_command().await {
             Ok(Some(command)) => {
                 let result = crate::control::acp::start(&command).await;

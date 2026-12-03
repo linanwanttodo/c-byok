@@ -56,6 +56,20 @@ pub async fn status(State(service): State<ControlService>) -> Result<Json<Value>
     Ok(Json(status))
 }
 
+pub(crate) fn agents_value(command: Option<String>) -> Value {
+    agents_payload(command)
+}
+
+/// 按检测条目 id 生成启动命令行（手机端选择 Agent 时使用）。
+pub(crate) fn command_for_id(id: &str) -> Result<String> {
+    let agents = detect::detect();
+    let agent = agents
+        .iter()
+        .find(|agent| agent.id == id)
+        .ok_or_else(|| Error::Config("找不到该 ACP Agent，请重新检测".into()))?;
+    Ok(agent.command_line())
+}
+
 fn agents_payload(command: Option<String>) -> Value {
     let agents = detect::detect();
     let selected_id = command.as_deref().and_then(|command| {

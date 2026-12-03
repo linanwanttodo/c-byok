@@ -28,7 +28,7 @@ export default function ScanScreen() {
       await connect(buildPairingUrl(pairing));
       await request("ping");
       await savePairing(pairing);
-      router.replace("/models");
+      router.replace("/");
     } catch (cause) {
       scanned.current = false;
       setError(cause instanceof Error ? cause.message : String(cause));

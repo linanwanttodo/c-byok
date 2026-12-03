@@ -163,6 +163,53 @@ impl ControlService {
         &self.store
     }
 
+    /// 手机端简单对话：把角色/文本历史转成 provider 调用并返回流式事件。
+    pub fn chat_stream(
+        &self,
+        model_hash: &str,
+        messages: &[(String, String)],
+        cancellation: CancellationToken,
+    ) -> crate::provider::ProviderStream {
+        let id = format!("mobile-chat:{}", uuid::Uuid::new_v4());
+        let history = messages
+            .iter()
+            .map(|(role, text)| ProjectedMessage {
+                message_id: uuid::Uuid::new_v4().to_string(),
+                role: if role == "assistant" {
+                    Role::Assistant
+                } else {
+                    Role::User
+                },
+                content: if role == "assistant" {
+                    ProjectedContent::Assistant {
+                        text: text.clone(),
+                        thinking: String::new(),
+                        replay_state: None,
+                        calls: Vec::new(),
+                    }
+                } else {
+                    ProjectedContent::Parts(vec![ContentPart::Text { text: text.clone() }])
+                },
+            })
+            .collect();
+        let invocation = ModelInvocation {
+            call_id: id.clone(),
+            run_id: id.clone(),
+            conversation_id: id,
+            prompt_cache_enabled: false,
+            provider_call_index: 0,
+            request: ModelRequest {
+                prompt: PromptSpec {
+                    instructions: String::new(),
+                    tools: Vec::new(),
+                },
+                model: ModelSpec::new(model_hash),
+                history,
+            },
+        };
+        self.provider.stream(invocation, cancellation)
+    }
+
     pub async fn plugins(&self) -> Vec<PluginDescriptor> {
         self.plugins.plugins().await
     }

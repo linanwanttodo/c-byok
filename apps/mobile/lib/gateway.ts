@@ -18,6 +18,7 @@ const REQUEST_TIMEOUT_MS = 15000;
 let nextID = 1;
 let socket: WebSocket | null = null;
 const pending = new Map<number, Pending>();
+const streams = new Map<number, (reply: Reply) => void>();
 const eventListeners = new Set<(reply: Reply) => void>();
 
 function dispatch(raw: string) {
@@ -29,6 +30,12 @@ function dispatch(raw: string) {
   }
   if (typeof reply?.type !== "string") return;
   if (typeof reply.id === "number") {
+    const stream = streams.get(reply.id);
+    if (stream) {
+      if (reply.type === "chat_done" || reply.type === "error") streams.delete(reply.id);
+      stream(reply);
+      return;
+    }
     const waiting = pending.get(reply.id);
     if (!waiting) return;
     pending.delete(reply.id);
@@ -48,6 +55,10 @@ function failAll(error: Error) {
     clearTimeout(waiting.timer);
     waiting.reject(error);
     pending.delete(id);
+  }
+  for (const [id, stream] of streams) {
+    stream({ type: "error", data: error.message });
+    streams.delete(id);
   }
 }
 
@@ -116,5 +127,57 @@ export function onEvent(listener: (reply: Reply) => void): () => void {
   eventListeners.add(listener);
   return () => {
     eventListeners.delete(listener);
+  };
+}
+
+export interface ChatMessage {
+  role: "user" | "assistant";
+  content: string;
+}
+
+export interface ChatHandlers {
+  onDelta?: (text: string) => void;
+  onThinking?: (text: string) => void;
+  onToolStart?: (name: string) => void;
+  onDone?: (reason: string) => void;
+  onError?: (message: string) => void;
+}
+
+/// 流式对话：每帧带同一个 id，done/error 时结束。
+export function streamChat(model: string, messages: ChatMessage[], handlers: ChatHandlers): () => void {
+  const active = socket;
+  if (!active || active.readyState !== WebSocket.OPEN) {
+    handlers.onError?.("尚未连接到电脑");
+    return () => undefined;
+  }
+  const id = nextID++;
+  streams.set(id, (reply) => {
+    const data = (reply.data ?? {}) as Record<string, unknown>;
+    switch (reply.type) {
+      case "chat_delta":
+        handlers.onDelta?.(String(data.text ?? ""));
+        break;
+      case "chat_thinking":
+        handlers.onThinking?.(String(data.text ?? ""));
+        break;
+      case "chat_tool_start":
+        handlers.onToolStart?.(String(data.name ?? "tool"));
+        break;
+      case "chat_done":
+        handlers.onDone?.(String(data.reason ?? "end_turn"));
+        break;
+      case "error":
+        handlers.onError?.(String(reply.data ?? "桌面端返回错误"));
+        break;
+      default:
+        break;
+    }
+  });
+  active.send(JSON.stringify({ type: "chat", id, data: { model, messages } }));
+  return () => {
+    if (!streams.delete(id)) return;
+    if (socket && socket.readyState === WebSocket.OPEN) {
+      socket.send(JSON.stringify({ type: "chat_cancel", id }));
+    }
   };
 }
