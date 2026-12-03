@@ -29,6 +29,11 @@ export function AcpPage() {
 
   useEffect(() => {
     void refresh();
+    // 手机端也能启动 Agent；定期刷新运行状态，桌面端保持同步。
+    const timer = setInterval(() => {
+      void api.acpStatus().then(setStatus).catch(() => undefined);
+    }, 5000);
+    return () => clearInterval(timer);
   }, [refresh]);
 
   const run = async (action: () => Promise<unknown>) => {
