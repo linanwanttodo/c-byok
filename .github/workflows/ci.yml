@@ -43,6 +43,12 @@ jobs:
         with:
           workspaces: ". -> target"
 
+      # tauri::generate_context! validates the configured frontendDist at
+      # compile time, so a fresh checkout needs the directory to exist before
+      # any cargo check/clippy/test can build the desktop crate.
+      - name: Prepare desktop asset directory
+        run: mkdir -p apps/desktop/dist
+
       - name: Check formatting
         run: cargo fmt --all -- --check
 
