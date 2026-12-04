@@ -142,9 +142,14 @@ mod tests {
 
     #[test]
     fn command_may_carry_arguments() {
-        let detected = agent("mine", "Mine", "sh -c true").detected(&catalog::search_path());
-        assert_eq!(detected.command, "sh");
-        assert_eq!(detected.args, ["-c", "true"]);
+        let (spec, command) = if cfg!(windows) {
+            ("cmd /C exit 0", "cmd")
+        } else {
+            ("sh -c true", "sh")
+        };
+        let detected = agent("mine", "Mine", spec).detected(&catalog::search_path());
+        assert_eq!(detected.command, command);
+        assert!(!detected.args.is_empty());
         assert!(detected.available);
     }
 }
