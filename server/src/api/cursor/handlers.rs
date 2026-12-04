@@ -67,6 +67,10 @@ fn router_with_proxy(
             "/aiserver.v1.InferenceService/RunInferenceSSE",
             post(run_inference_sse_handler),
         )
+        .route(
+            "/aiserver.v1.InferenceService/RunInference",
+            post(run_inference_bidi_handler),
+        )
         .route("/aiserver.v1.BidiService/BidiAppend", post(bidi_handler))
         .route(
             "/aiserver.v1.AiService/StreamBugBotAgentic",
@@ -462,6 +466,116 @@ async fn run_inference_sse_handler(
                 .headers_mut()
                 .insert("connect-protocol-version", HeaderValue::from_static("1"));
             Ok(response)
+        }
+    }
+}
+
+static NEXT_BIDI_RUN: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// Cursor's HTTP/2 agent transport streams `RunInferenceClientMessage` frames
+/// on this bidi RPC. Start the run from the first frame, forward later client
+/// frames, and stream the server frames the same way the SSE route does.
+async fn run_inference_bidi_handler(
+    Extension(inference_service): Extension<InferenceService>,
+    Extension(proxy): Extension<CursorProxy>,
+    request: Request<Body>,
+) -> Result<Response<Body>> {
+    let (parts, body) = request.into_parts();
+    let request_id = header_text(&parts.headers, "x-request-id")?
+        .filter(|value| !value.is_empty())
+        .map(str::to_owned)
+        .unwrap_or_else(|| {
+            format!(
+                "run-inference-{}-{}",
+                std::process::id(),
+                NEXT_BIDI_RUN.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+            )
+        });
+    let mut body_stream = body.into_data_stream();
+    let mut decoder = connect::FrameDecoder::new();
+    let mut consumed: Vec<Bytes> = Vec::new();
+    let first = loop {
+        let Some(chunk) = body_stream.next().await else {
+            return Err(crate::Error::Protocol(
+                "RunInference body ended before the first frame".into(),
+            ));
+        };
+        let chunk = chunk.map_err(|error| {
+            crate::Error::Protocol(format!("RunInference body read failed: {error}"))
+        })?;
+        consumed.push(chunk.clone());
+        let frames = decoder.push(chunk)?;
+        if let Some((flags, payload, _)) = frames.into_iter().next() {
+            if flags & connect::END_STREAM_FLAG != 0 {
+                return Err(crate::Error::Protocol(
+                    "RunInference stream ended before a run request".into(),
+                ));
+            }
+            break payload;
+        }
+    };
+    let message = decode_append(&first)?;
+    let route = inference_service
+        .begin(&request_id, &message, &parts.headers)
+        .await?;
+    match route {
+        InferenceRoute::Local(run) => {
+            run.append(0, message).await?;
+            let pump_run = run.clone();
+            let mut pump_decoder = decoder;
+            let mut seqno = 1_i64;
+            tokio::spawn(async move {
+                while let Some(chunk) = body_stream.next().await {
+                    let Ok(chunk) = chunk else { break };
+                    let Ok(frames) = pump_decoder.push(chunk) else {
+                        break;
+                    };
+                    for (flags, payload, _) in frames {
+                        if flags & connect::END_STREAM_FLAG != 0 {
+                            continue;
+                        }
+                        let Ok(message) = decode_append(&payload) else {
+                            return;
+                        };
+                        if pump_run.append(seqno, message).await.is_err() {
+                            return;
+                        }
+                        seqno += 1;
+                    }
+                }
+            });
+            let (mut receiver, subscription) = inference_service.subscribe(request_id, &run);
+            let stream = async_stream::stream! {
+                let _subscription = subscription;
+                while let Some(frame) = receiver.recv().await {
+                    let complete = frame
+                        .first()
+                        .is_some_and(|flag| flag & connect::END_STREAM_FLAG != 0);
+                    yield Ok::<BytesBuffer, std::convert::Infallible>(frame);
+                    if complete {
+                        return;
+                    }
+                }
+            };
+            let mut response = Response::new(Body::from_stream(stream));
+            response.headers_mut().insert(
+                header::CONTENT_TYPE,
+                HeaderValue::from_static("application/connect+proto"),
+            );
+            Ok(response)
+        }
+        InferenceRoute::Upstream => {
+            let stream = async_stream::stream! {
+                for chunk in consumed {
+                    yield Ok::<Bytes, std::io::Error>(chunk);
+                }
+                while let Some(chunk) = body_stream.next().await {
+                    yield chunk.map_err(std::io::Error::other);
+                }
+            };
+            let mut request = Request::from_parts(parts, Body::from_stream(stream));
+            prepare_upstream_headers(request.headers_mut());
+            proxy::forward(Extension(proxy), request).await
         }
     }
 }

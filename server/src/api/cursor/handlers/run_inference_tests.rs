@@ -732,6 +732,44 @@ async fn complete_local_loop_turn(
     );
 }
 
+#[tokio::test]
+async fn bidi_run_inference_starts_the_local_run() {
+    let (_directory, store) = temp_store().await;
+    let model = store.create_model(&model_input()).await.unwrap();
+    let provider = FakeProvider::default();
+    let (_rules, router) = router(store, provider);
+    let request_id = "bidi-inference";
+    let message = pb::RunInferenceClientMessage {
+        message: Some(pb::run_inference_client_message::Message::RunRequest(
+            pb::RunInferenceRunRequest {
+                conversation_id: "bidi-conversation".into(),
+                requested_model: Some(pb::InferenceRequestedModel {
+                    model_id: model.model_hash.clone(),
+                    ..Default::default()
+                }),
+                ..Default::default()
+            },
+        )),
+    };
+    let response = router
+        .oneshot(
+            Request::post("/aiserver.v1.InferenceService/RunInference")
+                .header("x-request-id", request_id)
+                .header(header::CONTENT_TYPE, "application/connect+proto")
+                .body(Body::from(connect::encode_message(&message).unwrap()))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    let mut stream = response.into_body().into_data_stream();
+    let ready = next_message(&mut stream).await;
+    let Some(pb::run_inference_server_message::Message::RunReady(ready)) = ready.message else {
+        panic!("expected run_ready from the bidi route");
+    };
+    assert_eq!(ready.resolved_model.unwrap().model_id, model.model_hash);
+}
+
 fn router(store: crate::store::Store, provider: FakeProvider) -> (tempfile::TempDir, axum::Router) {
     let directory = tempfile::tempdir().unwrap();
     let assets = PromptAssets::load(
