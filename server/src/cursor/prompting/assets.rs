@@ -98,6 +98,8 @@ impl PromptAssets {
     }
 
     fn read(mut asset: impl FnMut(&str) -> Result<Option<String>>) -> Result<Self> {
+        let mut asset =
+            |path: &str| asset(path).map(|value| value.map(|text| text.replace("\r\n", "\n")));
         let catalog = Catalog::parse(
             &asset("tools.json")?
                 .ok_or_else(|| Error::Config("missing Cursor tools.json".into()))?,
