@@ -511,7 +511,7 @@ async fn run_inference_bidi_handler(
                     "RunInference stream ended before a run request".into(),
                 ));
             }
-            break payload;
+            break connect::decompress_payload(flags, payload)?;
         }
     };
     let message = decode_append(&first)?;
@@ -534,6 +534,9 @@ async fn run_inference_bidi_handler(
                         if flags & connect::END_STREAM_FLAG != 0 {
                             continue;
                         }
+                        let Ok(payload) = connect::decompress_payload(flags, payload) else {
+                            return;
+                        };
                         let Ok(message) = decode_append(&payload) else {
                             return;
                         };
