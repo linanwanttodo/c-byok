@@ -68,7 +68,11 @@ async fn trace_producers_do_not_wait_for_sqlite_and_artifacts_stay_ordered() {
         );
     }
     recorder.finish(None);
-    assert!(started.elapsed() < Duration::from_millis(100));
+    // SQLite 的写锁仍被占用；生产者若在等它，这里会一直卡住而不是仅仅变慢。
+    assert!(
+        started.elapsed() < Duration::from_secs(2),
+        "producer waited for the SQLite write lock"
+    );
     sqlx::query("ROLLBACK")
         .execute(&mut write_lock)
         .await
@@ -93,12 +97,23 @@ async fn trace_producers_do_not_wait_for_sqlite_and_artifacts_stay_ordered() {
         assert_eq!(artifact.seq, expected as i64);
         assert_eq!(artifact.metadata["append_seqno"], expected as i64);
     }
-    let trace = store
-        .cursor_trace("trace-queue-order")
-        .await
-        .unwrap()
-        .unwrap();
-    assert_eq!(trace.status, "completed");
+    // 64 条 artifact 落盘和 finish 状态更新是两个写入；慢机器上状态可能稍后
+    // 才变成 completed，不能假设 artifact 数够了状态就立刻可见。
+    let trace = tokio::time::timeout(Duration::from_secs(5), async {
+        loop {
+            let trace = store
+                .cursor_trace("trace-queue-order")
+                .await
+                .unwrap()
+                .unwrap();
+            if trace.status == "completed" {
+                break trace;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    })
+    .await
+    .unwrap();
     assert_eq!(
         trace.request_bytes,
         (0..64)
