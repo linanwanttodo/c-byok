@@ -71,10 +71,10 @@ jobs:
             support/cursor-protocol-extractor/go.sum
             support/cursor-capture/go.sum
 
-      - name: Install protoc
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y protobuf-compiler
+      - uses: arduino/setup-protoc@v3
+        with:
+          version: "3.21.12"
+          repo-token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Install protoc-gen-go
         run: go install google.golang.org/protobuf/cmd/protoc-gen-go@v1.36.11
