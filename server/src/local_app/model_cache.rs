@@ -248,12 +248,11 @@ fn merge_catalog(
     Ok(())
 }
 
-/// Cursor's extension-host transport bypasses `http.proxy`. With HTTP/2
-/// disabled it selects `cursorCreds.backendUrl` for Run/Bidi, so pin that URL to
-/// the local service as a fallback for an already-running instance. The primary
-/// path is launching Cursor with `--test-backend-url`; this state write also
-/// helps when the process predates the takeover. Keep the official account
-/// label and agent URLs untouched so official authentication keeps working.
+/// Cursor's extension-host transport bypasses `http.proxy`. The agent host
+/// prefers `cursorCreds.agentBackendUrlNonPrivacy.default` over `backendUrl`,
+/// so pinning only `backendUrl` leaves Agent runs on the official backend and
+/// the BYOK model id comes back as an unknown model. Pin every agent URL to
+/// the local service; keep the official account label so authentication works.
 fn patch_cursor_creds(root: &mut Map<String, Value>, service_url: &str) {
     let Some(creds) = root
         .entry("cursorCreds")
@@ -262,11 +261,36 @@ fn patch_cursor_creds(root: &mut Map<String, Value>, service_url: &str) {
     else {
         return;
     };
-    if creds.get("backendUrl").and_then(Value::as_str) == Some(service_url) {
+    let agent_urls_pinned = ["agentBackendUrlNonPrivacy", "agentBackendUrlPrivacy"]
+        .iter()
+        .all(|key| {
+            creds
+                .get(*key)
+                .and_then(|value| value.get("default"))
+                .and_then(Value::as_str)
+                == Some(service_url)
+        });
+    let local_loop_cleared = creds
+        .get("localLoopInferenceUrl")
+        .and_then(Value::as_str)
+        .is_none_or(str::is_empty);
+    if creds.get("backendUrl").and_then(Value::as_str) == Some(service_url)
+        && agent_urls_pinned
+        && local_loop_cleared
+    {
         return;
     }
     creds.insert("backendUrl".into(), service_url.into());
-    tracing::info!(service_url, "pinned Cursor backendUrl to the local service");
+    for key in ["agentBackendUrlNonPrivacy", "agentBackendUrlPrivacy"] {
+        let entry = creds
+            .entry(key)
+            .or_insert_with(|| json!({}));
+        if let Some(entry) = entry.as_object_mut() {
+            entry.insert("default".into(), service_url.into());
+        }
+    }
+    creds.insert("localLoopInferenceUrl".into(), "".into());
+    tracing::info!(service_url, "pinned Cursor agent URLs to the local service");
 }
 
 fn remove_ids(settings: &mut Map<String, Value>, key: &str, ids: &[String]) {
@@ -477,7 +501,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn pins_backend_url_without_touching_official_credentials() {
+    async fn pins_agent_backend_urls_without_touching_account_identity() {
         let directory = tempfile::tempdir().unwrap();
         let path = directory.path().join("state.vscdb");
         seed(
@@ -505,12 +529,13 @@ mod tests {
         assert_eq!(state["cursorCreds"]["credentialsDisplayName"], "Prod");
         assert_eq!(
             state["cursorCreds"]["agentBackendUrlNonPrivacy"]["default"],
-            "https://api2.cursor.sh"
+            "http://127.0.0.1:59112"
         );
         assert_eq!(
             state["cursorCreds"]["agentBackendUrlPrivacy"]["default"],
-            "https://agent.api5.cursor.sh"
+            "http://127.0.0.1:59112"
         );
+        assert_eq!(state["cursorCreds"]["localLoopInferenceUrl"], "");
         assert_eq!(state["cursorCreds"]["websiteUrl"], "https://cursor.com");
     }
 
