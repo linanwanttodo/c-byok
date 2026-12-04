@@ -17,11 +17,12 @@
     },
     "android": {
       "package": "com.grokbuild.mobile",
-      "versionCode": 8,
+      "versionCode": 9,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#131317"
-      }
+      },
+      "backgroundColor": "#0B0B0D"
     },
     "plugins": [
       "expo-router",
@@ -41,7 +42,9 @@
           "microphonePermission": "允许 Agent Control 使用麦克风进行语音输入。",
           "speechRecognitionPermission": "允许 Agent Control 使用语音识别。"
         }
-      ]
-    ]
+      ],
+      "./plugins/with-cleartext"
+    ],
+    "backgroundColor": "#0B0B0D"
   }
 }

@@ -3,10 +3,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
+  Image,
   Pressable,
   SectionList,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from "react-native";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
@@ -28,12 +30,11 @@ import SessionAgentPicker from "../components/SessionAgentPicker";
 
 const GROUP_PREVIEW = 3;
 
-function MenuIcon() {
+function SearchIcon() {
   return (
-    <View style={styles.menuIcon}>
-      <View style={styles.menuBar} />
-      <View style={styles.menuBar} />
-      <View style={styles.menuBar} />
+    <View style={styles.searchIcon}>
+      <View style={styles.searchRing} />
+      <View style={styles.searchHandle} />
     </View>
   );
 }
@@ -44,7 +45,9 @@ export default function HomeScreen() {
   const [sessions, setSessions] = useState<Session[]>([]);
   const [serverGroups, setServerGroups] = useState<RemoteSessionGroup[]>([]);
   const [picker, setPicker] = useState(false);
-  const [sidebar, setSidebar] = useState(false);
+  const [searching, setSearching] = useState(false);
+  const [query, setQuery] = useState("");
+  const [draft, setDraft] = useState("");
   const [showAll, setShowAll] = useState(false);
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const [connectedNow, setConnectedNow] = useState(false);
@@ -141,10 +144,15 @@ export default function HomeScreen() {
   );
 
   const startSession = async (agent: SessionAgent) => {
+    const initial = draft.trim();
     const session = await createSessionForAgent(agent);
+    setDraft("");
     applySync(await syncSessions());
     setPicker(false);
-    router.push({ pathname: "/chat", params: { id: session.id } });
+    router.push({
+      pathname: "/chat",
+      params: initial ? { id: session.id, initial } : { id: session.id },
+    });
   };
 
   const removeSession = async (id: string) => {
@@ -171,14 +179,18 @@ export default function HomeScreen() {
   const visibleSessions = showAll
     ? sessions
     : sessions.filter((session) => session.updatedAt >= recentCutoff);
+  const needle = query.trim().toLowerCase();
+  const matchedSessions = needle
+    ? sessions.filter((session) => session.title.toLowerCase().includes(needle))
+    : visibleSessions;
 
   const sections = useMemo(
-    () => groupSessions(visibleSessions, serverGroups).map((group) => ({
+    () => groupSessions(matchedSessions, serverGroups).map((group) => ({
       ...group,
       total: group.sessions.length,
       data: expanded[group.key] ? group.sessions : group.sessions.slice(0, GROUP_PREVIEW),
     })),
-    [visibleSessions, serverGroups, expanded],
+    [matchedSessions, serverGroups, expanded],
   );
 
   const toggleGroup = (key: string) => {
@@ -187,54 +199,37 @@ export default function HomeScreen() {
 
   return (
     <View style={styles.root}>
-      {sidebar && (
-        <>
-          <Pressable style={styles.overlay} onPress={() => setSidebar(false)} />
-          <View style={styles.sidebar}>
-            <View style={styles.sidebarInner}>
-              <Text style={styles.sidebarBrand}>Agent Control</Text>
-              <Pressable
-                style={styles.sidebarItem}
-                onPress={() => {
-                  setSidebar(false);
-                  openPicker();
-                }}
-              >
-                <Text style={styles.sidebarItemText}>+ {t("新会话")}</Text>
-              </Pressable>
-              <Pressable
-                style={styles.sidebarItem}
-                onPress={() => {
-                  setSidebar(false);
-                  router.push("/terminal");
-                }}
-              >
-                <Text style={styles.sidebarItemText}>{t("终端")}</Text>
-              </Pressable>
-              <Pressable
-                style={styles.sidebarItem}
-                onPress={() => {
-                  setSidebar(false);
-                  router.push("/settings");
-                }}
-              >
-                <Text style={styles.sidebarItemText}>{t("设置")}</Text>
-              </Pressable>
-            </View>
-          </View>
-        </>
-      )}
       <View style={styles.header}>
-        <Pressable onPress={() => setSidebar(true)} hitSlop={10}>
-          <MenuIcon />
+        <Pressable style={styles.avatar} onPress={() => router.push("/settings")}>
+          <Image source={require("../assets/icon.png")} style={styles.avatarImage} />
         </Pressable>
-        <Text style={styles.headerTitle}>Agent Control</Text>
-        <Pressable onPress={openPicker} hitSlop={10}>
+        <View style={styles.headerTitles}>
+          <Text style={styles.headerTitle}>Agent Control</Text>
+          <Text style={styles.headerMeta}>
+            {connectedNow ? t("远程") : t("未连接")}
+          </Text>
+        </View>
+        <Pressable onPress={() => setSearching((value) => !value)} hitSlop={12}>
+          <SearchIcon />
+        </Pressable>
+        <Pressable onPress={openPicker} hitSlop={12}>
           <Text style={styles.plus}>+</Text>
         </Pressable>
       </View>
 
+      {searching && (
+        <TextInput
+          style={styles.searchInput}
+          value={query}
+          onChangeText={setQuery}
+          placeholder={t("搜索会话")}
+          placeholderTextColor="#666"
+          autoFocus
+        />
+      )}
+
       <SectionList
+        style={styles.listBody}
         sections={sections}
         keyExtractor={(session) => session.id}
         stickySectionHeadersEnabled={false}
@@ -339,6 +334,8 @@ export default function HomeScreen() {
                   <Text style={styles.buttonText}>{t("在设置中连接")}</Text>
                 </Pressable>
               </>
+            ) : needle ? (
+              <Text style={styles.emptyHint}>{t("没有匹配的会话")}</Text>
             ) : sessions.length > 0 && !showAll ? (
               <>
                 <Text style={styles.emptyTitle}>{t("最近三天没有会话")}</Text>
@@ -357,12 +354,35 @@ export default function HomeScreen() {
             )}
           </View>
         }
-        ListFooterComponent={!showAll && sessions.length > visibleSessions.length ? (
+        ListFooterComponent={!needle && !showAll && sessions.length > visibleSessions.length ? (
           <Pressable style={styles.showMore} onPress={() => setShowAll(true)}>
             <Text style={styles.showMoreText}>{t("显示更早的会话")}</Text>
           </Pressable>
         ) : null}
       />
+
+      <View style={styles.taskBar}>
+        <TextInput
+          style={styles.taskInput}
+          value={draft}
+          onChangeText={setDraft}
+          placeholder={t("描述任务…")}
+          placeholderTextColor="#666"
+          multiline
+        />
+        <Pressable
+          style={[styles.taskSend, !connectedNow && styles.taskSendDisabled]}
+          onPress={() => {
+            if (!connectedNow) {
+              router.push("/settings");
+              return;
+            }
+            setPicker(true);
+          }}
+        >
+          <Text style={styles.taskSendText}>↑</Text>
+        </Pressable>
+      </View>
 
       <SessionAgentPicker
         visible={picker}
@@ -375,12 +395,66 @@ export default function HomeScreen() {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: "#141414", padding: 20, paddingTop: 56 },
-  header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 16 },
+  header: { flexDirection: "row", alignItems: "center", gap: 12, marginBottom: 14 },
+  avatar: { width: 38, height: 38, borderRadius: 19, overflow: "hidden", backgroundColor: "#1e1e1e" },
+  avatarImage: { width: 38, height: 38 },
+  headerTitles: { flex: 1 },
   headerTitle: { color: "#fff", fontSize: 17, fontWeight: "600" },
+  headerMeta: { color: "#777", fontSize: 11, marginTop: 2 },
   plus: { color: "#fff", fontSize: 26, lineHeight: 28 },
-  menuIcon: { width: 22, gap: 4 },
-  menuBar: { height: 2, borderRadius: 1, backgroundColor: "#ddd" },
+  searchIcon: { width: 21, height: 21 },
+  searchRing: {
+    position: "absolute",
+    left: 1,
+    top: 1,
+    width: 13,
+    height: 13,
+    borderRadius: 7,
+    borderWidth: 1.5,
+    borderColor: "#ddd",
+  },
+  searchHandle: {
+    position: "absolute",
+    right: 1,
+    bottom: 2,
+    width: 8,
+    height: 1.5,
+    backgroundColor: "#ddd",
+    transform: [{ rotate: "45deg" }],
+  },
+  searchInput: {
+    backgroundColor: "#1e1e1e",
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    color: "#fff",
+    marginBottom: 10,
+  },
+  listBody: { flex: 1 },
   list: { paddingBottom: 24 },
+  taskBar: { flexDirection: "row", alignItems: "flex-end", gap: 10, paddingTop: 10, paddingBottom: 18 },
+  taskInput: {
+    flex: 1,
+    minHeight: 44,
+    maxHeight: 120,
+    backgroundColor: "#1e1e1e",
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    paddingTop: 12,
+    paddingBottom: 12,
+    color: "#fff",
+    fontSize: 15,
+  },
+  taskSend: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: "#2f6fed",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  taskSendDisabled: { backgroundColor: "#333" },
+  taskSendText: { color: "#fff", fontSize: 20, fontWeight: "700" },
   liveSection: { marginBottom: 4, paddingBottom: 4 },
   liveBadge: { width: 26, height: 26, borderRadius: 7, backgroundColor: "#17351f", alignItems: "center", justifyContent: "center" },
   liveDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: "#3fb950" },
@@ -432,10 +506,4 @@ const styles = StyleSheet.create({
   emptyHint: { color: "#888", fontSize: 13, textAlign: "center", lineHeight: 19, marginBottom: 12 },
   button: { backgroundColor: "#2f6fed", borderRadius: 10, paddingVertical: 14, paddingHorizontal: 28, alignItems: "center" },
   buttonText: { color: "#fff", fontSize: 16, fontWeight: "600" },
-  overlay: { ...StyleSheet.absoluteFillObject, backgroundColor: "rgba(0,0,0,0.5)", zIndex: 5 },
-  sidebar: { position: "absolute", top: 0, bottom: 0, left: 0, width: 280, backgroundColor: "#1b1b1b", zIndex: 10 },
-  sidebarInner: { flex: 1, padding: 18, paddingTop: 56 },
-  sidebarBrand: { color: "#fff", fontSize: 18, fontWeight: "700", marginBottom: 18 },
-  sidebarItem: { paddingVertical: 14, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: "#2a2a2a" },
-  sidebarItemText: { color: "#ddd", fontSize: 15 },
 });

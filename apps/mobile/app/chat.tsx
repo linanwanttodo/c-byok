@@ -63,7 +63,7 @@ function sameAgent(left: SessionAgent | null | undefined, right: SessionAgent | 
 
 export default function ChatScreen() {
   const t = useT();
-  const params = useLocalSearchParams<{ id: string }>();
+  const params = useLocalSearchParams<{ id: string; initial?: string }>();
   const locales = useLocales();
   const languageTag = locales[0]?.languageTag ?? "en-US";
   const [session, setSession] = useState<Session | null>(null);
@@ -218,6 +218,9 @@ export default function ChatScreen() {
       if (!alive.current) return;
       setSession(found);
       setMessages(found.messages);
+      if (typeof params.initial === "string" && params.initial.trim()) {
+        setDraft(params.initial);
+      }
     })();
     return () => {
       alive.current = false;
@@ -232,7 +235,7 @@ export default function ChatScreen() {
       }
       acpSessionRef.current = null;
     };
-  }, [params.id]);
+  }, [params.id, params.initial]);
 
   const finishAcpTurn = useCallback(async () => {
     if (acpTurnDone.current) return;

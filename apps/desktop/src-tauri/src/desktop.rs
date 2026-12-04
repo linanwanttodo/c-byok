@@ -340,15 +340,17 @@ pub fn run() -> ExitCode {
     };
 
     app.run(|app, event| match event {
-        // 关闭窗口即销毁 webview:托盘轻量模式下后台只保留 BYOK 服务。
-        // 不显式销毁时 WebKit 子进程会在关窗后驻留,占用数百 MB。
+        // 关闭窗口只隐藏,进程和本地 BYOK 服务必须留在托盘后台。
+        // 销毁最后一个 webview 会让 Linux/Windows 触发退出请求,连带停掉
+        // 本地代理;Cursor 随即直连官方并报 Unknown model ID。
         RunEvent::WindowEvent {
-            event: WindowEvent::CloseRequested { .. },
+            event: WindowEvent::CloseRequested { api, .. },
             ..
         } => {
-            tracing::info!("close requested; destroying webview to free tray memory");
+            tracing::info!("close requested; hiding window and keeping the local service alive");
+            api.prevent_close();
             if let Some(window) = app.get_webview_window(MAIN_WINDOW_LABEL) {
-                let _ = window.destroy();
+                let _ = window.hide();
             }
         }
         // code 为 None 表示所有窗口已被关闭(轻量模式),阻止退出,
