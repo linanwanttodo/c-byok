@@ -248,16 +248,39 @@ pub fn expand_dir(raw: &str) -> Option<PathBuf> {
 /// Resolve an executable by name across PATH and install directories.
 pub fn resolve_command(name: &str, dirs: &[PathBuf]) -> Option<PathBuf> {
     let direct = Path::new(name);
-    if direct.is_absolute() && is_executable(direct) {
-        return Some(direct.to_path_buf());
+    if direct.is_absolute() {
+        return executable_candidates(name)
+            .into_iter()
+            .map(PathBuf::from)
+            .find(|path| is_executable(path));
     }
     for dir in dirs {
-        let candidate = dir.join(name);
-        if is_executable(&candidate) {
-            return Some(candidate);
+        for candidate in executable_candidates(name) {
+            let path = dir.join(candidate);
+            if is_executable(&path) {
+                return Some(path);
+            }
         }
     }
     None
+}
+
+#[cfg(windows)]
+fn executable_candidates(name: &str) -> Vec<String> {
+    let mut names = vec![name.to_string()];
+    if Path::new(name).extension().is_none() {
+        let pathext =
+            std::env::var("PATHEXT").unwrap_or_else(|_| ".COM;.EXE;.BAT;.CMD".to_string());
+        for extension in pathext.split(';').filter(|value| !value.is_empty()) {
+            names.push(format!("{name}{}", extension.to_ascii_lowercase()));
+        }
+    }
+    names
+}
+
+#[cfg(not(windows))]
+fn executable_candidates(name: &str) -> Vec<String> {
+    vec![name.to_string()]
 }
 
 #[cfg(unix)]
