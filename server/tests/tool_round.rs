@@ -62,6 +62,14 @@ fn exec_context() -> ExecContext {
     }
 }
 
+fn host_absolute_repo() -> &'static str {
+    if cfg!(windows) {
+        r"C:\remote\workspace"
+    } else {
+        "/remote/workspace"
+    }
+}
+
 fn mcp_context(server: &str, provider: &str, tool: &str) -> ExecContext {
     let mut context = exec_context();
     context.mcp_routes.insert(
@@ -1449,7 +1457,7 @@ fn kv_ack(id: u32) -> pb::AgentClientMessage {
 async fn semble_absolute_repo_starts_cursor_host_snapshot_shell() {
     let mut call = call("call-semble", "SembleSearch");
     call.arguments = json!({
-        "repo": "/remote/workspace",
+        "repo": host_absolute_repo(),
         "query": "authenticate request",
         "top_k": 1
     });
@@ -1483,7 +1491,7 @@ async fn semble_absolute_repo_starts_cursor_host_snapshot_shell() {
     };
     assert!(args.command.contains("python3 -c"));
     assert!(
-        !args.command.contains("/remote/workspace"),
+        !args.command.contains(host_absolute_repo()),
         "remote root must be base64-encoded into the dump command"
     );
     assert_eq!(args.timeout_behavior, pb::TimeoutBehavior::Cancel as i32);
@@ -1528,7 +1536,7 @@ async fn semble_relative_repo_fails_without_cursor_exec() {
 async fn semble_host_snapshot_permission_denied_completes_as_semble_error() {
     let mut call = call("call-semble-denied", "SembleSearch");
     call.arguments = json!({
-        "repo": "/remote/workspace",
+        "repo": host_absolute_repo(),
         "query": "authenticate"
     });
     let runtime = CursorToolRuntime::default();
