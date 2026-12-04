@@ -274,6 +274,14 @@ impl CursorHarness {
             if let Err(error) = process::install_launcher_override(&service_url).await {
                 tracing::warn!(%error, "failed to install the Cursor launcher override");
             }
+            // Cursor rewrites argv.json on exit. Without the argument the
+            // renderer patch injects undefined and every Agent run falls back
+            // to the official backend.
+            if cursor_patch::status().applied {
+                if let Err(error) = cursor_patch::write_argv_entry(&service_url) {
+                    tracing::warn!(%error, "failed to persist the Cursor backend argument");
+                }
+            }
         }
         let service_url = self.backend_url();
         let proxy_port = self.proxy_port().await;
