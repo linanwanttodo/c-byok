@@ -21,9 +21,23 @@ const INJECTED_KEY: &str =
     "\"test-backend-url\":this.environmentMainService.args[\"test-backend-url\"],";
 const WINDOW_MARKER: &str =
     "extensionDevelopmentPath:h.extensionDevelopmentPath,isExtensionTestHost:";
-const ARGV_FILTER: &str = "const r=gse.filter(s=>e[s]!==void 0);if(r.length===0||t())return e;";
-const ARGV_FILTER_PATCHED: &str =
-    "const r=gse.filter(s=>e[s]!==void 0);if(r.length===0||t()||true)return e;";
+// Cursor 3.32.25 renamed the minified filter variable; patch both forms.
+const ARGV_FILTERS: [(&str, &str); 2] = [
+    (
+        "const r=gse.filter(s=>e[s]!==void 0);if(r.length===0||t())return e;",
+        "const r=gse.filter(s=>e[s]!==void 0);if(r.length===0||t()||true)return e;",
+    ),
+    (
+        "const r=fse.filter(s=>e[s]!==void 0);if(r.length===0||t())return e;",
+        "const r=fse.filter(s=>e[s]!==void 0);if(r.length===0||t()||true)return e;",
+    ),
+];
+
+fn argv_filter_patched(source: &str) -> bool {
+    ARGV_FILTERS
+        .iter()
+        .any(|(_, patched)| source.contains(patched))
+}
 const BACKUP_SUFFIX: &str = ".grok-build-byok.bak";
 
 #[derive(Debug, Clone, Serialize)]
@@ -50,7 +64,7 @@ pub fn status() -> CursorPatchStatus {
     let version = read_version(main_js.parent().and_then(Path::parent));
     match fs::read_to_string(&main_js) {
         Ok(source) => {
-            let applied = source.contains(INJECTED_KEY);
+            let applied = source.contains(INJECTED_KEY) && argv_filter_patched(&source);
             let needs_patch = !applied && source.contains(WINDOW_MARKER);
             CursorPatchStatus {
                 supported: true,
@@ -77,7 +91,7 @@ pub fn apply() -> Result<CursorPatchStatus> {
         main_js_path().ok_or_else(|| Error::Config("Cursor installation not found".into()))?;
     let source = fs::read_to_string(&main_js)
         .map_err(|error| Error::Config(format!("cannot read {}: {error}", main_js.display())))?;
-    if source.contains(INJECTED_KEY) {
+    if source.contains(INJECTED_KEY) && argv_filter_patched(&source) {
         return Ok(status());
     }
     if !source.contains(WINDOW_MARKER) {
@@ -182,8 +196,15 @@ fn elevate(executable: &Path, argument: &str) -> Result<i32> {
 }
 
 fn patch_source(source: &str) -> Result<String> {
-    let injected = inject_window_argument(source)?;
-    Ok(injected.replace(ARGV_FILTER, ARGV_FILTER_PATCHED))
+    let mut patched = if source.contains(INJECTED_KEY) {
+        source.to_owned()
+    } else {
+        inject_window_argument(source)?
+    };
+    for (filter, replacement) in ARGV_FILTERS {
+        patched = patched.replace(filter, replacement);
+    }
+    Ok(patched)
 }
 
 fn argv_json_path() -> Result<PathBuf> {
@@ -245,9 +266,11 @@ fn inject_window_argument(source: &str) -> Result<String> {
 }
 
 fn unpatch_source(source: &str) -> String {
-    source
-        .replacen(INJECTED_KEY, "", 1)
-        .replace(ARGV_FILTER_PATCHED, ARGV_FILTER)
+    let mut restored = source.replacen(INJECTED_KEY, "", 1);
+    for (filter, patched) in ARGV_FILTERS {
+        restored = restored.replace(patched, filter);
+    }
+    restored
 }
 
 fn write_atomically(path: &Path, contents: &str) -> Result<()> {
@@ -326,7 +349,7 @@ mod tests {
         "windowInWindow:e.windowInWindow,isGlassWindow:h.glass===!0});"
     );
     const FILTER_SOURCE: &str = concat!(
-        "function pse(e,t,n){const r=gse.filter(s=>e[s]!==void 0);",
+        "function hse(e,t,n){const r=fse.filter(s=>e[s]!==void 0);",
         "if(r.length===0||t())return e;const i={...e};return i}"
     );
 
@@ -335,10 +358,22 @@ mod tests {
         let source = format!("{WINDOW_SOURCE}{FILTER_SOURCE}");
         let patched = patch_source(&source).unwrap();
         assert!(patched.contains(INJECTED_KEY));
-        assert!(patched.contains(ARGV_FILTER_PATCHED));
+        assert!(argv_filter_patched(&patched));
         assert!(patched.starts_with(
             "const T=a=this.instantiationService.createInstance(aI,{state:g,\"test-backend-url\":"
         ));
+    }
+
+    #[test]
+    fn patches_the_legacy_filter_variable() {
+        let legacy = concat!(
+            "function pse(e,t,n){const r=gse.filter(s=>e[s]!==void 0);",
+            "if(r.length===0||t())return e;const i={...e};return i}"
+        );
+        let source = format!("{WINDOW_SOURCE}{legacy}");
+        let patched = patch_source(&source).unwrap();
+        assert!(argv_filter_patched(&patched));
+        assert_eq!(unpatch_source(&patched), source);
     }
 
     #[test]
