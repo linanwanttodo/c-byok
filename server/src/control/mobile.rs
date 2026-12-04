@@ -6,6 +6,7 @@
 
 use std::collections::HashMap;
 use std::net::SocketAddr;
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
 use tokio_util::sync::CancellationToken;
@@ -33,16 +34,11 @@ struct MobileState {
 }
 
 /// 手机网关独立路由：仅供 LAN 监听器挂载。
+///
+/// 配对码只能从桌面端同源的本地 API 读取，LAN 上只暴露需要 token 的 WebSocket，
+/// 否则同一局域网内任何主机都能先取到 token 再调用终端/ACP。
 pub fn router(service: ControlService) -> Router {
     Router::new()
-        .route(
-            "/__byok-api__/api/mobile/token",
-            axum::routing::get(pairing_token),
-        )
-        .route(
-            "/__byok-api__/api/mobile/pairing-info",
-            axum::routing::get(pairing_info),
-        )
         .route("/__byok-api__/api/mobile/ws", axum::routing::get(ws))
         .layer(
             tower_http::cors::CorsLayer::new()
@@ -55,19 +51,6 @@ pub fn router(service: ControlService) -> Router {
 /// 记录网关实际绑定的端口，配对信息据此生成连接地址。
 pub fn set_advertised_port(port: u16) {
     *ADVERTISED_PORT.lock().expect("mobile port lock") = Some(port);
-}
-
-/// 返回（必要时生成）配对 token，供桌面 UI 展示。
-async fn pairing_token(State(state): State<MobileState>) -> Result<Json<Value>, StatusCode> {
-    let token = ensure_token(&state.service)
-        .await
-        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
-    Ok(Json(json!({ "token": token })))
-}
-
-/// 桌面 UI 只读查看手机端保存的会话。
-pub async fn api_sessions(State(service): State<ControlService>) -> Json<Value> {
-    Json(stored_sessions(&service).await)
 }
 
 /// 桌面 UI 生成二维码所需的完整配对信息（LAN 网关与主 API 共用）。
@@ -110,12 +93,6 @@ pub async fn api_regenerate_pairing(
     Ok(Json(value))
 }
 
-/// 桌面 UI 生成二维码所需的完整配对信息。
-async fn pairing_info(State(state): State<MobileState>) -> Result<Json<Value>, StatusCode> {
-    let value = pairing_info_value(&state.service).await?;
-    Ok(Json(value))
-}
-
 /// 升级为 WebSocket 并进入 RPC 消息循环。
 async fn ws(
     State(state): State<MobileState>,
@@ -147,6 +124,7 @@ async fn session(socket: axum::extract::ws::WebSocket, service: ControlService) 
     let mut events = crate::control::acp::subscribe_events();
     let cancellations: Arc<Mutex<HashMap<u64, CancellationToken>>> = Arc::default();
     let terminals: Arc<Mutex<HashMap<u64, super::terminal::Terminal>>> = Arc::default();
+    let grok_subscriptions = super::grok::Subscriptions::default();
     loop {
         tokio::select! {
             // 流式对话与后台任务写回的帧。
@@ -171,7 +149,12 @@ async fn session(socket: axum::extract::ws::WebSocket, service: ControlService) 
             }
             // 手机端请求：JSON RPC（ping / models / chat / acp_start ...）。
             incoming = stream.next() => {
-                let Some(Ok(Message::Text(text))) = incoming else { return; };
+                let Some(Ok(message)) = incoming else { return; };
+                let text = match message {
+                    Message::Text(text) => text,
+                    Message::Close(_) => return,
+                    _ => continue,
+                };
                 let Ok(request) = serde_json::from_str::<Value>(&text) else {
                     let _ = sink.send(Message::Text(
                         json!({ "type": "error", "data": "invalid json" }).to_string().into()
@@ -206,6 +189,43 @@ async fn session(socket: axum::extract::ws::WebSocket, service: ControlService) 
                         if sink.send(Message::Text(reply.to_string().into())).await.is_err() {
                             return;
                         }
+                    }
+                    "grok_subscribe" => {
+                        let mut reply = super::grok::subscribe(
+                            &service,
+                            &request,
+                            &grok_subscriptions,
+                            &out_tx,
+                        )
+                        .await;
+                        if let Some(id) = request.get("id").cloned() {
+                            reply["id"] = id;
+                        }
+                        if sink.send(Message::Text(reply.to_string().into())).await.is_err() {
+                            return;
+                        }
+                    }
+                    "grok_unsubscribe" => {
+                        let mut reply =
+                            super::grok::unsubscribe(&request, &grok_subscriptions);
+                        if let Some(id) = request.get("id").cloned() {
+                            reply["id"] = id;
+                        }
+                        if sink.send(Message::Text(reply.to_string().into())).await.is_err() {
+                            return;
+                        }
+                    }
+                    // session/prompt 要等整轮生成结束，不能占住 select 循环：
+                    // 否则 acp_update 流式事件与 session/cancel 都收不到。
+                    "acp_request" => {
+                        let task_service = service.clone();
+                        let tx = out_tx.clone();
+                        tokio::spawn(async move {
+                            let reply = handle(&task_service, request).await;
+                            if let Ok(message) = serde_json::to_string(&reply) {
+                                let _ = tx.send(message).await;
+                            }
+                        });
                     }
                     _ => {
                         let reply = handle(&service, request).await;
@@ -392,9 +412,18 @@ async fn handle(service: &ControlService, request: Value) -> Value {
             Err(error) => error_value(&error),
         },
         "sessions_list" => {
-            let sessions = stored_sessions(service).await;
-            json!({ "type": "sessions_list", "data": sessions })
+            let days = request
+                .get("data")
+                .and_then(|data| data.get("days"))
+                .and_then(Value::as_u64)
+                .and_then(|days| u32::try_from(days).ok());
+            match crate::sessions::collect(service.store(), days).await {
+                Ok(sessions) => json!({ "type": "sessions_list", "data": sessions }),
+                Err(error) => error_value(&error),
+            }
         }
+        "grok_sessions" => super::grok::sessions(service).await,
+        "grok_send" => super::grok::send(service, &request).await,
         "desktop_info" => json!({
             "type": "desktop_info",
             "data": {
@@ -404,6 +433,16 @@ async fn handle(service: &ControlService, request: Value) -> Value {
                 "hostname": std::env::var("HOSTNAME").unwrap_or_default(),
             }
         }),
+        "fs_browse" => {
+            let path = request
+                .get("data")
+                .and_then(|data| data.get("path"))
+                .and_then(Value::as_str);
+            match browse_directories(path) {
+                Ok(data) => json!({ "type": "fs_browse", "data": data }),
+                Err(error) => error_value(&error),
+            }
+        }
         "sessions_save" => {
             let session = request.get("data").cloned().unwrap_or(Value::Null);
             match upsert_session(service, session).await {
@@ -424,9 +463,10 @@ async fn handle(service: &ControlService, request: Value) -> Value {
         }
         "acp_agents" => {
             let command = service.store().acp_agent_command().await.ok().flatten();
+            let custom = crate::control::acp::api::custom_agents(service).await;
             json!({
                 "type": "acp_agents",
-                "data": crate::control::acp::api::agents_value(command),
+                "data": crate::control::acp::api::agents_value(custom, command),
             })
         }
         "acp_select" => {
@@ -435,10 +475,12 @@ async fn handle(service: &ControlService, request: Value) -> Value {
                 .and_then(|data| data.get("id"))
                 .and_then(Value::as_str)
                 .unwrap_or_default();
-            match crate::control::acp::api::command_for_id(id) {
+            let custom = crate::control::acp::api::custom_agents(service).await;
+            match crate::control::acp::api::command_for_id(custom, id) {
                 Ok(command) => match service.store().set_acp_agent_command(Some(&command)).await {
                     Ok(()) => {
-                        let payload = crate::control::acp::api::agents_value(Some(command));
+                        let custom = crate::control::acp::api::custom_agents(service).await;
+                        let payload = crate::control::acp::api::agents_value(custom, Some(command));
                         json!({ "type": "acp_agents", "data": payload })
                     }
                     Err(error) => error_value(&error),
@@ -474,6 +516,23 @@ async fn handle(service: &ControlService, request: Value) -> Value {
                 Err(error) => error_value(&error),
             }
         }
+        "acp_notify" => {
+            let method = request
+                .get("data")
+                .and_then(|data| data.get("method"))
+                .and_then(Value::as_str)
+                .unwrap_or_default()
+                .to_owned();
+            let params = request
+                .get("data")
+                .and_then(|data| data.get("params"))
+                .cloned()
+                .unwrap_or(Value::Null);
+            match crate::control::acp::notify(&method, params).await {
+                Ok(()) => json!({ "type": "acp_notified" }),
+                Err(error) => error_value(&error),
+            }
+        }
         "acp_stop" => match crate::control::acp::stop().await {
             Ok(()) => json!({ "type": "acp_stopped" }),
             Err(error) => error_value(&error),
@@ -499,11 +558,77 @@ async fn ensure_token(service: &ControlService) -> Result<String, StatusCode> {
     Ok(token)
 }
 
-/// 探测本机局域网 IP：UDP connect 不发出数据包，仅让内核选路。
+/// 探测本机局域网 IP。
+///
+/// 不能靠 UDP connect 选路：开着代理/TUN 时内核会把流量选到 198.18.0.0/15
+/// 之类的虚拟网卡，手机永远连不上。改为枚举网卡，优先取默认路由所在网卡的
+/// 私有地址，并跳过回环、链路本地和代理假 IP。
 fn lan_ip() -> Option<String> {
-    let socket = std::net::UdpSocket::bind(("0.0.0.0", 0)).ok()?;
-    socket.connect("8.8.8.8:80").ok()?;
-    Some(socket.local_addr().ok()?.ip().to_string())
+    let preferred = default_route_interface();
+    let mut fallback = None;
+    for interface in if_addrs::get_if_addrs().ok()? {
+        if is_virtual_interface(&interface.name) {
+            continue;
+        }
+        let if_addrs::IfAddr::V4(address) = interface.addr else {
+            continue;
+        };
+        let ip = address.ip;
+        if !is_lan_ipv4(ip) {
+            continue;
+        }
+        if preferred.as_deref() == Some(interface.name.as_str()) {
+            return Some(ip.to_string());
+        }
+        if ip.is_private() && fallback.is_none() {
+            fallback = Some(ip.to_string());
+        }
+    }
+    fallback
+}
+
+fn is_virtual_interface(name: &str) -> bool {
+    let name = name.to_ascii_lowercase();
+    [
+        "docker",
+        "br-",
+        "veth",
+        "virbr",
+        "tun",
+        "tap",
+        "wg",
+        "tailscale",
+        "utun",
+        "vmnet",
+        "vboxnet",
+    ]
+    .iter()
+    .any(|prefix| name.starts_with(prefix))
+}
+
+fn is_lan_ipv4(ip: std::net::Ipv4Addr) -> bool {
+    if ip.is_loopback() || ip.is_link_local() || ip.is_unspecified() {
+        return false;
+    }
+    let octets = ip.octets();
+    // Clash 等代理的 fake-IP 段，不是真实可达地址。
+    !(octets[0] == 198 && (octets[1] == 18 || octets[1] == 19))
+}
+
+#[cfg(target_os = "linux")]
+fn default_route_interface() -> Option<String> {
+    let table = std::fs::read_to_string("/proc/net/route").ok()?;
+    table.lines().skip(1).find_map(|line| {
+        let mut fields = line.split_whitespace();
+        let name = fields.next()?;
+        let destination = fields.next()?;
+        (destination == "00000000").then(|| name.to_string())
+    })
+}
+
+#[cfg(not(target_os = "linux"))]
+fn default_route_interface() -> Option<String> {
+    None
 }
 
 const MAX_SESSIONS: usize = 500;
@@ -557,6 +682,84 @@ fn error_value(error: &impl std::fmt::Display) -> Value {
     json!({ "type": "error", "data": error.to_string() })
 }
 
+/// 手机端选择 ACP 工作目录：只列目录、跳过隐藏项，范围限制在 home 内。
+fn browse_directories(input: Option<&str>) -> Result<Value> {
+    let home = dirs::home_dir()
+        .ok_or_else(|| Error::Config("找不到用户 home 目录".into()))?
+        .canonicalize()
+        .map_err(|_| Error::Config("找不到用户 home 目录".into()))?;
+    let requested = input.map(str::trim).filter(|value| !value.is_empty());
+    let target = match requested {
+        Some("~") => home.clone(),
+        Some(value) if value.starts_with("~/") => home.join(&value[2..]),
+        Some(value) => {
+            let path = PathBuf::from(value);
+            if path.is_absolute() {
+                path
+            } else {
+                home.join(path)
+            }
+        }
+        None => home.clone(),
+    };
+    let target = target
+        .canonicalize()
+        .map_err(|_| Error::Config("目录不存在".into()))?;
+    if !target.starts_with(&home) {
+        return Err(Error::Config("路径超出可浏览范围".into()));
+    }
+    if !target.is_dir() {
+        return Err(Error::Config("路径不是目录".into()));
+    }
+    let mut directories = Vec::new();
+    let entries = std::fs::read_dir(&target).map_err(|_| Error::Config("目录无法读取".into()))?;
+    for entry in entries.flatten() {
+        let name = entry.file_name().to_string_lossy().into_owned();
+        if name.starts_with('.') {
+            continue;
+        }
+        let Ok(metadata) = entry.metadata() else {
+            continue;
+        };
+        if !metadata.is_dir() {
+            continue;
+        }
+        let Ok(child) = entry.path().canonicalize() else {
+            continue;
+        };
+        if !child.starts_with(&home) {
+            continue;
+        }
+        directories.push(json!({
+            "name": name,
+            "path": child.to_string_lossy(),
+        }));
+    }
+    directories.sort_by(|left, right| {
+        let left = left.get("name").and_then(Value::as_str).unwrap_or_default();
+        let right = right
+            .get("name")
+            .and_then(Value::as_str)
+            .unwrap_or_default();
+        left.to_lowercase().cmp(&right.to_lowercase())
+    });
+    let parent = if target == home {
+        Value::Null
+    } else {
+        target
+            .parent()
+            .filter(|parent| parent.starts_with(&home))
+            .map(|parent| Value::String(parent.to_string_lossy().into_owned()))
+            .unwrap_or(Value::Null)
+    };
+    Ok(json!({
+        "path": target.to_string_lossy(),
+        "home": home.to_string_lossy(),
+        "parent": parent,
+        "directories": directories,
+    }))
+}
+
 fn internal_error(_: impl std::fmt::Display) -> StatusCode {
     StatusCode::INTERNAL_SERVER_ERROR
 }
@@ -604,5 +807,28 @@ mod tests {
             .unwrap()
             .unwrap_or(DEFAULT_MOBILE_PORT);
         assert_eq!(port, DEFAULT_MOBILE_PORT);
+    }
+
+    #[test]
+    fn fs_browse_defaults_to_home_and_lists_directories() {
+        let value = browse_directories(None).expect("home");
+        assert!(value["path"].is_string());
+        assert!(value["home"].is_string());
+        assert!(value["directories"].is_array());
+        for entry in value["directories"].as_array().unwrap() {
+            let name = entry["name"].as_str().unwrap();
+            assert!(!name.starts_with('.'));
+            assert!(entry["path"].is_string());
+        }
+    }
+
+    #[test]
+    fn fs_browse_rejects_missing_and_outside_paths() {
+        assert!(browse_directories(Some("/definitely/not/a/real/directory-xyz")).is_err());
+        if let Some(parent) =
+            dirs::home_dir().and_then(|home| home.parent().map(|p| p.to_path_buf()))
+        {
+            assert!(browse_directories(Some(&parent.display().to_string())).is_err());
+        }
     }
 }

@@ -1,11 +1,10 @@
-// 脱敏页：开关、数据流示意与脱敏次数统计。
+// 脱敏插件面板：开关、数据流示意与脱敏次数统计。
 import { useCallback, useEffect, useState } from "react";
 import { api, type RedactState } from "../../shared/api";
-import { PageContent } from "../../shell/layout/PageContent";
 import { Switch } from "../../shared/ui/Switch";
 import { TitledCard } from "../../shared/ui/TitledCard";
 import { useMessage } from "../../shared/ui/message";
-import styles from "./RedactPage.module.scss";
+import styles from "./RedactPanel.module.scss";
 
 function Line({ caption }: { caption: string }) {
   return (
@@ -19,7 +18,7 @@ function Line({ caption }: { caption: string }) {
   );
 }
 
-export function RedactPage() {
+export function RedactPanel() {
   const message = useMessage();
   const [state, setState] = useState<RedactState | null>(null);
   const [busy, setBusy] = useState(false);
@@ -37,7 +36,6 @@ export function RedactPage() {
 
   useEffect(() => {
     void refresh();
-    // 脱敏发生在模型请求路径上；轮询让计数在对话时实时增长。
     const timer = setInterval(() => {
       void api.redactSettings().then(setState).catch(() => undefined);
     }, 5000);
@@ -59,7 +57,7 @@ export function RedactPage() {
     (left, right) => right[1] - left[1],
   );
 
-  const content = (
+  return (
     <div className={styles.page}>
       <TitledCard title={t("出站脱敏")}>
         <div className={styles.toggleRow}>
@@ -110,12 +108,5 @@ export function RedactPage() {
         )}
       </TitledCard>
     </div>
-  );
-
-  return (
-    <PageContent
-      title={t("脱敏")}
-      sections={[{ key: "redact", estimatedHeight: 480, content }]}
-    />
   );
 }

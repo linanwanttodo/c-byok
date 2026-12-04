@@ -8,6 +8,7 @@ import { CommitSettingsCard } from "./CommitSettingsCard";
 import { ExternalApiSettingsCard } from "./ExternalApiSettingsCard";
 import { PricingSettingsCard } from "./PricingSettingsCard";
 import { ProxySettingsCard } from "./ProxySettingsCard";
+import { TabSettingsSection } from "./TabSettingsSection";
 import { Button } from "../../shared/ui/Button";
 import { Checkbox } from "../../shared/ui/Checkbox";
 import { ConfirmDialog } from "../../shared/ui/ConfirmDialog";
@@ -209,6 +210,7 @@ export function SettingsPage() {
           )}
         </div>
       </TitledCard>
+      <TabSettingsSection />
       <TitledCard title={t("端口设置")} action={editingPorts ? (
         <div className={styles.cardActions}>
           <Button size="small" disabled={savingPorts} onClick={cancelPortEdit}>{t("取消")}</Button>

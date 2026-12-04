@@ -20,6 +20,12 @@
     font-weight: 630;
   }
 
+  .body {
+    min-width: 0;
+    padding: 12px 14px;
+    overflow-wrap: anywhere;
+  }
+
   pre {
     margin: 14px;
     padding: 12px;

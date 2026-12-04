@@ -9,9 +9,10 @@ import { Button } from "../../shared/ui/Button";
 import { Card } from "../../shared/ui/Card";
 import controls from "../../shared/ui/Controls.module.scss";
 import { Icon } from "../../shared/ui/Icon";
-import { addIcon } from "../../shared/ui/icons";
+import { addIcon, eyeOffIcon } from "../../shared/ui/icons";
 import { Modal } from "../../shared/ui/Modal";
 import { useMessage } from "../../shared/ui/message";
+import { RedactPanel } from "../redact/RedactPanel";
 import { TooltipTrigger } from "../../shared/ui/TooltipTrigger";
 import { TruncatedButton } from "../../shared/ui/TruncatedButton";
 import { PluginAddPanel, PluginSettingsPanel } from "./PluginResourcePanels";
@@ -29,6 +30,7 @@ export function PluginManagementPage() {
   const [starting, setStarting] = useState(false);
   const [selected, setSelected] = useState<{ pluginId: string; mode: PluginPanelMode } | null>(null);
   const [importing, setImporting] = useState(false);
+  const [redactOpen, setRedactOpen] = useState(false);
   const cancelRequested = useRef(false);
   const message = useMessage();
   const selectedPlugin = selected ? plugins.find((plugin) => plugin.id === selected.pluginId) ?? null : null;
@@ -83,12 +85,24 @@ export function PluginManagementPage() {
     }
   };
 
-  const content = pluginRuntime?.state === "ready"
-    ? <PluginCards plugins={plugins} onOpen={(pluginId, mode) => setSelected({ pluginId, mode })} />
-    : <RuntimeGate status={pluginRuntime} starting={starting} onInitialize={() => void initialize()} />;
-  const estimatedHeight = plugins.length > 0
-    ? Math.max(320, Math.ceil(plugins.length / 3) * 180)
-    : 320;
+  const content = <>
+    <div className={styles.pluginGrid}>
+      <RedactCard onOpen={() => setRedactOpen(true)} />
+      {runtimeReady && plugins.map((plugin) => (
+        <PluginCard
+          key={plugin.id}
+          plugin={plugin}
+          onOpen={(pluginId, mode) => setSelected({ pluginId, mode })}
+        />
+      ))}
+    </div>
+    {!runtimeReady && <RuntimeGate status={pluginRuntime} starting={starting} onInitialize={() => void initialize()} />}
+    {runtimeReady && plugins.length === 0 && <div className={styles.empty}>
+      <strong>{t("还没有安装插件")}</strong>
+      <span>{t("安装插件后会显示在这里。")}</span>
+    </div>}
+  </>;
+  const estimatedHeight = Math.max(320, Math.ceil((plugins.length + 1) / 3) * 180);
 
   return <>
     <PageActions>
@@ -134,6 +148,9 @@ export function PluginManagementPage() {
       {selected?.mode === "prompt" && <SystemPromptPluginPanel />}
       {selected?.mode === "version" && <PluginVersionKeeperPanel />}
     </Modal>
+    <Modal open={redactOpen} title={t("脱敏")} closeLabel={t("关闭")} onClose={() => setRedactOpen(false)}>
+      <RedactPanel />
+    </Modal>
   </>;
 }
 
@@ -164,19 +181,23 @@ function RuntimeGate({ status, starting, onInitialize }: { status: PluginRuntime
   </div>;
 }
 
-function PluginCards({ plugins, onOpen }: {
-  plugins: PluginDescriptor[];
-  onOpen: (pluginId: string, mode: PluginPanelMode) => void;
-}) {
-  if (plugins.length === 0) {
-    return <div className={styles.empty}>
-      <strong>{t("还没有安装插件")}</strong>
-      <span>{t("安装插件后会显示在这里。")}</span>
-    </div>;
-  }
-  return <div className={styles.pluginGrid}>
-    {plugins.map((plugin) => <PluginCard key={plugin.id} plugin={plugin} onOpen={onOpen} />)}
-  </div>;
+function RedactCard({ onOpen }: { onOpen: () => void }) {
+  return <Card className={styles.pluginCard}>
+    <div className={styles.pluginCardTop}>
+      <span className={styles.pluginIcon}><Icon icon={eyeOffIcon} size="1.4em" /></span>
+      <div className={styles.pluginIdentity}>
+        <span className={styles.pluginName}>{t("脱敏")}</span>
+        <span className={styles.pluginId}>{t("手机号、密钥、密码发往模型厂商前替换为占位符")}</span>
+      </div>
+      <span className={`${styles.stateBadge} ${styles.stateReady}`}>{t("内置")}</span>
+    </div>
+    <div className={styles.pluginMeta}>
+      <span>{t("模型回复时自动还原")}</span>
+    </div>
+    <div className={styles.cardActions}>
+      <TruncatedButton size="small" variant="primary" label={t("设置")} onClick={onOpen} />
+    </div>
+  </Card>;
 }
 
 function PluginCard({ plugin, onOpen }: {
@@ -200,7 +221,7 @@ function PluginCard({ plugin, onOpen }: {
   const subtitle = systemPrompt
     ? t("由宿主在每个 Agent 回合注入系统提示词")
     : versionKeeper
-      ? t("查看并保持当前 grok-build 版本")
+      ? t("查看并保持当前 Agent Control 版本")
       : plugin.providers.map((provider) => pluginText(provider.displayName, locale)).join(" · ") || plugin.id;
   const importResource = plugin.resources.find((resource) => resource.import);
   const exportResource = plugin.resources.find((resource) => resource.resources.length > 0);

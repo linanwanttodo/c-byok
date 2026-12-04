@@ -106,6 +106,7 @@ impl App {
             clients.clone(),
             config.manage_cursor,
         )?;
+        control.set_transport_registry(registry.clone());
         if let Some(hub) = diagnostics {
             #[cfg(not(test))]
             DiagnosticsHub::install_global(hub.clone());

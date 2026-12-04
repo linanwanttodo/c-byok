@@ -22,6 +22,7 @@ const CURSOR_VERSION_KEY: &str = "cursor_version";
 const MOBILE_PAIRING_TOKEN_KEY: &str = "mobile_pairing_token";
 const MOBILE_SESSIONS_KEY: &str = "mobile_sessions";
 const ACP_AGENT_COMMAND_KEY: &str = "acp_agent_command";
+const ACP_CUSTOM_AGENTS_KEY: &str = "acp_custom_agents";
 const REDACT_ENABLED_KEY: &str = "redact_enabled";
 const STATSIG_CACHE_KEY: &str = "statsig_cache";
 const AUTO_ROUTING_KEY: &str = "auto_routing";
@@ -506,6 +507,31 @@ impl Store {
         let _write = self.writes.lock().await;
         sqlx::query("INSERT INTO service_settings(setting_key, value_json, updated_at_ms) VALUES (?, ?, ?) ON CONFLICT(setting_key) DO UPDATE SET value_json = excluded.value_json, updated_at_ms = excluded.updated_at_ms")
             .bind(ACP_AGENT_COMMAND_KEY)
+            .bind(value_json)
+            .bind(now_ms())
+            .execute(&self.pool)
+            .await?;
+        Ok(())
+    }
+
+    /// 用户手动添加的 ACP Agent，以 JSON 数组保存。
+    pub async fn acp_custom_agents(&self) -> Result<Option<String>> {
+        let value = sqlx::query_scalar::<_, String>(
+            "SELECT value_json FROM service_settings WHERE setting_key = ?",
+        )
+        .bind(ACP_CUSTOM_AGENTS_KEY)
+        .fetch_optional(&self.pool)
+        .await?;
+        value
+            .map(|value| serde_json::from_str::<Option<String>>(&value).map_err(Into::into))
+            .unwrap_or(Ok(None))
+    }
+
+    pub async fn set_acp_custom_agents(&self, agents: &str) -> Result<()> {
+        let value_json = serde_json::to_string(&agents)?;
+        let _write = self.writes.lock().await;
+        sqlx::query("INSERT INTO service_settings(setting_key, value_json, updated_at_ms) VALUES (?, ?, ?) ON CONFLICT(setting_key) DO UPDATE SET value_json = excluded.value_json, updated_at_ms = excluded.updated_at_ms")
+            .bind(ACP_CUSTOM_AGENTS_KEY)
             .bind(value_json)
             .bind(now_ms())
             .execute(&self.pool)

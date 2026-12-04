@@ -212,6 +212,48 @@ impl ConversationRuntime {
                             }
                         }
                     }
+                    TransportCommand::InjectUserMessage {
+                        text,
+                        message_id,
+                        reply,
+                    } => {
+                        let result = match current.as_ref() {
+                            None => Err(crate::Error::Protocol(
+                                "Cursor conversation is not active".into(),
+                            )),
+                            Some(generation) => {
+                                let running = generation
+                                    .run
+                                    .lock()
+                                    .as_ref()
+                                    .is_some_and(|run| run.phase() == RunPhase::Running);
+                                if !running {
+                                    Err(crate::Error::Protocol(
+                                        "Cursor run has ended and cannot accept messages".into(),
+                                    ))
+                                } else {
+                                    generation
+                                        .runtime_actions
+                                        .send(compile::RuntimeAction::UserMessage(
+                                            pb::UserMessageAction {
+                                                user_message: Some(pb::UserMessage {
+                                                    text,
+                                                    message_id,
+                                                    ..Default::default()
+                                                }),
+                                                ..Default::default()
+                                            },
+                                        ))
+                                        .map_err(|_| {
+                                            crate::Error::Protocol(
+                                                "Cursor run is not accepting messages".into(),
+                                            )
+                                        })
+                                }
+                            }
+                        };
+                        let _ = reply.send(result);
+                    }
                     TransportCommand::Append { seqno, message } => {
                         for (_seqno, message) in inbox.push(seqno, *message) {
                             {
@@ -1074,7 +1116,12 @@ fn spawn_run_request(
             return;
         }
         registry
-            .activate(conversation_id.clone(), run_id.clone(), run_handle.clone())
+            .activate(
+                conversation_id.clone(),
+                run_id.clone(),
+                run_handle.clone(),
+                handle.clone(),
+            )
             .await;
         let cancellation = run_handle.cancellation();
         let engine = RunEngine::new(dependencies.store.clone(), dependencies.provider.clone());

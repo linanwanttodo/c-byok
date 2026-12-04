@@ -34,5 +34,3 @@ cursor-tab-server/cursor-tab-server-linux-amd64.tar
 !/scripts/cursor-proto/proto/agent_v1.proto
 !/scripts/cursor-proto/proto/aiserver_v1.proto
 
-# 本地 AI 产物
-PLAN.md

@@ -34,19 +34,31 @@ async fn setup() -> (tempfile::TempDir, Router) {
     (directory, control::api_router(control))
 }
 
-async fn json_body(router: Router, request: Request<Body>) -> Value {
+async fn send(router: Router, request: Request<Body>) -> (StatusCode, Value) {
     let response = router.oneshot(request).await.expect("request");
-    assert_eq!(response.status(), StatusCode::OK);
+    let status = response.status();
     let body = to_bytes(response.into_body(), usize::MAX)
         .await
         .expect("body");
-    serde_json::from_slice(&body).expect("json")
+    let value = if body.is_empty() {
+        Value::Null
+    } else {
+        serde_json::from_slice(&body).expect("json")
+    };
+    (status, value)
 }
 
-#[tokio::test]
-async fn agents_endpoint_lists_detected_agents() {
-    let (_directory, router) = setup().await;
-    let value = json_body(
+fn json_request(method: &str, uri: &str, body: Value) -> Request<Body> {
+    Request::builder()
+        .method(method)
+        .uri(uri)
+        .header("content-type", "application/json")
+        .body(Body::from(body.to_string()))
+        .unwrap()
+}
+
+async fn list(router: Router) -> Value {
+    let (status, value) = send(
         router,
         Request::builder()
             .uri("/__byok-api__/api/acp/agents")
@@ -54,6 +66,14 @@ async fn agents_endpoint_lists_detected_agents() {
             .unwrap(),
     )
     .await;
+    assert_eq!(status, StatusCode::OK);
+    value
+}
+
+#[tokio::test]
+async fn agents_endpoint_lists_detected_agents() {
+    let (_directory, router) = setup().await;
+    let value = list(router).await;
     let agents = value["agents"].as_array().expect("agents array");
     for agent in agents {
         assert!(agent["id"].is_string());
@@ -61,48 +81,114 @@ async fn agents_endpoint_lists_detected_agents() {
         assert!(agent["command"].is_string());
         assert!(agent["source"].is_string());
         assert!(agent["available"].is_boolean());
+        assert!(agent["custom"].is_boolean());
     }
     assert!(value["selected_id"].is_null() || value["selected_id"].is_string());
 }
 
 #[tokio::test]
-async fn selection_round_trips_through_the_detected_agents() {
+async fn custom_agents_can_be_added_edited_and_removed() {
     let (_directory, router) = setup().await;
-    let listed = json_body(
+    let created = json!({
+        "id": "my-agent",
+        "label": "My Agent",
+        "command": "sh",
+        "args": ["-c", "true"]
+    });
+    let (status, value) = send(
+        router.clone(),
+        json_request("POST", "/__byok-api__/api/acp/agents", created),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    let custom = value["agents"]
+        .as_array()
+        .expect("agents")
+        .iter()
+        .find(|agent| agent["id"] == "my-agent")
+        .expect("custom agent");
+    assert_eq!(custom["source"], "Custom");
+    assert_eq!(custom["custom"], true);
+
+    let edited = json!({
+        "id": "my-agent",
+        "label": "Renamed Agent",
+        "command": "sh "
+    });
+    let (status, value) = send(
+        router.clone(),
+        json_request("POST", "/__byok-api__/api/acp/agents", edited),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    let matches = value["agents"]
+        .as_array()
+        .expect("agents")
+        .iter()
+        .filter(|agent| agent["id"] == "my-agent")
+        .count();
+    assert_eq!(matches, 1);
+    assert!(value["agents"]
+        .as_array()
+        .expect("agents")
+        .iter()
+        .any(|agent| agent["label"] == "Renamed Agent"));
+
+    let (status, value) = send(
         router.clone(),
         Request::builder()
-            .uri("/__byok-api__/api/acp/agents")
+            .method("DELETE")
+            .uri("/__byok-api__/api/acp/agents/my-agent")
             .body(Body::empty())
             .unwrap(),
     )
     .await;
-    let Some(agent) = listed["agents"]
+    assert_eq!(status, StatusCode::OK);
+    assert!(!value["agents"]
         .as_array()
-        .and_then(|agents| agents.iter().find(|agent| agent["available"] == true))
-    else {
-        return;
-    };
-    let id = agent["id"].as_str().expect("id").to_owned();
-    let selected = json_body(
+        .expect("agents")
+        .iter()
+        .any(|agent| agent["id"] == "my-agent"));
+
+    let (status, _) = send(
         router,
         Request::builder()
-            .method("PUT")
-            .uri("/__byok-api__/api/acp/selection")
-            .header("content-type", "application/json")
-            .body(Body::from(json!({ "id": id }).to_string()))
+            .method("DELETE")
+            .uri("/__byok-api__/api/acp/agents/my-agent")
+            .body(Body::empty())
             .unwrap(),
     )
     .await;
-    assert_eq!(selected["selected_id"], Value::String(id));
-    assert!(selected["command"]
-        .as_str()
-        .is_some_and(|value| !value.is_empty()));
+    assert_eq!(status, StatusCode::BAD_REQUEST);
 }
 
 #[tokio::test]
-async fn status_reports_idle_host() {
+async fn invalid_custom_agents_are_rejected() {
     let (_directory, router) = setup().await;
-    let value = json_body(
+    let missing_command = json!({ "id": "x", "label": "X", "command": "" });
+    let (status, value) = send(
+        router.clone(),
+        json_request("POST", "/__byok-api__/api/acp/agents", missing_command),
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert!(value["message"]
+        .as_str()
+        .is_some_and(|message| message.contains("命令")));
+
+    let bad_id = json!({ "id": "bad id", "label": "X", "command": "sh" });
+    let (status, _) = send(
+        router,
+        json_request("POST", "/__byok-api__/api/acp/agents", bad_id),
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+}
+
+#[tokio::test]
+async fn removed_global_launch_endpoints_are_gone() {
+    let (_directory, router) = setup().await;
+    let (status, _) = send(
         router,
         Request::builder()
             .uri("/__byok-api__/api/acp/status")
@@ -110,5 +196,5 @@ async fn status_reports_idle_host() {
             .unwrap(),
     )
     .await;
-    assert_eq!(value["running"], json!(false));
+    assert_eq!(status, StatusCode::NOT_FOUND);
 }

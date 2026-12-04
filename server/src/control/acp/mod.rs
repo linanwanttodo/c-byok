@@ -19,6 +19,7 @@ use crate::{Error, Result};
 
 pub mod api;
 mod catalog;
+mod custom;
 mod detect;
 
 static AGENT: OnceLock<mpsc::Sender<AgentCommand>> = OnceLock::new();
@@ -34,11 +35,18 @@ enum AgentCommand {
         params: Value,
         reply: oneshot::Sender<Result<Value>>,
     },
+    /// 不带 id 的 JSON-RPC 通知（如 session/cancel），Agent 不会回响应。
+    Notify {
+        method: String,
+        params: Value,
+        reply: oneshot::Sender<Result<()>>,
+    },
+    /// 对 Agent 发来的客户端请求回错误，避免它一直等待。
+    Reply {
+        message: Value,
+    },
     Stop {
         reply: oneshot::Sender<()>,
-    },
-    Status {
-        reply: oneshot::Sender<Value>,
     },
 }
 
@@ -53,7 +61,7 @@ fn agent_channel() -> mpsc::Sender<AgentCommand> {
 }
 
 fn event_channel() -> broadcast::Sender<String> {
-    EVENTS.get_or_init(|| broadcast::channel(256).0).clone()
+    EVENTS.get_or_init(|| broadcast::channel(4096).0).clone()
 }
 
 /// 订阅 Agent 通知流（每个手机会话一个接收端）。
@@ -92,23 +100,27 @@ pub async fn request(method: &str, params: Value) -> Result<Value> {
         .map_err(|_| Error::Config("ACP 宿主响应丢失".into()))?
 }
 
+/// 发送一个 JSON-RPC 通知（无 id，不需要等待响应）。
+pub async fn notify(method: &str, params: Value) -> Result<()> {
+    let (reply_tx, reply_rx) = oneshot::channel();
+    agent_channel()
+        .send(AgentCommand::Notify {
+            method: method.into(),
+            params,
+            reply: reply_tx,
+        })
+        .await
+        .map_err(|_| Error::Config("ACP 宿主不可用".into()))?;
+    reply_rx
+        .await
+        .map_err(|_| Error::Config("ACP 宿主响应丢失".into()))?
+}
+
 /// 停止 Agent 子进程。
 pub async fn stop() -> Result<()> {
     let (reply_tx, reply_rx) = oneshot::channel();
     agent_channel()
         .send(AgentCommand::Stop { reply: reply_tx })
-        .await
-        .map_err(|_| Error::Config("ACP 宿主不可用".into()))?;
-    reply_rx
-        .await
-        .map_err(|_| Error::Config("ACP 宿主响应丢失".into()))
-}
-
-/// 当前 Agent 子进程状态：`{ running, command }`。
-pub async fn status() -> Result<Value> {
-    let (reply_tx, reply_rx) = oneshot::channel();
-    agent_channel()
-        .send(AgentCommand::Status { reply: reply_tx })
         .await
         .map_err(|_| Error::Config("ACP 宿主不可用".into()))?;
     reply_rx
@@ -155,6 +167,8 @@ async fn run_agent(mut rx: mpsc::Receiver<AgentCommand>) {
                                 "clientCapabilities": {},
                             },
                         }));
+                        // 先登记 pending 再写：Agent 回包很快时不能丢。
+                        pending.lock().await.insert(id, reply);
                         let write_result = new_writer.write_all(frame.as_bytes()).await;
                         let flush_result = if write_result.is_ok() {
                             Some(new_writer.flush().await)
@@ -165,11 +179,13 @@ async fn run_agent(mut rx: mpsc::Receiver<AgentCommand>) {
                             .err()
                             .or_else(|| flush_result.and_then(|result| result.err()))
                         {
-                            let _ = reply
-                                .send(Err(Error::Config(format!("ACP Agent 初始化失败: {error}"))));
+                            if let Some(sender) = pending.lock().await.remove(&id) {
+                                let _ = sender.send(Err(Error::Config(format!(
+                                    "ACP Agent 初始化失败: {error}"
+                                ))));
+                            }
                             continue;
                         }
-                        pending.lock().await.insert(id, reply);
                         child = Some(new_child);
                         writer = Some(new_writer);
                         *running.lock().await = Some(command);
@@ -219,6 +235,28 @@ async fn run_agent(mut rx: mpsc::Receiver<AgentCommand>) {
                     continue;
                 }
             }
+            AgentCommand::Notify {
+                method,
+                params,
+                reply,
+            } => {
+                let Some(sin) = writer.as_mut() else {
+                    let _ = reply.send(Err(Error::Config("ACP Agent 未启动".into())));
+                    continue;
+                };
+                let frame = framed(&json!({
+                    "jsonrpc": "2.0",
+                    "method": method,
+                    "params": params,
+                }));
+                let result = write_frame(sin, &frame).await;
+                let _ = reply.send(result);
+            }
+            AgentCommand::Reply { message } => {
+                if let Some(sin) = writer.as_mut() {
+                    let _ = write_frame(sin, &framed(&message)).await;
+                }
+            }
             AgentCommand::Stop { reply } => {
                 if let Some(child) = child.as_mut() {
                     let _ = child.kill().await;
@@ -227,13 +265,6 @@ async fn run_agent(mut rx: mpsc::Receiver<AgentCommand>) {
                 writer = None;
                 *running.lock().await = None;
                 let _ = reply.send(());
-            }
-            AgentCommand::Status { reply } => {
-                let current = running.lock().await.clone();
-                let _ = reply.send(json!({
-                    "running": current.is_some(),
-                    "command": current,
-                }));
             }
         }
     }
@@ -280,6 +311,24 @@ fn spawn_reader(
                 let _ = events.send(serde_json::to_string(&message).unwrap_or_default());
                 continue;
             }
+            // 带 id 又带 method 的是 Agent 发来的请求（权限、fs、terminal 等），
+            // 不能当成我们请求的响应，否则可能顶掉同号 pending 并提前结束一轮。
+            if message.get("method").is_some() {
+                let id = message.get("id").cloned().unwrap_or(Value::Null);
+                let _ = agent_channel()
+                    .send(AgentCommand::Reply {
+                        message: json!({
+                            "jsonrpc": "2.0",
+                            "id": id,
+                            "error": {
+                                "code": -32601,
+                                "message": "手机网关暂不支持 Agent 发起的请求",
+                            },
+                        }),
+                    })
+                    .await;
+                continue;
+            }
             let Some(id) = message.get("id").and_then(Value::as_i64) else {
                 continue;
             };
@@ -321,6 +370,12 @@ async fn read_message(
 /// ACP 规范帧：NDJSON（一行一个 JSON-RPC 消息）。
 fn framed(message: &Value) -> String {
     format!("{}\n", serde_json::to_string(message).unwrap_or_default())
+}
+
+async fn write_frame(writer: &mut ChildStdin, frame: &str) -> Result<()> {
+    writer.write_all(frame.as_bytes()).await?;
+    writer.flush().await?;
+    Ok(())
 }
 
 /// 与 Orca 一致的限制：行上限 31MiB（ACP SDK 的 stdin 限制是 32MiB，

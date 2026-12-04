@@ -27,17 +27,19 @@
 
 .flow {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 12px;
 }
 
 .node {
-  flex: 0 0 auto;
+  flex: 0 1 auto;
+  max-width: 100%;
   padding: 6px 10px;
   border: 1px solid var(--border);
   border-radius: 6px;
   font-size: 12px;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 .lineBox {
@@ -71,9 +73,11 @@
 }
 
 .caption {
+  min-width: 0;
   font-size: 11px;
   color: var(--text-secondary);
   text-align: center;
+  overflow-wrap: anywhere;
 }
 
 @keyframes flow {

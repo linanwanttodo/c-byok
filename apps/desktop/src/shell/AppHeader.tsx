@@ -29,9 +29,9 @@ export function AppHeader({ platform, nativeDesktop }: AppHeaderProps) {
     <div className={styles.uiLayer}>
       {showMacTrafficLights && <MacTrafficLights />}
       {showNativeUi && <>
-        <div className={styles.identity} aria-label="Grok Build BYOK">
+        <div className={styles.identity} aria-label="Agent Control">
           <img src={appIcon} alt="" />
-          <span>{t("Grok Build 助手 v{version}", { version })}</span>
+          <span>{t("Agent Control 助手 v{version}", { version })}</span>
         </div>
         <WindowControls />
       </>}

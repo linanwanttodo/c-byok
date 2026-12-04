@@ -1,5 +1,17 @@
 {
   "entries": {
+    "000817b9175af1df": {
+      "source": "自定义 ACP Agent 已删除",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/acp/AcpPage.tsx",
+          "line": 95,
+          "column": 15
+        }
+      ]
+    },
     "00929f23850e4ff0": {
       "source": "成功调用：{count}",
       "kind": "template",
@@ -102,7 +114,7 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 203,
+          "line": 224,
           "column": 9
         }
       ]
@@ -170,6 +182,11 @@
       "placeholders": [],
       "refs": [
         {
+          "file": "features/acp/AcpPage.tsx",
+          "line": 130,
+          "column": 87
+        },
+        {
           "file": "features/aliases/AliasesPage.tsx",
           "line": 158,
           "column": 71
@@ -206,12 +223,12 @@
         },
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 188,
+          "line": 189,
           "column": 118
         },
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 218,
+          "line": 220,
           "column": 82
         },
         {
@@ -279,7 +296,7 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 396,
+          "line": 417,
           "column": 21
         }
       ]
@@ -351,7 +368,7 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 285,
+          "line": 306,
           "column": 17
         }
       ]
@@ -363,7 +380,7 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 121,
+          "line": 135,
           "column": 11
         },
         {
@@ -522,8 +539,8 @@
       "refs": [
         {
           "file": "features/sessions/SessionsPage.tsx",
-          "line": 56,
-          "column": 52
+          "line": 160,
+          "column": 44
         }
       ]
     },
@@ -534,7 +551,7 @@
       "refs": [
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 100,
+          "line": 101,
           "column": 38
         }
       ]
@@ -551,7 +568,7 @@
         },
         {
           "file": "shell/AppLayout.tsx",
-          "line": 44,
+          "line": 42,
           "column": 50
         }
       ]
@@ -580,7 +597,7 @@
       "refs": [
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 305,
+          "line": 307,
           "column": 26
         }
       ]
@@ -626,12 +643,12 @@
       "refs": [
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 192,
+          "line": 193,
           "column": 22
         },
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 198,
+          "line": 199,
           "column": 29
         }
       ]
@@ -677,18 +694,6 @@
         }
       ]
     },
-    "1182c5454f113db5": {
-      "source": "未选择",
-      "kind": "text",
-      "placeholders": [],
-      "refs": [
-        {
-          "file": "features/acp/AcpPage.tsx",
-          "line": 123,
-          "column": 40
-        }
-      ]
-    },
     "12129b289261ad0f": {
       "source": "未找到",
       "kind": "text",
@@ -696,8 +701,8 @@
       "refs": [
         {
           "file": "features/acp/AcpPage.tsx",
-          "line": 87,
-          "column": 25
+          "line": 125,
+          "column": 46
         },
         {
           "file": "features/plugins/PluginVersionKeeperPanel.tsx",
@@ -736,13 +741,13 @@
       "placeholders": [],
       "refs": [
         {
-          "file": "features/redact/RedactPage.tsx",
-          "line": 84,
+          "file": "features/redact/RedactPanel.tsx",
+          "line": 82,
           "column": 44
         },
         {
-          "file": "features/redact/RedactPage.tsx",
-          "line": 87,
+          "file": "features/redact/RedactPanel.tsx",
+          "line": 85,
           "column": 44
         }
       ]
@@ -978,7 +983,7 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 173,
+          "line": 101,
           "column": 16
         }
       ]
@@ -1002,7 +1007,7 @@
       "refs": [
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 158,
+          "line": 159,
           "column": 15
         }
       ]
@@ -1033,6 +1038,18 @@
           "file": "features/settings/CommitSettingsCard.tsx",
           "line": 207,
           "column": 16
+        }
+      ]
+    },
+    "19c6c208f94e3e09": {
+      "source": "全部会话",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/sessions/SessionsPage.tsx",
+          "line": 186,
+          "column": 26
         }
       ]
     },
@@ -1075,7 +1092,7 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 217,
+          "line": 238,
           "column": 23
         }
       ]
@@ -1128,7 +1145,7 @@
       "refs": [
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 309,
+          "line": 311,
           "column": 131
         }
       ]
@@ -1157,7 +1174,7 @@
       "refs": [
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 193,
+          "line": 194,
           "column": 21
         }
       ]
@@ -1183,17 +1200,17 @@
       "refs": [
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 70,
+          "line": 71,
           "column": 42
         },
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 223,
+          "line": 225,
           "column": 22
         },
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 250,
+          "line": 252,
           "column": 58
         }
       ]
@@ -1266,6 +1283,18 @@
         }
       ]
     },
+    "1fa86e70ccbdcada": {
+      "source": "模型回复时自动还原",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/plugins/PluginManagementPage.tsx",
+          "line": 195,
+          "column": 14
+        }
+      ]
+    },
     "202064bb84804852": {
       "source": "留空时使用默认值。",
       "kind": "text",
@@ -1280,18 +1309,6 @@
           "file": "features/models/CursorModelEditor.tsx",
           "line": 177,
           "column": 50
-        }
-      ]
-    },
-    "20c7171f0163772a": {
-      "source": "需要 Agent 3.21.16 或更高版本。保持本机 Grok Build 运行，并先完成本地 CA 和模型配置。",
-      "kind": "text",
-      "placeholders": [],
-      "refs": [
-        {
-          "file": "features/models/RemoteSshHelp.tsx",
-          "line": 24,
-          "column": 11
         }
       ]
     },
@@ -1316,7 +1333,7 @@
       "refs": [
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 281,
+          "line": 283,
           "column": 43
         }
       ]
@@ -1345,7 +1362,7 @@
       "refs": [
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 125,
+          "line": 126,
           "column": 15
         }
       ]
@@ -1369,7 +1386,7 @@
       "refs": [
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 332,
+          "line": 334,
           "column": 24
         }
       ]
@@ -1397,7 +1414,7 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 380,
+          "line": 401,
           "column": 122
         }
       ]
@@ -1518,8 +1535,8 @@
       "placeholders": [],
       "refs": [
         {
-          "file": "features/redact/RedactPage.tsx",
-          "line": 97,
+          "file": "features/redact/RedactPanel.tsx",
+          "line": 95,
           "column": 48
         }
       ]
@@ -1536,15 +1553,15 @@
         }
       ]
     },
-    "2c471a0beb1c5071": {
-      "source": "未选择 Agent",
+    "2b39b90c05582fec": {
+      "source": "最近 7 天",
       "kind": "text",
       "placeholders": [],
       "refs": [
         {
           "file": "features/sessions/SessionsPage.tsx",
-          "line": 47,
-          "column": 46
+          "line": 180,
+          "column": 22
         }
       ]
     },
@@ -1583,6 +1600,11 @@
       "placeholders": [],
       "refs": [
         {
+          "file": "features/acp/AcpPage.tsx",
+          "line": 185,
+          "column": 58
+        },
+        {
           "file": "features/home/overview/OverviewTimeRangeFilter.tsx",
           "line": 125,
           "column": 105
@@ -1599,7 +1621,7 @@
         },
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 360,
+          "line": 381,
           "column": 70
         },
         {
@@ -1629,17 +1651,17 @@
         },
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 184,
+          "line": 185,
           "column": 92
         },
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 214,
+          "line": 216,
           "column": 81
         },
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 324,
+          "line": 326,
           "column": 22
         },
         {
@@ -1670,18 +1692,6 @@
           "file": "features/home/metrics/HomeMetrics.tsx",
           "line": 81,
           "column": 5
-        }
-      ]
-    },
-    "2e84500343ba0029": {
-      "source": "打开手机上的 Grok Build App，点「扫码连接」",
-      "kind": "text",
-      "placeholders": [],
-      "refs": [
-        {
-          "file": "features/mobile/MobilePairingPage.tsx",
-          "line": 68,
-          "column": 13
         }
       ]
     },
@@ -1734,7 +1744,7 @@
       "placeholders": [],
       "refs": [
         {
-          "file": "features/settings/TabPage.tsx",
+          "file": "features/settings/TabSettingsSection.tsx",
           "line": 40,
           "column": 15
         }
@@ -1787,6 +1797,11 @@
       "placeholders": [],
       "refs": [
         {
+          "file": "features/acp/AcpPage.tsx",
+          "line": 131,
+          "column": 99
+        },
+        {
           "file": "features/aliases/AliasesPage.tsx",
           "line": 161,
           "column": 71
@@ -1810,6 +1825,11 @@
           "file": "features/plugins/PluginResourcePanels.tsx",
           "line": 403,
           "column": 68
+        },
+        {
+          "file": "features/sessions/SessionsPage.tsx",
+          "line": 142,
+          "column": 16
         }
       ]
     },
@@ -1919,6 +1939,18 @@
         }
       ]
     },
+    "35db373cccdb363e": {
+      "source": "登录系统后自动启动 Agent Control。",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/settings/AppLifecycleSettingsCard.tsx",
+          "line": 147,
+          "column": 17
+        }
+      ]
+    },
     "36f33adaf0942634": {
       "source": "确认",
       "kind": "text",
@@ -2023,7 +2055,7 @@
       "refs": [
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 334,
+          "line": 336,
           "column": 42
         }
       ]
@@ -2035,7 +2067,7 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 326,
+          "line": 347,
           "column": 36
         }
       ]
@@ -2088,7 +2120,7 @@
       "refs": [
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 316,
+          "line": 318,
           "column": 14
         }
       ]
@@ -2110,15 +2142,15 @@
         }
       ]
     },
-    "3b5110664aa4cadb": {
-      "source": "条消息",
+    "3b5ec3533b0e4485": {
+      "source": "只读",
       "kind": "text",
       "placeholders": [],
       "refs": [
         {
           "file": "features/sessions/SessionsPage.tsx",
-          "line": 48,
-          "column": 22
+          "line": 139,
+          "column": 48
         }
       ]
     },
@@ -2163,18 +2195,6 @@
         }
       ]
     },
-    "3c23520aeeb85fb7": {
-      "source": "手机会话",
-      "kind": "text",
-      "placeholders": [],
-      "refs": [
-        {
-          "file": "features/sessions/SessionsPage.tsx",
-          "line": 34,
-          "column": 26
-        }
-      ]
-    },
     "3c94b4c75940c178": {
       "source": "输入 Token",
       "kind": "text",
@@ -2208,12 +2228,12 @@
       "refs": [
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 273,
+          "line": 275,
           "column": 22
         },
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 279,
+          "line": 281,
           "column": 26
         }
       ]
@@ -2278,18 +2298,6 @@
         }
       ]
     },
-    "3f4ebc4aad9793b6": {
-      "source": "已选择",
-      "kind": "text",
-      "placeholders": [],
-      "refs": [
-        {
-          "file": "features/acp/AcpPage.tsx",
-          "line": 84,
-          "column": 23
-        }
-      ]
-    },
     "3f695a3dc345bfb6": {
       "source": "DeepSeek 使用 deepseek-flash；其他服务填写其 completions 模型名。",
       "kind": "text",
@@ -2343,12 +2351,17 @@
         },
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 127,
+          "line": 141,
           "column": 81
         },
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 360,
+          "line": 151,
+          "column": 58
+        },
+        {
+          "file": "features/plugins/PluginManagementPage.tsx",
+          "line": 381,
           "column": 80
         },
         {
@@ -2384,7 +2397,7 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 78,
+          "line": 80,
           "column": 15
         }
       ]
@@ -2396,8 +2409,20 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 162,
+          "line": 179,
           "column": 68
+        }
+      ]
+    },
+    "409bafd8fbb1b7b9": {
+      "source": "最近 7 天没有会话，切换到显示全部查看全部会话。",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/sessions/SessionsPage.tsx",
+          "line": 219,
+          "column": 19
         }
       ]
     },
@@ -2408,7 +2433,7 @@
       "refs": [
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 132,
+          "line": 133,
           "column": 66
         }
       ]
@@ -2420,8 +2445,20 @@
       "refs": [
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 300,
+          "line": 302,
           "column": 52
+        }
+      ]
+    },
+    "421bc6807c5b6d13": {
+      "source": "需要 Agent 3.21.16 或更高版本。保持本机 Agent Control 运行，并先完成本地 CA 和模型配置。",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/models/RemoteSshHelp.tsx",
+          "line": 24,
+          "column": 11
         }
       ]
     },
@@ -2495,7 +2532,7 @@
         },
         {
           "file": "shell/AppLayout.tsx",
-          "line": 69,
+          "line": 67,
           "column": 24
         }
       ]
@@ -2647,7 +2684,7 @@
       "placeholders": [],
       "refs": [
         {
-          "file": "features/settings/TabPage.tsx",
+          "file": "features/settings/TabSettingsSection.tsx",
           "line": 34,
           "column": 117
         }
@@ -2688,6 +2725,32 @@
           "file": "shared/ui/Pagination.tsx",
           "line": 20,
           "column": 12
+        }
+      ]
+    },
+    "48d908b181f4edc9": {
+      "source": "添加自定义 Agent",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/acp/AcpPage.tsx",
+          "line": 148,
+          "column": 57
+        }
+      ]
+    },
+    "48de98a2abb62768": {
+      "source": "删除会话「{title}」？",
+      "kind": "template",
+      "placeholders": [
+        "title"
+      ],
+      "refs": [
+        {
+          "file": "features/sessions/SessionsPage.tsx",
+          "line": 233,
+          "column": 15
         }
       ]
     },
@@ -2744,7 +2807,7 @@
         },
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 208,
+          "line": 209,
           "column": 119
         },
         {
@@ -2763,6 +2826,37 @@
           "file": "features/aliases/AliasesPage.tsx",
           "line": 174,
           "column": 28
+        }
+      ]
+    },
+    "495e7952925d7198": {
+      "source": "会话已删除",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/sessions/SessionsPage.tsx",
+          "line": 106,
+          "column": 15
+        }
+      ]
+    },
+    "4973b6cc954ab4d3": {
+      "source": "{count} 个会话",
+      "kind": "template",
+      "placeholders": [
+        "count"
+      ],
+      "refs": [
+        {
+          "file": "features/sessions/SessionsPage.tsx",
+          "line": 187,
+          "column": 49
+        },
+        {
+          "file": "features/sessions/SessionsPage.tsx",
+          "line": 206,
+          "column": 64
         }
       ]
     },
@@ -2846,7 +2940,7 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 359,
+          "line": 380,
           "column": 12
         }
       ]
@@ -2858,7 +2952,7 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 162,
+          "line": 179,
           "column": 46
         }
       ]
@@ -2904,11 +2998,28 @@
         }
       ]
     },
+    "4caf0493ee6196ba": {
+      "source": "编辑自定义 Agent",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/acp/AcpPage.tsx",
+          "line": 148,
+          "column": 38
+        }
+      ]
+    },
     "4d99c976beb8827e": {
       "source": "可用",
       "kind": "text",
       "placeholders": [],
       "refs": [
+        {
+          "file": "features/acp/AcpPage.tsx",
+          "line": 125,
+          "column": 36
+        },
         {
           "file": "features/plugins/PluginResourcePanels.tsx",
           "line": 471,
@@ -2939,6 +3050,11 @@
       "placeholders": [],
       "refs": [
         {
+          "file": "features/acp/AcpPage.tsx",
+          "line": 119,
+          "column": 78
+        },
+        {
           "file": "features/home/overview/OverviewTimeRangeFilter.tsx",
           "line": 92,
           "column": 9
@@ -2952,18 +3068,6 @@
           "file": "features/settings/ProxySettingsCard.tsx",
           "line": 46,
           "column": 166
-        }
-      ]
-    },
-    "4ef6221d6213436e": {
-      "source": "已启动",
-      "kind": "text",
-      "placeholders": [],
-      "refs": [
-        {
-          "file": "features/acp/AcpPage.tsx",
-          "line": 119,
-          "column": 28
         }
       ]
     },
@@ -3089,7 +3193,7 @@
         },
         {
           "file": "shell/AppLayout.tsx",
-          "line": 41,
+          "line": 39,
           "column": 45
         }
       ]
@@ -3101,7 +3205,7 @@
       "refs": [
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 212,
+          "line": 214,
           "column": 26
         }
       ]
@@ -3183,18 +3287,6 @@
         }
       ]
     },
-    "56410fc65314dfb5": {
-      "source": "启动",
-      "kind": "text",
-      "placeholders": [],
-      "refs": [
-        {
-          "file": "features/acp/AcpPage.tsx",
-          "line": 109,
-          "column": 16
-        }
-      ]
-    },
     "56432ba297009bdc": {
       "source": "请先初始化 CA",
       "kind": "text",
@@ -3253,6 +3345,18 @@
         }
       ]
     },
+    "570e879632acb8b2": {
+      "source": "还没有任何会话。",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/sessions/SessionsPage.tsx",
+          "line": 218,
+          "column": 19
+        }
+      ]
+    },
     "571309fc10e63110": {
       "source": "FIM API 密钥",
       "kind": "text",
@@ -3303,6 +3407,18 @@
           "file": "features/models/RemoteSshHelp.tsx",
           "line": 31,
           "column": 14
+        }
+      ]
+    },
+    "5a23c2e918cb299a": {
+      "source": "该设置让远程推理经 Agent 客户端回到本机 Agent Control，无需 SSH 隧道，也无需在远程主机安装本地 CA。工具仍在 SSH 工作区执行。",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/models/RemoteSshHelp.tsx",
+          "line": 43,
+          "column": 11
         }
       ]
     },
@@ -3363,20 +3479,8 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 352,
+          "line": 373,
           "column": 7
-        }
-      ]
-    },
-    "5c9e8c423a2f7fec": {
-      "source": "登录系统后自动启动 Grok Build BYOK。",
-      "kind": "text",
-      "placeholders": [],
-      "refs": [
-        {
-          "file": "features/settings/AppLifecycleSettingsCard.tsx",
-          "line": 147,
-          "column": 17
         }
       ]
     },
@@ -3430,18 +3534,6 @@
           "file": "features/models/CursorSettingsPage.tsx",
           "line": 348,
           "column": 15
-        }
-      ]
-    },
-    "5e2ed8ce3cef25b3": {
-      "source": "该设置让远程推理经 Agent 客户端回到本机 Grok Build，无需 SSH 隧道，也无需在远程主机安装本地 CA。工具仍在 SSH 工作区执行。",
-      "kind": "text",
-      "placeholders": [],
-      "refs": [
-        {
-          "file": "features/models/RemoteSshHelp.tsx",
-          "line": 43,
-          "column": 11
         }
       ]
     },
@@ -3510,7 +3602,7 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 201,
+          "line": 222,
           "column": 7
         }
       ]
@@ -3759,7 +3851,7 @@
       "refs": [
         {
           "file": "shared/api.ts",
-          "line": 672,
+          "line": 693,
           "column": 43
         }
       ]
@@ -3904,8 +3996,8 @@
       "placeholders": [],
       "refs": [
         {
-          "file": "features/redact/RedactPage.tsx",
-          "line": 67,
+          "file": "features/redact/RedactPanel.tsx",
+          "line": 65,
           "column": 50
         }
       ]
@@ -3946,7 +4038,7 @@
       "refs": [
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 100,
+          "line": 101,
           "column": 55
         }
       ]
@@ -3958,7 +4050,7 @@
       "refs": [
         {
           "file": "shell/AppLayout.tsx",
-          "line": 45,
+          "line": 43,
           "column": 47
         }
       ]
@@ -4065,6 +4157,18 @@
         }
       ]
     },
+    "6df43c0adb829e0e": {
+      "source": "自定义 ACP Agent 已保存",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/acp/AcpPage.tsx",
+          "line": 85,
+          "column": 15
+        }
+      ]
+    },
     "6dfaf57f7087a503": {
       "source": "本地未接管",
       "kind": "text",
@@ -4077,7 +4181,7 @@
         },
         {
           "file": "shell/AppLayout.tsx",
-          "line": 71,
+          "line": 69,
           "column": 64
         }
       ]
@@ -4173,6 +4277,18 @@
         }
       ]
     },
+    "71c7332027d8abb2": {
+      "source": "命令行",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/sessions/SessionsPage.tsx",
+          "line": 49,
+          "column": 21
+        }
+      ]
+    },
     "72644ec4389da2f7": {
       "source": "默认平铺",
       "kind": "text",
@@ -4204,12 +4320,12 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 95,
+          "line": 109,
           "column": 45
         },
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 99,
+          "line": 113,
           "column": 23
         }
       ]
@@ -4238,7 +4354,7 @@
       "refs": [
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 172,
+          "line": 173,
           "column": 16
         }
       ]
@@ -4266,19 +4382,9 @@
           "column": 37
         },
         {
-          "file": "features/settings/TabPage.tsx",
-          "line": 62,
-          "column": 30
-        },
-        {
           "file": "features/tutorial/TutorialPage.tsx",
           "line": 50,
           "column": 24
-        },
-        {
-          "file": "shell/AppLayout.tsx",
-          "line": 39,
-          "column": 42
         }
       ]
     },
@@ -4313,7 +4419,7 @@
       "refs": [
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 292,
+          "line": 294,
           "column": 26
         }
       ]
@@ -4349,7 +4455,7 @@
       "refs": [
         {
           "file": "shared/api.ts",
-          "line": 667,
+          "line": 688,
           "column": 43
         }
       ]
@@ -4385,7 +4491,7 @@
       "refs": [
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 325,
+          "line": 327,
           "column": 23
         }
       ]
@@ -4397,7 +4503,7 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 395,
+          "line": 416,
           "column": 31
         }
       ]
@@ -4464,7 +4570,7 @@
       "refs": [
         {
           "file": "App.tsx",
-          "line": 78,
+          "line": 74,
           "column": 21
         }
       ]
@@ -4476,7 +4582,7 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 282,
+          "line": 303,
           "column": 15
         }
       ]
@@ -4523,8 +4629,8 @@
       "placeholders": [],
       "refs": [
         {
-          "file": "features/redact/RedactPage.tsx",
-          "line": 89,
+          "file": "features/redact/RedactPanel.tsx",
+          "line": 87,
           "column": 44
         }
       ]
@@ -4551,7 +4657,7 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 276,
+          "line": 297,
           "column": 59
         }
       ]
@@ -4563,7 +4669,7 @@
       "refs": [
         {
           "file": "shared/api.ts",
-          "line": 598,
+          "line": 619,
           "column": 21
         }
       ]
@@ -4587,7 +4693,7 @@
       "refs": [
         {
           "file": "features/acp/AcpPage.tsx",
-          "line": 94,
+          "line": 139,
           "column": 16
         }
       ]
@@ -4599,7 +4705,7 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 155,
+          "line": 172,
           "column": 25
         }
       ]
@@ -4687,7 +4793,7 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 380,
+          "line": 401,
           "column": 20
         }
       ]
@@ -4738,6 +4844,18 @@
         }
       ]
     },
+    "84941ac6e844e7af": {
+      "source": "显示全部",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/sessions/SessionsPage.tsx",
+          "line": 180,
+          "column": 36
+        }
+      ]
+    },
     "84b132a13c7913aa": {
       "source": "本地已接管",
       "kind": "text",
@@ -4750,7 +4868,7 @@
         },
         {
           "file": "shell/AppLayout.tsx",
-          "line": 71,
+          "line": 69,
           "column": 51
         }
       ]
@@ -4848,8 +4966,8 @@
       "placeholders": [],
       "refs": [
         {
-          "file": "features/redact/RedactPage.tsx",
-          "line": 83,
+          "file": "features/redact/RedactPanel.tsx",
+          "line": 81,
           "column": 28
         }
       ]
@@ -4861,7 +4979,7 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 392,
+          "line": 413,
           "column": 32
         }
       ]
@@ -4884,8 +5002,8 @@
       "placeholders": [],
       "refs": [
         {
-          "file": "features/redact/RedactPage.tsx",
-          "line": 67,
+          "file": "features/redact/RedactPanel.tsx",
+          "line": 65,
           "column": 39
         }
       ]
@@ -4921,18 +5039,6 @@
           "file": "features/calls/CallTable.tsx",
           "line": 40,
           "column": 15
-        }
-      ]
-    },
-    "8b76184a7d6ee9fd": {
-      "source": "启动命令",
-      "kind": "text",
-      "placeholders": [],
-      "refs": [
-        {
-          "file": "features/acp/AcpPage.tsx",
-          "line": 122,
-          "column": 43
         }
       ]
     },
@@ -5074,9 +5180,9 @@
       "placeholders": [],
       "refs": [
         {
-          "file": "features/settings/TabPage.tsx",
+          "file": "features/settings/TabSettingsSection.tsx",
           "line": 50,
-          "column": 26
+          "column": 24
         }
       ]
     },
@@ -5111,7 +5217,7 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 314,
+          "line": 335,
           "column": 22
         }
       ]
@@ -5123,7 +5229,7 @@
       "refs": [
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 135,
+          "line": 136,
           "column": 7
         }
       ]
@@ -5137,6 +5243,18 @@
           "file": "features/models/CursorSettingsPage.tsx",
           "line": 473,
           "column": 24
+        }
+      ]
+    },
+    "928f87d4507bf9a0": {
+      "source": "命令",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/acp/AcpPage.tsx",
+          "line": 165,
+          "column": 29
         }
       ]
     },
@@ -5197,7 +5315,7 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 394,
+          "line": 415,
           "column": 31
         }
       ]
@@ -5247,7 +5365,12 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 276,
+          "line": 192,
+          "column": 70
+        },
+        {
+          "file": "features/plugins/PluginManagementPage.tsx",
+          "line": 297,
           "column": 25
         }
       ]
@@ -5280,8 +5403,8 @@
       "placeholders": [],
       "refs": [
         {
-          "file": "features/redact/RedactPage.tsx",
-          "line": 109,
+          "file": "features/redact/RedactPanel.tsx",
+          "line": 107,
           "column": 39
         }
       ]
@@ -5319,8 +5442,8 @@
       "refs": [
         {
           "file": "features/sessions/SessionsPage.tsx",
-          "line": 62,
-          "column": 52
+          "line": 167,
+          "column": 61
         }
       ]
     },
@@ -5333,6 +5456,18 @@
           "file": "features/models/CursorGates.tsx",
           "line": 22,
           "column": 188
+        }
+      ]
+    },
+    "998a8335d950a37d": {
+      "source": "外部会话只读，未读取到消息内容。",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/sessions/SessionsPage.tsx",
+          "line": 167,
+          "column": 37
         }
       ]
     },
@@ -5442,13 +5577,27 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 148,
+          "line": 165,
           "column": 9
         },
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 354,
+          "line": 375,
           "column": 9
+        }
+      ]
+    },
+    "9e33e7110fd56dbb": {
+      "source": "仅显示最近 {count} 条消息。",
+      "kind": "template",
+      "placeholders": [
+        "count"
+      ],
+      "refs": [
+        {
+          "file": "features/sessions/SessionsPage.tsx",
+          "line": 154,
+          "column": 18
         }
       ]
     },
@@ -5485,7 +5634,7 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 125,
+          "line": 139,
           "column": 15
         }
       ]
@@ -5497,7 +5646,7 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 174,
+          "line": 102,
           "column": 14
         }
       ]
@@ -5509,7 +5658,7 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 393,
+          "line": 414,
           "column": 30
         }
       ]
@@ -5523,7 +5672,7 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 219,
+          "line": 240,
           "column": 17
         },
         {
@@ -5552,7 +5701,7 @@
       "refs": [
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 270,
+          "line": 272,
           "column": 26
         }
       ]
@@ -5588,7 +5737,7 @@
       "refs": [
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 63,
+          "line": 64,
           "column": 34
         }
       ]
@@ -5628,18 +5777,6 @@
           "file": "shared/ui/FormControls.tsx",
           "line": 15,
           "column": 81
-        }
-      ]
-    },
-    "a13550662feade03": {
-      "source": "重新检测",
-      "kind": "text",
-      "placeholders": [],
-      "refs": [
-        {
-          "file": "features/acp/AcpPage.tsx",
-          "line": 58,
-          "column": 68
         }
       ]
     },
@@ -5702,6 +5839,11 @@
       "placeholders": [],
       "refs": [
         {
+          "file": "features/acp/AcpPage.tsx",
+          "line": 182,
+          "column": 14
+        },
+        {
           "file": "features/models/CursorSettingsPage.tsx",
           "line": 554,
           "column": 432
@@ -5753,12 +5895,12 @@
         },
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 185,
+          "line": 186,
           "column": 148
         },
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 215,
+          "line": 217,
           "column": 133
         },
         {
@@ -5847,6 +5989,18 @@
         }
       ]
     },
+    "a604bca7e34828be": {
+      "source": "本机应用",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/sessions/SessionsPage.tsx",
+          "line": 54,
+          "column": 32
+        }
+      ]
+    },
     "a621ab606db2a11f": {
       "source": "密码",
       "kind": "text",
@@ -5871,12 +6025,12 @@
       "refs": [
         {
           "file": "features/sessions/SessionsPage.tsx",
-          "line": 81,
+          "line": 241,
           "column": 14
         },
         {
           "file": "shell/AppLayout.tsx",
-          "line": 42,
+          "line": 40,
           "column": 47
         }
       ]
@@ -5890,7 +6044,7 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 126,
+          "line": 140,
           "column": 15
         }
       ]
@@ -5984,6 +6138,18 @@
         }
       ]
     },
+    "a8aeb6f6a3d2b671": {
+      "source": "手机号、密钥、密码发往模型厂商前替换为占位符",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/plugins/PluginManagementPage.tsx",
+          "line": 190,
+          "column": 44
+        }
+      ]
+    },
     "a8c3698b5b8c485d": {
       "source": "已停用",
       "kind": "text",
@@ -6003,8 +6169,37 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 284,
+          "line": 305,
           "column": 17
+        }
+      ]
+    },
+    "a91ae60350922a63": {
+      "source": "未命名会话",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/sessions/SessionsPage.tsx",
+          "line": 132,
+          "column": 64
+        },
+        {
+          "file": "features/sessions/SessionsPage.tsx",
+          "line": 233,
+          "column": 67
+        }
+      ]
+    },
+    "a95b2bec2c445922": {
+      "source": "最近 7 天的会话",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/sessions/SessionsPage.tsx",
+          "line": 186,
+          "column": 38
         }
       ]
     },
@@ -6102,7 +6297,7 @@
       "refs": [
         {
           "file": "shared/api.ts",
-          "line": 645,
+          "line": 666,
           "column": 43
         }
       ]
@@ -6152,18 +6347,6 @@
           "file": "features/mobile/MobilePairingPage.tsx",
           "line": 83,
           "column": 9
-        }
-      ]
-    },
-    "ad6a2f1192c52903": {
-      "source": "ACP Agent 启动后，手机端通过「移动端」网关遥控对话；桌面端只负责拉起进程和转发协议。",
-      "kind": "text",
-      "placeholders": [],
-      "refs": [
-        {
-          "file": "features/acp/AcpPage.tsx",
-          "line": 126,
-          "column": 12
         }
       ]
     },
@@ -6254,6 +6437,11 @@
       "placeholders": [],
       "refs": [
         {
+          "file": "features/acp/AcpPage.tsx",
+          "line": 105,
+          "column": 62
+        },
+        {
           "file": "features/diagnostics/DiagnosticsPage.tsx",
           "line": 110,
           "column": 73
@@ -6275,17 +6463,17 @@
         },
         {
           "file": "features/sessions/SessionsPage.tsx",
-          "line": 32,
-          "column": 49
+          "line": 182,
+          "column": 65
         },
         {
           "file": "shell/AppLayout.tsx",
-          "line": 83,
+          "line": 81,
           "column": 104
         },
         {
           "file": "shell/AppLayout.tsx",
-          "line": 83,
+          "line": 81,
           "column": 165
         }
       ]
@@ -6297,7 +6485,7 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 123,
+          "line": 137,
           "column": 13
         }
       ]
@@ -6376,6 +6564,18 @@
         }
       ]
     },
+    "b15d923e3ec17ea6": {
+      "source": "ID、名称和命令不能为空",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/acp/AcpPage.tsx",
+          "line": 79,
+          "column": 15
+        }
+      ]
+    },
     "b1968db970026087": {
       "source": "基础地址",
       "kind": "text",
@@ -6400,12 +6600,12 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 153,
+          "line": 170,
           "column": 7
         },
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 383,
+          "line": 404,
           "column": 70
         }
       ]
@@ -6424,6 +6624,18 @@
           "file": "features/models/CursorSettingsPage.tsx",
           "line": 562,
           "column": 49
+        }
+      ]
+    },
+    "b30660798209d027": {
+      "source": "打开手机上的 Agent Control App，点「扫码连接」",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/mobile/MobilePairingPage.tsx",
+          "line": 68,
+          "column": 13
         }
       ]
     },
@@ -6482,12 +6694,12 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 95,
+          "line": 109,
           "column": 58
         },
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 151,
+          "line": 168,
           "column": 11
         }
       ]
@@ -6540,7 +6752,7 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 299,
+          "line": 320,
           "column": 20
         }
       ]
@@ -6569,6 +6781,20 @@
         }
       ]
     },
+    "b6760341b270c02b": {
+      "source": "删除自定义 ACP Agent「{label}」？",
+      "kind": "template",
+      "placeholders": [
+        "label"
+      ],
+      "refs": [
+        {
+          "file": "features/acp/AcpPage.tsx",
+          "line": 198,
+          "column": 15
+        }
+      ]
+    },
     "b67e408132f4dbd7": {
       "source": "确定要清理全部统计数据吗？",
       "kind": "text",
@@ -6576,7 +6802,7 @@
       "refs": [
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 132,
+          "line": 133,
           "column": 45
         }
       ]
@@ -6602,7 +6828,7 @@
       "refs": [
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 308,
+          "line": 310,
           "column": 22
         }
       ]
@@ -6730,7 +6956,7 @@
       "refs": [
         {
           "file": "features/acp/AcpPage.tsx",
-          "line": 61,
+          "line": 108,
           "column": 26
         }
       ]
@@ -6777,7 +7003,7 @@
       "refs": [
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 309,
+          "line": 311,
           "column": 31
         }
       ]
@@ -6789,7 +7015,7 @@
       "refs": [
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 300,
+          "line": 302,
           "column": 40
         }
       ]
@@ -6800,8 +7026,8 @@
       "placeholders": [],
       "refs": [
         {
-          "file": "features/redact/RedactPage.tsx",
-          "line": 69,
+          "file": "features/redact/RedactPanel.tsx",
+          "line": 67,
           "column": 16
         }
       ]
@@ -6813,7 +7039,7 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 162,
+          "line": 179,
           "column": 83
         }
       ]
@@ -6825,7 +7051,7 @@
       "refs": [
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 182,
+          "line": 183,
           "column": 26
         }
       ]
@@ -6880,20 +7106,8 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 360,
+          "line": 381,
           "column": 45
-        }
-      ]
-    },
-    "c11330b85234f9c0": {
-      "source": "选择",
-      "kind": "text",
-      "placeholders": [],
-      "refs": [
-        {
-          "file": "features/acp/AcpPage.tsx",
-          "line": 86,
-          "column": 25
         }
       ]
     },
@@ -6971,7 +7185,7 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 150,
+          "line": 167,
           "column": 11
         }
       ]
@@ -7030,9 +7244,9 @@
       "placeholders": [],
       "refs": [
         {
-          "file": "features/settings/TabPage.tsx",
+          "file": "features/settings/TabSettingsSection.tsx",
           "line": 55,
-          "column": 16
+          "column": 14
         }
       ]
     },
@@ -7043,7 +7257,7 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 306,
+          "line": 327,
           "column": 20
         }
       ]
@@ -7081,6 +7295,18 @@
           "file": "features/tutorial/TutorialPage.tsx",
           "line": 62,
           "column": 9
+        }
+      ]
+    },
+    "c8015cc51ef19481": {
+      "source": "删除自定义 Agent",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/acp/AcpPage.tsx",
+          "line": 192,
+          "column": 16
         }
       ]
     },
@@ -7209,18 +7435,6 @@
         }
       ]
     },
-    "ca4d973c0b006b75": {
-      "source": "停止",
-      "kind": "text",
-      "placeholders": [],
-      "refs": [
-        {
-          "file": "features/acp/AcpPage.tsx",
-          "line": 112,
-          "column": 16
-        }
-      ]
-    },
     "caf9b4c94097a333": {
       "source": "选择插件目录",
       "kind": "text",
@@ -7228,7 +7442,7 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 74,
+          "line": 76,
           "column": 50
         }
       ]
@@ -7274,7 +7488,7 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 156,
+          "line": 173,
           "column": 9
         }
       ]
@@ -7286,7 +7500,7 @@
       "refs": [
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 151,
+          "line": 152,
           "column": 25
         }
       ]
@@ -7297,13 +7511,13 @@
       "placeholders": [],
       "refs": [
         {
-          "file": "features/redact/RedactPage.tsx",
-          "line": 64,
+          "file": "features/redact/RedactPanel.tsx",
+          "line": 62,
           "column": 26
         },
         {
-          "file": "features/redact/RedactPage.tsx",
-          "line": 74,
+          "file": "features/redact/RedactPanel.tsx",
+          "line": 72,
           "column": 20
         }
       ]
@@ -7361,12 +7575,12 @@
       "refs": [
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 170,
+          "line": 171,
           "column": 22
         },
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 176,
+          "line": 177,
           "column": 20
         }
       ]
@@ -7378,7 +7592,7 @@
       "refs": [
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 237,
+          "line": 239,
           "column": 21
         }
       ]
@@ -7438,7 +7652,7 @@
       "refs": [
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 134,
+          "line": 135,
           "column": 7
         }
       ]
@@ -7452,6 +7666,18 @@
           "file": "features/settings/AutoReviewSettingsCard.tsx",
           "line": 143,
           "column": 8
+        }
+      ]
+    },
+    "d1fd644535a6717f": {
+      "source": "外部会话为只读，删除不会移除本地文件。",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/sessions/SessionsPage.tsx",
+          "line": 150,
+          "column": 43
         }
       ]
     },
@@ -7491,7 +7717,7 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 248,
+          "line": 269,
           "column": 20
         }
       ]
@@ -7560,6 +7786,11 @@
       "placeholders": [],
       "refs": [
         {
+          "file": "features/acp/AcpPage.tsx",
+          "line": 158,
+          "column": 29
+        },
+        {
           "file": "features/aliases/AliasesPage.tsx",
           "line": 182,
           "column": 29
@@ -7575,6 +7806,18 @@
           "file": "shared/ui/FormControls.tsx",
           "line": 15,
           "column": 95
+        }
+      ]
+    },
+    "d51250d14a5142e5": {
+      "source": "删除会话",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/sessions/SessionsPage.tsx",
+          "line": 227,
+          "column": 16
         }
       ]
     },
@@ -7669,7 +7912,7 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 384,
+          "line": 405,
           "column": 44
         }
       ]
@@ -7680,14 +7923,14 @@
       "placeholders": [],
       "refs": [
         {
-          "file": "features/redact/RedactPage.tsx",
-          "line": 117,
-          "column": 14
+          "file": "features/plugins/PluginManagementPage.tsx",
+          "line": 151,
+          "column": 37
         },
         {
-          "file": "shell/AppLayout.tsx",
-          "line": 37,
-          "column": 45
+          "file": "features/plugins/PluginManagementPage.tsx",
+          "line": 189,
+          "column": 46
         }
       ]
     },
@@ -7748,7 +7991,7 @@
       "refs": [
         {
           "file": "shell/AppLayout.tsx",
-          "line": 50,
+          "line": 48,
           "column": 54
         }
       ]
@@ -7917,18 +8160,6 @@
         }
       ]
     },
-    "ddccb3d97a09b15a": {
-      "source": "还没有手机会话。在手机端发起对话后会出现在这里。",
-      "kind": "text",
-      "placeholders": [],
-      "refs": [
-        {
-          "file": "features/sessions/SessionsPage.tsx",
-          "line": 71,
-          "column": 16
-        }
-      ]
-    },
     "ddde16f8839da3ce": {
       "source": "总请求",
       "kind": "text",
@@ -7948,7 +8179,7 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 276,
+          "line": 297,
           "column": 48
         }
       ]
@@ -8000,13 +8231,18 @@
           "column": 64
         },
         {
+          "file": "features/plugins/PluginManagementPage.tsx",
+          "line": 198,
+          "column": 62
+        },
+        {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 344,
+          "line": 346,
           "column": 30
         },
         {
           "file": "shell/AppLayout.tsx",
-          "line": 38,
+          "line": 37,
           "column": 29
         }
       ]
@@ -8017,9 +8253,9 @@
       "placeholders": [],
       "refs": [
         {
-          "file": "features/settings/TabPage.tsx",
+          "file": "features/settings/TabSettingsSection.tsx",
           "line": 53,
-          "column": 22
+          "column": 20
         }
       ]
     },
@@ -8241,18 +8477,6 @@
         }
       ]
     },
-    "e46b0272bd641090": {
-      "source": "运行状态",
-      "kind": "text",
-      "placeholders": [],
-      "refs": [
-        {
-          "file": "features/acp/AcpPage.tsx",
-          "line": 101,
-          "column": 16
-        }
-      ]
-    },
     "e4760c6a1df24f17": {
       "source": "完整请求 URL",
       "kind": "text",
@@ -8313,7 +8537,7 @@
       "refs": [
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 76,
+          "line": 77,
           "column": 17
         }
       ]
@@ -8337,20 +8561,8 @@
       "refs": [
         {
           "file": "features/sessions/SessionsPage.tsx",
-          "line": 56,
-          "column": 62
-        }
-      ]
-    },
-    "e6fc5eb8c3b83c01": {
-      "source": "未启动",
-      "kind": "text",
-      "placeholders": [],
-      "refs": [
-        {
-          "file": "features/acp/AcpPage.tsx",
-          "line": 119,
-          "column": 39
+          "line": 160,
+          "column": 54
         }
       ]
     },
@@ -8412,20 +8624,6 @@
         }
       ]
     },
-    "e884f534727aa4f5": {
-      "source": "Grok Build 助手 v{version}",
-      "kind": "template",
-      "placeholders": [
-        "version"
-      ],
-      "refs": [
-        {
-          "file": "shell/AppHeader.tsx",
-          "line": 34,
-          "column": 18
-        }
-      ]
-    },
     "e9d8d890d33584e8": {
       "source": "没有可用的重置卡。",
       "kind": "text",
@@ -8445,7 +8643,7 @@
       "refs": [
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 167,
+          "line": 168,
           "column": 26
         }
       ]
@@ -8493,7 +8691,7 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 320,
+          "line": 341,
           "column": 24
         }
       ]
@@ -8627,7 +8825,7 @@
       "refs": [
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 256,
+          "line": 258,
           "column": 16
         }
       ]
@@ -8696,6 +8894,20 @@
           "file": "features/settings/PricingSettingsCard.tsx",
           "line": 43,
           "column": 72
+        }
+      ]
+    },
+    "f4a246650250d3e3": {
+      "source": "Agent Control 助手 v{version}",
+      "kind": "template",
+      "placeholders": [
+        "version"
+      ],
+      "refs": [
+        {
+          "file": "shell/AppHeader.tsx",
+          "line": 34,
+          "column": 18
         }
       ]
     },
@@ -8772,6 +8984,18 @@
         }
       ]
     },
+    "f67b213198bb848e": {
+      "source": "ACP 现在由手机端按会话启动。桌面端只维护可用的 Agent 列表。",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/acp/AcpPage.tsx",
+          "line": 144,
+          "column": 12
+        }
+      ]
+    },
     "f69273dbbebfb3a1": {
       "source": "格式化",
       "kind": "text",
@@ -8791,8 +9015,20 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 238,
+          "line": 259,
           "column": 32
+        }
+      ]
+    },
+    "f6e7febc0bccfd0d": {
+      "source": "桌面应用",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/sessions/SessionsPage.tsx",
+          "line": 48,
+          "column": 28
         }
       ]
     },
@@ -8815,12 +9051,12 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 108,
+          "line": 122,
           "column": 14
         },
         {
           "file": "shell/AppLayout.tsx",
-          "line": 43,
+          "line": 41,
           "column": 46
         }
       ]
@@ -8834,7 +9070,7 @@
       "refs": [
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 274,
+          "line": 276,
           "column": 21
         }
       ]
@@ -8915,8 +9151,8 @@
       "placeholders": [],
       "refs": [
         {
-          "file": "features/redact/RedactPage.tsx",
-          "line": 94,
+          "file": "features/redact/RedactPanel.tsx",
+          "line": 92,
           "column": 26
         }
       ]
@@ -8944,6 +9180,18 @@
           "file": "shared/ui/ModelSelect.tsx",
           "line": 168,
           "column": 21
+        }
+      ]
+    },
+    "f99517115abfc7e3": {
+      "source": "参数（空格分隔）",
+      "kind": "text",
+      "placeholders": [],
+      "refs": [
+        {
+          "file": "features/acp/AcpPage.tsx",
+          "line": 172,
+          "column": 29
         }
       ]
     },
@@ -8990,7 +9238,7 @@
       "refs": [
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 224,
+          "line": 226,
           "column": 21
         }
       ]
@@ -9002,7 +9250,7 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 130,
+          "line": 144,
           "column": 20
         },
         {
@@ -9019,7 +9267,7 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 369,
+          "line": 390,
           "column": 23
         }
       ]
@@ -9031,7 +9279,7 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 162,
+          "line": 179,
           "column": 19
         },
         {
@@ -9072,12 +9320,12 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 146,
+          "line": 163,
           "column": 7
         },
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 391,
+          "line": 412,
           "column": 29
         }
       ]
@@ -9164,7 +9412,7 @@
       "refs": [
         {
           "file": "features/plugins/PluginManagementPage.tsx",
-          "line": 238,
+          "line": 259,
           "column": 45
         }
       ]
@@ -9241,7 +9489,7 @@
         },
         {
           "file": "shell/AppLayout.tsx",
-          "line": 40,
+          "line": 38,
           "column": 47
         }
       ]
@@ -9253,7 +9501,7 @@
       "refs": [
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 335,
+          "line": 337,
           "column": 38
         }
       ]
@@ -9300,12 +9548,12 @@
         },
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 185,
+          "line": 186,
           "column": 136
         },
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 215,
+          "line": 217,
           "column": 121
         },
         {
@@ -9334,17 +9582,17 @@
       "refs": [
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 71,
+          "line": 72,
           "column": 46
         },
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 236,
+          "line": 238,
           "column": 22
         },
         {
           "file": "features/settings/SettingsPage.tsx",
-          "line": 251,
+          "line": 253,
           "column": 58
         }
       ]

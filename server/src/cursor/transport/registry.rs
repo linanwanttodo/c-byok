@@ -12,7 +12,7 @@ use tokio::sync::{mpsc, Mutex, Notify};
 
 use crate::{
     cursor::{
-        conversation::ConversationRegistry, prompting::PromptCompiler,
+        conversation::ConversationRegistry, live::LiveHub, prompting::PromptCompiler,
         services::observability::CursorTraceService,
     },
     plugin::PluginRegistry,
@@ -43,6 +43,7 @@ struct RegistryInner {
     web_cache: WebCache,
     plugins: Option<PluginRegistry>,
     conversations: ConversationRegistry,
+    live: LiveHub,
     network: crate::network::NetworkClients,
 }
 
@@ -121,6 +122,15 @@ impl TransportRegistry {
         plugins: Option<PluginRegistry>,
         local_rules_dir: Option<std::path::PathBuf>,
     ) -> Self {
+        let live = LiveHub::default();
+        let conversations = ConversationRegistry::new(
+            store.clone(),
+            provider,
+            compiler,
+            web_cache.clone(),
+            local_rules_dir,
+            live.clone(),
+        );
         Self {
             inner: Arc::new(RegistryInner {
                 local: Mutex::new(HashMap::new()),
@@ -129,13 +139,8 @@ impl TransportRegistry {
                 next_upstream_seq: AtomicU64::new(1),
                 route_changed: Notify::new(),
                 traces: CursorTraceService::new(store.clone()),
-                conversations: ConversationRegistry::new(
-                    store.clone(),
-                    provider,
-                    compiler,
-                    web_cache.clone(),
-                    local_rules_dir,
-                ),
+                conversations,
+                live,
                 network: crate::network::NetworkClients::new(store.clone()),
                 store,
                 web_cache,
@@ -177,6 +182,10 @@ impl TransportRegistry {
         &self.inner.conversations
     }
 
+    pub fn live(&self) -> &LiveHub {
+        &self.inner.live
+    }
+
     pub async fn get_or_create(&self, request_id: &str) -> Result<TransportHandle> {
         self.get_or_create_for_append(request_id, false).await
     }
@@ -202,7 +211,13 @@ impl TransportRegistry {
         let output = Arc::new(OutputHub::default());
         let trace = self.inner.traces.recorder(request_id);
         trace.resume();
-        let handle = TransportHandle::new(request_id.into(), commands, output, trace);
+        let handle = TransportHandle::new(
+            request_id.into(),
+            commands,
+            output,
+            self.inner.live.clone(),
+            trace,
+        );
         let generation = self
             .inner
             .next_local_generation

@@ -107,7 +107,7 @@ export function connected(): boolean {
   return socket !== null && socket.readyState === WebSocket.OPEN;
 }
 
-export function request(type: string, data?: unknown): Promise<unknown> {
+export function request(type: string, data?: unknown, timeoutMs = REQUEST_TIMEOUT_MS): Promise<unknown> {
   const active = socket;
   if (!active || active.readyState !== WebSocket.OPEN) {
     return Promise.reject(new Error("尚未连接到电脑"));
@@ -117,7 +117,7 @@ export function request(type: string, data?: unknown): Promise<unknown> {
     const timer = setTimeout(() => {
       pending.delete(id);
       reject(new Error("电脑没有响应，请稍后重试"));
-    }, REQUEST_TIMEOUT_MS);
+    }, timeoutMs);
     pending.set(id, { resolve, reject, timer });
     active.send(JSON.stringify(data === undefined ? { type, id } : { type, id, data }));
   });
@@ -180,4 +180,62 @@ export function streamChat(model: string, messages: ChatMessage[], handlers: Cha
       socket.send(JSON.stringify({ type: "chat_cancel", id }));
     }
   };
+}
+
+export interface GrokSessionInfo {
+  conversationId: string;
+  runId: string;
+  title: string;
+  startedAtMs: number;
+  lastActivityMs: number;
+}
+
+export interface GrokLiveUpdate {
+  kind: string;
+  conversationId: string;
+  text?: string;
+  messageId?: string;
+  callId?: string;
+  name?: string;
+  phase?: string;
+  status?: string;
+}
+
+export async function grokSessions(): Promise<GrokSessionInfo[]> {
+  const payload = (await request("grok_sessions")) as { sessions?: unknown } | undefined;
+  if (!payload || !Array.isArray(payload.sessions)) {
+    throw new Error("桌面端返回了无法识别的实时会话列表");
+  }
+  const sessions: GrokSessionInfo[] = [];
+  for (const raw of payload.sessions) {
+    if (!raw || typeof raw !== "object") continue;
+    const item = raw as Record<string, unknown>;
+    const conversationId = typeof item.conversationId === "string" ? item.conversationId : "";
+    const lastActivityMs = typeof item.lastActivityMs === "number" ? item.lastActivityMs : null;
+    if (!conversationId || lastActivityMs === null) continue;
+    sessions.push({
+      conversationId,
+      runId: typeof item.runId === "string" ? item.runId : "",
+      title: typeof item.title === "string" ? item.title : "",
+      startedAtMs: typeof item.startedAtMs === "number" ? item.startedAtMs : 0,
+      lastActivityMs,
+    });
+  }
+  return sessions.sort((left, right) => right.lastActivityMs - left.lastActivityMs);
+}
+
+export async function grokSubscribe(conversationId: string): Promise<void> {
+  await request("grok_subscribe", { conversationId }, 30000);
+}
+
+export async function grokUnsubscribe(conversationId: string): Promise<void> {
+  await request("grok_unsubscribe", { conversationId }, 30000);
+}
+
+export async function grokSend(conversationId: string, text: string): Promise<string> {
+  const payload = (await request("grok_send", { conversationId, text }, 30000)) as { messageId?: unknown } | undefined;
+  if (!payload || typeof payload.messageId !== "string" || !payload.messageId) {
+    throw new Error("桌面端没有返回消息 ID");
+  }
+  return payload.messageId;
 }

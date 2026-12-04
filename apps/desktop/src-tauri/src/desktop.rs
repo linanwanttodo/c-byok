@@ -123,7 +123,7 @@ fn create_main_window(
         .parse()
         .expect("local frontend URL");
     let builder = WebviewWindowBuilder::new(app, MAIN_WINDOW_LABEL, WebviewUrl::External(url))
-        .title("Grok Build BYOK")
+        .title("Agent Control")
         .inner_size(820.0, 558.0)
         .min_inner_size(820.0, 558.0)
         .center()
@@ -236,7 +236,7 @@ pub fn run() -> ExitCode {
         .setup(move |app| {
             app.handle().plugin(
                 tauri_plugin_autostart::Builder::new()
-                    .app_name("Grok Build BYOK")
+                    .app_name("Agent Control")
                     .arg(AUTOSTART_ARG)
                     .build(),
             )?;

@@ -58,6 +58,43 @@ jobs:
       - name: Run tests
         run: cargo test --workspace --all-targets
 
+  protocol:
+    name: Protocol toolchain
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: support/cursor-protocol-extractor/go.mod
+          cache-dependency-path: |
+            support/cursor-protocol-extractor/go.sum
+            support/cursor-capture/go.sum
+
+      - name: Install protoc
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y protobuf-compiler
+
+      - name: Install protoc-gen-go
+        run: go install google.golang.org/protobuf/cmd/protoc-gen-go@v1.36.11
+
+      - name: Generate bindings from the checked-in proto
+        working-directory: support/cursor-protocol-extractor
+        run: PATH="$(go env GOPATH)/bin:$PATH" ./scripts/generate.sh
+
+      - name: Contract tests
+        working-directory: support/cursor-protocol-extractor
+        run: go test ./...
+
+      - name: Wire drift check
+        working-directory: support/cursor-protocol-extractor
+        run: go run ./cmd/protocheck
+
+      - name: Capture fixture tests
+        working-directory: support/cursor-capture
+        run: go test ./...
+
   frontend:
     name: Frontend
     runs-on: ubuntu-22.04

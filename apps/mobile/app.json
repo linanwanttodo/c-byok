@@ -1,11 +1,12 @@
 {
   "expo": {
-    "name": "Grok Build",
+    "name": "Agent Control",
     "slug": "grok-build-mobile",
     "version": "0.0.1",
     "scheme": "grok-build",
     "orientation": "portrait",
     "userInterfaceStyle": "dark",
+    "icon": "./assets/icon.png",
     "platforms": [
       "ios",
       "android"
@@ -15,7 +16,12 @@
       "supportsTablet": true
     },
     "android": {
-      "package": "com.grokbuild.mobile"
+      "package": "com.grokbuild.mobile",
+      "versionCode": 8,
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#131317"
+      }
     },
     "plugins": [
       "expo-router",
@@ -28,7 +34,14 @@
         }
       ],
       "expo-localization",
-      "expo-asset"
+      "expo-asset",
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "允许 Agent Control 使用麦克风进行语音输入。",
+          "speechRecognitionPermission": "允许 Agent Control 使用语音识别。"
+        }
+      ]
     ]
   }
 }

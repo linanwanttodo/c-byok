@@ -957,7 +957,7 @@ impl ConversationOutput {
         let registry = self.registry.clone();
         let conversation_id = ConversationId::new(&self.context.exec.conversation_id);
         tokio::spawn(async move {
-            let _ = registry
+            let result = registry
                 .deliver(
                     &conversation_id,
                     CompiledMessages {
@@ -968,6 +968,9 @@ impl ConversationOutput {
                     },
                 )
                 .await;
+            if !matches!(result, CommandResult::Applied) {
+                tracing::warn!(?result, "手机端注入消息未能投递");
+            }
         });
         Ok(())
     }

@@ -1,36 +1,32 @@
-// 首页：连接向导（未配对时）-> 会话列表（左侧可折叠会话栏）。
-import { useCallback, useEffect, useRef, useState } from "react";
+// 首页：按 Agent 分组的会话列表。连接在设置页完成，未连接时以空态引导。
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
-  FlatList,
-  Modal,
+  Alert,
   Pressable,
-  ScrollView,
+  SectionList,
   StyleSheet,
   Text,
-  TextInput,
   View,
 } from "react-native";
-import { router } from "expo-router";
-import { connect, disconnect, request } from "../lib/gateway";
-import { buildPairingUrl, clearPairing, loadPairing, savePairing, type Pairing } from "../lib/pairing";
-import { createSession, deleteSession, saveSession, syncSessions, type Session, type SessionAgent } from "../lib/sessions";
+import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
+import { connect, connected, grokSessions, request, type GrokSessionInfo } from "../lib/gateway";
+import { buildPairingUrl, loadPairing } from "../lib/pairing";
+import {
+  createSessionForAgent,
+  deleteSession,
+  groupSessions,
+  sessionBadge,
+  syncSessions,
+  type RemoteSessionGroup,
+  type Session,
+  type SessionAgent,
+  type SessionSync,
+} from "../lib/sessions";
 import { useT } from "../lib/i18n";
+import SessionAgentPicker from "../components/SessionAgentPicker";
 
-interface ModelInfo {
-  model_hash: string;
-  display_name: string;
-  type?: string;
-}
-
-interface AcpAgent {
-  id: string;
-  label: string;
-  source: string;
-  available: boolean;
-}
-
-type Phase = "checking" | "connect" | "ready";
+const GROUP_PREVIEW = 3;
 
 function MenuIcon() {
   return (
@@ -44,340 +40,402 @@ function MenuIcon() {
 
 export default function HomeScreen() {
   const t = useT();
-  const [phase, setPhase] = useState<Phase>("checking");
-  const [saved, setSaved] = useState<Pairing | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [manual, setManual] = useState(false);
-  const [host, setHost] = useState("");
-  const [token, setToken] = useState("");
+  const params = useLocalSearchParams<{ new?: string }>();
   const [sessions, setSessions] = useState<Session[]>([]);
-  const [models, setModels] = useState<ModelInfo[]>([]);
-  const [acpAgents, setAcpAgents] = useState<AcpAgent[]>([]);
+  const [serverGroups, setServerGroups] = useState<RemoteSessionGroup[]>([]);
   const [picker, setPicker] = useState(false);
   const [sidebar, setSidebar] = useState(false);
+  const [showAll, setShowAll] = useState(false);
+  const [expanded, setExpanded] = useState<Record<string, boolean>>({});
+  const [connectedNow, setConnectedNow] = useState(false);
+  const [syncing, setSyncing] = useState(true);
+  const [liveSessions, setLiveSessions] = useState<GrokSessionInfo[]>([]);
+  const [liveError, setLiveError] = useState<string | null>(null);
+  const [liveLoaded, setLiveLoaded] = useState(false);
   const alive = useRef(true);
+  const liveBusy = useRef(false);
 
-  const connectWith = async (pairing: Pairing) => {
-    setBusy(true);
-    setError(null);
-    try {
-      await connect(buildPairingUrl(pairing));
-      await request("ping");
-      await savePairing(pairing);
-      await enterHome();
-    } catch (cause) {
-      if (!alive.current) return;
-      setError(cause instanceof Error ? cause.message : String(cause));
-      setPhase("connect");
-    } finally {
-      if (alive.current) setBusy(false);
-    }
-  };
-
-  const enterHome = useCallback(async () => {
-    setPhase("ready");
-    setSessions(await syncSessions());
-    try {
-      const models = (await request("models")) as ModelInfo[];
-      setModels(Array.isArray(models) ? models : []);
-    } catch {
-      setModels([]);
-    }
-    try {
-      const agents = (await request("acp_agents")) as { agents?: AcpAgent[] };
-      setAcpAgents(Array.isArray(agents?.agents) ? agents.agents : []);
-    } catch {
-      setAcpAgents([]);
-    }
+  const applySync = useCallback((sync: SessionSync) => {
+    setSessions(sync.sessions);
+    setServerGroups(sync.groups);
   }, []);
 
-  useEffect(() => {
-    alive.current = true;
-    void (async () => {
-      const stored = await loadPairing();
+  const refresh = useCallback(async () => {
+    setSyncing(true);
+    applySync(await syncSessions());
+    const pairing = await loadPairing();
+    if (!pairing) {
+      if (alive.current) {
+        setConnectedNow(false);
+        setSyncing(false);
+      }
+      return;
+    }
+    try {
+      if (!connected()) {
+        await connect(buildPairingUrl(pairing));
+        await request("ping");
+      }
       if (!alive.current) return;
-      setSaved(stored);
-      if (!stored) {
-        setPhase("connect");
+      setConnectedNow(true);
+      applySync(await syncSessions());
+    } catch {
+      if (alive.current) setConnectedNow(false);
+    } finally {
+      if (alive.current) setSyncing(false);
+    }
+  }, [applySync]);
+
+  useFocusEffect(
+    useCallback(() => {
+      alive.current = true;
+      void refresh();
+      return () => {
+        alive.current = false;
+      };
+    }, [refresh]),
+  );
+
+  useEffect(() => {
+    if (params.new === "1" && connectedNow) setPicker(true);
+  }, [params.new, connectedNow]);
+
+  useFocusEffect(
+    useCallback(() => {
+      if (!connectedNow) {
+        setLiveSessions([]);
+        setLiveError(null);
+        setLiveLoaded(false);
         return;
       }
-      try {
-        await connect(buildPairingUrl(stored));
-        await request("ping");
-        await enterHome();
-      } catch (cause) {
-        if (!alive.current) return;
-        setError(cause instanceof Error ? cause.message : String(cause));
-        setPhase("connect");
-      }
-    })();
-    return () => {
-      alive.current = false;
-    };
-  }, [enterHome]);
+      let mounted = true;
+      setLiveLoaded(false);
+      liveBusy.current = false;
+      const load = async () => {
+        if (liveBusy.current) return;
+        liveBusy.current = true;
+        try {
+          const sessions = await grokSessions();
+          if (mounted) {
+            setLiveSessions(sessions);
+            setLiveError(null);
+          }
+        } catch (cause) {
+          if (mounted) {
+            setLiveSessions([]);
+            setLiveError(cause instanceof Error ? cause.message : String(cause));
+          }
+        } finally {
+          liveBusy.current = false;
+          if (mounted) setLiveLoaded(true);
+        }
+      };
+      void load();
+      const timer = setInterval(() => void load(), 5000);
+      return () => {
+        mounted = false;
+        liveBusy.current = false;
+        clearInterval(timer);
+      };
+    }, [connectedNow]),
+  );
 
   const startSession = async (agent: SessionAgent) => {
-    const session = createSession();
-    session.agent = agent;
-    session.title = agent.kind === "byok" ? agent.label : agent.label;
-    await saveSession(session);
-    setSessions(await syncSessions());
+    const session = await createSessionForAgent(agent);
+    applySync(await syncSessions());
     setPicker(false);
     router.push({ pathname: "/chat", params: { id: session.id } });
   };
 
   const removeSession = async (id: string) => {
     await deleteSession(id);
-    setSessions(await syncSessions());
+    applySync(await syncSessions());
   };
 
-  const unpair = async () => {
-    await clearPairing();
-    disconnect();
-    setPhase("connect");
-    setSaved(null);
+  const confirmRemove = (session: Session) => {
+    Alert.alert(t("删除会话"), session.title, [
+      { text: t("取消"), style: "cancel" },
+      { text: t("删除"), style: "destructive", onPress: () => void removeSession(session.id) },
+    ]);
   };
 
-  const connectManual = () => {
-    const trimmedHost = host.trim();
-    const trimmedToken = token.trim();
-    if (!trimmedHost || !trimmedToken) {
-      setError(t("请填写主机地址与配对码"));
+  const openPicker = () => {
+    if (!connectedNow) {
+      router.push("/settings");
       return;
     }
-    void connectWith({ host: trimmedHost, token: trimmedToken });
+    setPicker(true);
   };
 
-  if (phase === "checking") {
-    return (
-      <View style={styles.centered}>
-        <ActivityIndicator color="#2f6fed" />
-      </View>
-    );
-  }
+  const recentCutoff = Date.now() - 3 * 24 * 60 * 60 * 1000;
+  const visibleSessions = showAll
+    ? sessions
+    : sessions.filter((session) => session.updatedAt >= recentCutoff);
 
-  if (phase === "connect") {
-    return (
-      <View style={styles.root}>
-        <Text style={styles.brand}>Grok Build</Text>
-        <Text style={styles.subtitle}>
-          {saved ? t("上次连接 {host}", { host: saved.host }) : t("连接到电脑上的 BYOK 服务")}
-        </Text>
-        {saved && (
-          <Pressable
-            style={[styles.button, busy && styles.disabled]}
-            onPress={() => void connectWith(saved)}
-            disabled={busy}
-          >
-            {busy ? <ActivityIndicator color="#fff" /> : <Text style={styles.buttonText}>{t("重新连接")}</Text>}
-          </Pressable>
-        )}
-        <Pressable
-          style={[styles.button, styles.secondary, busy && styles.disabled]}
-          onPress={() => router.push("/scan")}
-          disabled={busy}
-        >
-          <Text style={styles.secondaryText}>{t("扫码连接")}</Text>
-        </Pressable>
-        <Pressable onPress={() => setManual((value) => !value)} disabled={busy}>
-          <Text style={styles.link}>{t(manual ? "收起手动输入" : "手动输入主机与配对码")}</Text>
-        </Pressable>
-        {manual && (
-          <>
-            <TextInput
-              style={styles.input}
-              placeholder={t("主机地址，如 192.168.43.100:13294")}
-              placeholderTextColor="#666"
-              autoCapitalize="none"
-              autoCorrect={false}
-              value={host}
-              onChangeText={setHost}
-            />
-            <TextInput
-              style={[styles.input, styles.token]}
-              placeholder={t("配对码（桌面端「移动端」页可见）")}
-              placeholderTextColor="#666"
-              autoCapitalize="none"
-              autoCorrect={false}
-              value={token}
-              onChangeText={setToken}
-              multiline
-            />
-            <Pressable style={[styles.button, busy && styles.disabled]} onPress={connectManual} disabled={busy}>
-              <Text style={styles.buttonText}>{t("连接")}</Text>
-            </Pressable>
-          </>
-        )}
-        {error && <Text style={styles.error}>{t(error)}</Text>}
-        <Text style={styles.hint}>
-          {t("在桌面端侧边栏打开「移动端」页扫码。扫一次后手机会记住这台电脑，下次自动连接。")}
-        </Text>
-      </View>
-    );
-  }
-
-  const sidebarContent = (
-    <View style={styles.sidebarInner}>
-      <Text style={styles.sidebarBrand}>Grok Build</Text>
-      <Pressable style={styles.newChatRow} onPress={() => { setSidebar(false); setPicker(true); }}>
-        <Text style={styles.newChatText}>+ {t("新会话")}</Text>
-      </Pressable>
-      <ScrollView style={styles.sidebarList}>
-        {sessions.map((session) => (
-          <Pressable
-            key={session.id}
-            style={styles.sidebarItem}
-            onPress={() => { setSidebar(false); router.push({ pathname: "/chat", params: { id: session.id } }); }}
-            onLongPress={() => void removeSession(session.id)}
-          >
-            <Text style={styles.sidebarItemText} numberOfLines={1}>{session.title}</Text>
-          </Pressable>
-        ))}
-        {sessions.length === 0 && <Text style={styles.sidebarEmpty}>{t("还没有会话")}</Text>}
-      </ScrollView>
-      <Pressable style={styles.sidebarItem} onPress={() => { setSidebar(false); router.push("/terminal"); }}>
-        <Text style={styles.sidebarItemText}>{t("终端")}</Text>
-      </Pressable>
-      <Pressable style={styles.sidebarItem} onPress={() => { setSidebar(false); router.push("/settings"); }}>
-        <Text style={styles.sidebarItemText}>{t("设置")}</Text>
-      </Pressable>
-      <Pressable style={styles.sidebarItem} onPress={() => void unpair()}>
-        <Text style={styles.sidebarItemText}>{t("解除配对")}</Text>
-      </Pressable>
-    </View>
+  const sections = useMemo(
+    () => groupSessions(visibleSessions, serverGroups).map((group) => ({
+      ...group,
+      total: group.sessions.length,
+      data: expanded[group.key] ? group.sessions : group.sessions.slice(0, GROUP_PREVIEW),
+    })),
+    [visibleSessions, serverGroups, expanded],
   );
+
+  const toggleGroup = (key: string) => {
+    setExpanded((current) => ({ ...current, [key]: !current[key] }));
+  };
 
   return (
     <View style={styles.root}>
       {sidebar && (
         <>
           <Pressable style={styles.overlay} onPress={() => setSidebar(false)} />
-          <View style={styles.sidebar}>{sidebarContent}</View>
+          <View style={styles.sidebar}>
+            <View style={styles.sidebarInner}>
+              <Text style={styles.sidebarBrand}>Agent Control</Text>
+              <Pressable
+                style={styles.sidebarItem}
+                onPress={() => {
+                  setSidebar(false);
+                  openPicker();
+                }}
+              >
+                <Text style={styles.sidebarItemText}>+ {t("新会话")}</Text>
+              </Pressable>
+              <Pressable
+                style={styles.sidebarItem}
+                onPress={() => {
+                  setSidebar(false);
+                  router.push("/terminal");
+                }}
+              >
+                <Text style={styles.sidebarItemText}>{t("终端")}</Text>
+              </Pressable>
+              <Pressable
+                style={styles.sidebarItem}
+                onPress={() => {
+                  setSidebar(false);
+                  router.push("/settings");
+                }}
+              >
+                <Text style={styles.sidebarItemText}>{t("设置")}</Text>
+              </Pressable>
+            </View>
+          </View>
         </>
       )}
       <View style={styles.header}>
         <Pressable onPress={() => setSidebar(true)} hitSlop={10}>
           <MenuIcon />
         </Pressable>
-        <Text style={styles.headerTitle}>Grok Build</Text>
-        <Pressable onPress={() => setPicker(true)} hitSlop={10}>
+        <Text style={styles.headerTitle}>Agent Control</Text>
+        <Pressable onPress={openPicker} hitSlop={10}>
           <Text style={styles.plus}>+</Text>
         </Pressable>
       </View>
 
-      <FlatList
-        data={sessions}
+      <SectionList
+        sections={sections}
         keyExtractor={(session) => session.id}
+        stickySectionHeadersEnabled={false}
         contentContainerStyle={styles.list}
-        renderItem={({ item }) => (
-          <Pressable
-            style={styles.sessionRow}
-            onPress={() => router.push({ pathname: "/chat", params: { id: item.id } })}
-            onLongPress={() => void removeSession(item.id)}
-          >
-            <Text style={styles.sessionTitle} numberOfLines={1}>{item.title}</Text>
-            <Text style={styles.sessionMeta} numberOfLines={1}>
-              {item.agent?.label ?? t("未选择 Agent")} / {new Date(item.updatedAt).toLocaleString()}
-            </Text>
-          </Pressable>
-        )}
+        ListHeaderComponent={connectedNow ? (
+          <View style={styles.liveSection}>
+            <View style={styles.groupHeader}>
+              <View style={[styles.badge, styles.liveBadge]}>
+                <View style={styles.liveDot} />
+              </View>
+              <Text style={styles.groupLabel} numberOfLines={1}>Agent Control · {t("桌面实时")}</Text>
+              <Text style={styles.groupCount}>{liveSessions.length}</Text>
+            </View>
+            {liveError ? <Text style={styles.liveError}>{liveError}</Text> : null}
+            {!liveLoaded && !liveError ? (
+              <ActivityIndicator color="#2f6fed" style={styles.liveLoading} />
+            ) : null}
+            {liveLoaded && !liveError && liveSessions.length === 0 ? (
+              <Text style={styles.liveEmpty}>{t("暂无活跃的桌面实时会话")}</Text>
+            ) : null}
+            {liveSessions.map((item) => (
+              <Pressable
+                key={item.conversationId}
+                style={styles.liveRow}
+                onPress={() => router.push({
+                  pathname: "/live",
+                  params: {
+                    conversationId: item.conversationId,
+                    title: item.title || item.conversationId.slice(0, 8),
+                  },
+                })}
+              >
+                <View style={styles.liveRowDot} />
+                <View style={styles.sessionText}>
+                  <Text style={styles.liveTitle} numberOfLines={1}>
+                    {item.title || item.conversationId.slice(0, 8)}
+                  </Text>
+                  <Text style={styles.liveMeta} numberOfLines={1}>
+                    {t("最近活动")} · {new Date(item.lastActivityMs).toLocaleString()}
+                  </Text>
+                </View>
+              </Pressable>
+            ))}
+          </View>
+        ) : null}
+        renderSectionHeader={({ section }) => {
+          const canExpand = section.total > GROUP_PREVIEW;
+          const isExpanded = Boolean(expanded[section.key]);
+          return (
+            <Pressable
+              style={styles.groupHeader}
+              onPress={() => canExpand && toggleGroup(section.key)}
+              disabled={!canExpand}
+            >
+              <View style={[styles.badge, styles.groupBadge, { backgroundColor: section.badge.color }]}>
+                <Text style={styles.badgeText}>{section.badge.text}</Text>
+              </View>
+              <Text style={styles.groupLabel} numberOfLines={1}>
+                {section.label || t("未选择 Agent")}
+              </Text>
+              {section.category ? <Text style={styles.groupCategory}>{section.category}</Text> : null}
+              <Text style={styles.groupCount}>{section.total}</Text>
+              {canExpand && (
+                <Text style={styles.groupAction}>{isExpanded ? t("收起") : t("展开")}</Text>
+              )}
+            </Pressable>
+          );
+        }}
+        renderItem={({ item }) => {
+          const badge = sessionBadge(item);
+          return (
+            <Pressable
+              style={styles.sessionRow}
+              onPress={() => router.push({ pathname: "/chat", params: { id: item.id } })}
+              onLongPress={item.readOnly ? undefined : () => confirmRemove(item)}
+            >
+              <View style={[styles.badge, { backgroundColor: badge.color }]}>
+                <Text style={styles.badgeText}>{badge.text}</Text>
+              </View>
+              <View style={styles.sessionText}>
+                <Text style={styles.sessionTitle} numberOfLines={1}>{item.title}</Text>
+                <Text style={styles.sessionMeta} numberOfLines={1}>
+                  {item.agent?.label ?? item.remoteAgent?.label ?? t("未选择 Agent")} / {new Date(item.updatedAt).toLocaleString()}
+                  {item.readOnly ? ` / ${t("只读")}` : ""}
+                </Text>
+              </View>
+            </Pressable>
+          );
+        }}
         ListEmptyComponent={
           <View style={styles.empty}>
-            <Text style={styles.emptyTitle}>{t("开始一个会话")}</Text>
-            <Text style={styles.emptyHint}>{t("可选用本机 BYOK 模型，或连接桌面端检测到的 ACP Agent。")}</Text>
-            <Pressable style={styles.button} onPress={() => setPicker(true)}>
-              <Text style={styles.buttonText}>{t("新建会话")}</Text>
-            </Pressable>
+            {syncing ? (
+              <>
+                <ActivityIndicator color="#2f6fed" />
+                <Text style={styles.emptyHint}>{t("连接中…")}</Text>
+              </>
+            ) : !connectedNow ? (
+              <>
+                <Text style={styles.emptyTitle}>{t("未连接电脑")}</Text>
+                <Text style={styles.emptyHint}>{t("在设置中连接电脑，即可同步会话与 Agent。")}</Text>
+                <Pressable style={styles.button} onPress={() => router.push("/settings")}>
+                  <Text style={styles.buttonText}>{t("在设置中连接")}</Text>
+                </Pressable>
+              </>
+            ) : sessions.length > 0 && !showAll ? (
+              <>
+                <Text style={styles.emptyTitle}>{t("最近三天没有会话")}</Text>
+                <Pressable style={styles.button} onPress={() => setShowAll(true)}>
+                  <Text style={styles.buttonText}>{t("显示全部")}</Text>
+                </Pressable>
+              </>
+            ) : (
+              <>
+                <Text style={styles.emptyTitle}>{t("开始一个会话")}</Text>
+                <Text style={styles.emptyHint}>{t("可选用本机 BYOK 模型，或连接桌面端检测到的 ACP Agent。")}</Text>
+                <Pressable style={styles.button} onPress={() => setPicker(true)}>
+                  <Text style={styles.buttonText}>{t("新建会话")}</Text>
+                </Pressable>
+              </>
+            )}
           </View>
         }
+        ListFooterComponent={!showAll && sessions.length > visibleSessions.length ? (
+          <Pressable style={styles.showMore} onPress={() => setShowAll(true)}>
+            <Text style={styles.showMoreText}>{t("显示更早的会话")}</Text>
+          </Pressable>
+        ) : null}
       />
 
-      <Modal visible={picker} transparent animationType="slide" onRequestClose={() => setPicker(false)}>
-        <Pressable style={styles.modalBackdrop} onPress={() => setPicker(false)} />
-        <View style={styles.picker}>
-          <Text style={styles.pickerTitle}>{t("选择会话 Agent")}</Text>
-          <Text style={styles.pickerGroup}>{t("本机 BYOK 模型")}</Text>
-          {models.map((model) => (
-            <Pressable
-              key={model.model_hash}
-              style={styles.pickerRow}
-              onPress={() => void startSession({ kind: "byok", model: model.model_hash, label: model.display_name })}
-            >
-              <Text style={styles.pickerLabel}>{model.display_name}</Text>
-              <Text style={styles.pickerMeta}>{model.type ?? "openai"}</Text>
-            </Pressable>
-          ))}
-          {models.length === 0 && <Text style={styles.pickerEmpty}>{t("桌面端还没有配置模型")}</Text>}
-          <Text style={styles.pickerGroup}>ACP Agent</Text>
-          {acpAgents.filter((agent) => agent.available).map((agent) => (
-            <Pressable
-              key={agent.id}
-              style={styles.pickerRow}
-              onPress={() => void startSession({ kind: "acp", id: agent.id, label: agent.label })}
-            >
-              <Text style={styles.pickerLabel}>{agent.label}</Text>
-              <Text style={styles.pickerMeta}>{agent.source}</Text>
-            </Pressable>
-          ))}
-          {acpAgents.length === 0 && <Text style={styles.pickerEmpty}>{t("桌面端没有检测到 ACP Agent")}</Text>}
-        </View>
-      </Modal>
+      <SessionAgentPicker
+        visible={picker}
+        onClose={() => setPicker(false)}
+        onSelect={(agent) => void startSession(agent)}
+      />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: "#141414", padding: 20, paddingTop: 56 },
-  centered: { flex: 1, backgroundColor: "#141414", alignItems: "center", justifyContent: "center" },
-  brand: { color: "#fff", fontSize: 32, fontWeight: "700", textAlign: "center" },
-  subtitle: { color: "#999", fontSize: 14, textAlign: "center", marginTop: 6, marginBottom: 20 },
-  button: { backgroundColor: "#2f6fed", borderRadius: 10, paddingVertical: 14, alignItems: "center" },
-  secondary: { backgroundColor: "#1e1e1e", borderColor: "#2f6fed", borderWidth: 1 },
-  disabled: { opacity: 0.5 },
-  buttonText: { color: "#fff", fontSize: 16, fontWeight: "600" },
-  secondaryText: { color: "#2f6fed", fontSize: 16, fontWeight: "600" },
-  link: { color: "#2f6fed", fontSize: 13, textAlign: "center" },
-  input: {
-    backgroundColor: "#1e1e1e",
-    borderRadius: 10,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    color: "#fff",
-    fontSize: 15,
-    marginTop: 10,
-  },
-  token: { minHeight: 64, textAlignVertical: "top" },
-  error: { color: "#ff6b6b", fontSize: 13, marginTop: 10 },
-  hint: { color: "#666", fontSize: 12, textAlign: "center", lineHeight: 18, marginTop: 16 },
   header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 16 },
   headerTitle: { color: "#fff", fontSize: 17, fontWeight: "600" },
   plus: { color: "#fff", fontSize: 26, lineHeight: 28 },
   menuIcon: { width: 22, gap: 4 },
   menuBar: { height: 2, borderRadius: 1, backgroundColor: "#ddd" },
   list: { paddingBottom: 24 },
-  sessionRow: { paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: "#2a2a2a" },
+  liveSection: { marginBottom: 4, paddingBottom: 4 },
+  liveBadge: { width: 26, height: 26, borderRadius: 7, backgroundColor: "#17351f", alignItems: "center", justifyContent: "center" },
+  liveDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: "#3fb950" },
+  liveRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    paddingVertical: 11,
+    paddingLeft: 4,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: "#2a2a2a",
+  },
+  liveRowDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: "#3fb950" },
+  liveTitle: { color: "#fff", fontSize: 14, fontWeight: "600" },
+  liveMeta: { color: "#777", fontSize: 11, marginTop: 3 },
+  liveLoading: { paddingVertical: 14 },
+  liveError: { color: "#ff6b6b", fontSize: 12, lineHeight: 17, paddingVertical: 6 },
+  liveEmpty: { color: "#666", fontSize: 12, paddingVertical: 8 },
+  groupHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    paddingTop: 18,
+    paddingBottom: 6,
+  },
+  groupBadge: { width: 26, height: 26, borderRadius: 7 },
+  groupLabel: { color: "#fff", fontSize: 14, fontWeight: "700", flexShrink: 1 },
+  groupCategory: { color: "#555", fontSize: 10 },
+  groupCount: { color: "#666", fontSize: 12 },
+  groupAction: { color: "#2f6fed", fontSize: 12, marginLeft: "auto" },
+  sessionRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    paddingVertical: 12,
+    paddingLeft: 4,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: "#2a2a2a",
+  },
+  badge: { width: 32, height: 32, borderRadius: 8, alignItems: "center", justifyContent: "center" },
+  badgeText: { color: "#fff", fontSize: 11, fontWeight: "700" },
+  sessionText: { flex: 1, minWidth: 0 },
   sessionTitle: { color: "#fff", fontSize: 15, fontWeight: "600" },
   sessionMeta: { color: "#777", fontSize: 12, marginTop: 4 },
+  showMore: { alignItems: "center", paddingVertical: 16 },
+  showMoreText: { color: "#2f6fed", fontSize: 13 },
   empty: { paddingTop: 80, alignItems: "center", gap: 10 },
   emptyTitle: { color: "#fff", fontSize: 20, fontWeight: "700" },
   emptyHint: { color: "#888", fontSize: 13, textAlign: "center", lineHeight: 19, marginBottom: 12 },
+  button: { backgroundColor: "#2f6fed", borderRadius: 10, paddingVertical: 14, paddingHorizontal: 28, alignItems: "center" },
+  buttonText: { color: "#fff", fontSize: 16, fontWeight: "600" },
   overlay: { ...StyleSheet.absoluteFillObject, backgroundColor: "rgba(0,0,0,0.5)", zIndex: 5 },
   sidebar: { position: "absolute", top: 0, bottom: 0, left: 0, width: 280, backgroundColor: "#1b1b1b", zIndex: 10 },
   sidebarInner: { flex: 1, padding: 18, paddingTop: 56 },
   sidebarBrand: { color: "#fff", fontSize: 18, fontWeight: "700", marginBottom: 18 },
-  newChatRow: { paddingVertical: 10, borderWidth: 1, borderColor: "#333", borderRadius: 8, alignItems: "center", marginBottom: 12 },
-  newChatText: { color: "#fff", fontSize: 14 },
-  sidebarList: { flex: 1 },
-  sidebarItem: { paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: "#2a2a2a" },
-  sidebarItemText: { color: "#ddd", fontSize: 14 },
-  sidebarEmpty: { color: "#666", fontSize: 12, paddingVertical: 12 },
-  modalBackdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.45)" },
-  picker: { backgroundColor: "#1b1b1b", borderTopLeftRadius: 16, borderTopRightRadius: 16, padding: 20, paddingBottom: 32 },
-  pickerTitle: { color: "#fff", fontSize: 17, fontWeight: "700", marginBottom: 14 },
-  pickerGroup: { color: "#888", fontSize: 12, marginTop: 14, marginBottom: 6 },
-  pickerRow: { flexDirection: "row", justifyContent: "space-between", paddingVertical: 11, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: "#2a2a2a" },
-  pickerLabel: { color: "#fff", fontSize: 14 },
-  pickerMeta: { color: "#777", fontSize: 12 },
-  pickerEmpty: { color: "#666", fontSize: 12, paddingVertical: 8 },
+  sidebarItem: { paddingVertical: 14, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: "#2a2a2a" },
+  sidebarItemText: { color: "#ddd", fontSize: 15 },
 });

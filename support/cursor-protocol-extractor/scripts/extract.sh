@@ -141,3 +141,7 @@ if [[ -n "$BACKUP_DIR" ]]; then
   rm -rf "$BACKUP_DIR"
   BACKUP_DIR=""
 fi
+
+if [[ -n "${CURSOR_VERSION:-}" ]]; then
+  "$SCRIPT_DIR/provenance.sh"
+fi

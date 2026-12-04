@@ -65,7 +65,7 @@ export function MobilePairingPage() {
         <div className={styles.details}>
           <Steps items={[
             t("手机与电脑连接同一网络（如手机开热点、电脑连热点）"),
-            t("打开手机上的 Grok Build App，点「扫码连接」"),
+            t("打开手机上的 Agent Control App，点「扫码连接」"),
             t("扫描左侧二维码，只需一次；之后手机会记住这台电脑并自动连接"),
             t("也可手动输入下方的主机地址与配对码"),
           ]} />

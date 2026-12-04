@@ -8,7 +8,7 @@ import { Card } from "../shared/ui/Card";
 import controls from "../shared/ui/Controls.module.scss";
 import { Icon } from "../shared/ui/Icon";
 import { TooltipTrigger } from "../shared/ui/TooltipTrigger";
-import { flatColorAboutIcon, flatColorAreaChartIcon, flatColorBarChartIcon, flatColorCrystalOscillatorIcon, flatColorDataConfigurationIcon, flatColorOrganizationIcon, flatColorSalesPerformanceIcon, flatColorSettingsIcon, flatColorSmartphoneIcon, refreshIcon } from "../shared/ui/icons";
+import { activityIcon, flatColorAboutIcon, flatColorAreaChartIcon, flatColorBarChartIcon, flatColorCrystalOscillatorIcon, flatColorOrganizationIcon, flatColorSalesPerformanceIcon, flatColorSettingsIcon, flatColorSmartphoneIcon, providerIcon, refreshIcon } from "../shared/ui/icons";
 import { VirtualList } from "../shared/virtual/VirtualList";
 import { appStore, useAppStore } from "../shared/store/appStore";
 import { useUpdateStore } from "../shared/store/updateStore";
@@ -19,7 +19,7 @@ type MenuItem =
   | { kind: "page"; path: string; label: string; icon: IconifyIcon | string }
   | { kind: "group"; label: string };
 
-const keptAlivePages = ["/", "/calls", "/settings", "/aliases", "/harness/cursor", "/acp", "/redact", "/sessions", "/plugins", "/tab", "/tutorial", "/diagnostics", "/mobile"];
+const keptAlivePages = ["/", "/calls", "/settings", "/aliases", "/harness/cursor", "/acp", "/sessions", "/plugins", "/tutorial", "/diagnostics", "/mobile"];
 
 export function AppLayout() {
   const { busy, cursorHarness } = useAppStore();
@@ -34,13 +34,11 @@ export function AppLayout() {
     { kind: "page", path: "/aliases", label: t("路由组"), icon: flatColorOrganizationIcon },
     { kind: "page", path: "/harness/cursor", label: "Agent", icon: cursorIconUrl },
     { kind: "page", path: "/acp", label: "ACP", icon: flatColorCrystalOscillatorIcon },
-    { kind: "page", path: "/redact", label: t("脱敏"), icon: flatColorDataConfigurationIcon },
     { kind: "group", label: t("设置") },
-    { kind: "page", path: "/tab", label: t("TAB 补全"), icon: flatColorDataConfigurationIcon },
     { kind: "page", path: "/tutorial", label: t("使用教程"), icon: flatColorAboutIcon },
     { kind: "page", path: "/mobile", label: t("移动端"), icon: flatColorSmartphoneIcon },
-    { kind: "page", path: "/sessions", label: t("会话"), icon: flatColorAboutIcon },
-    { kind: "page", path: "/plugins", label: t("插件配置"), icon: flatColorCrystalOscillatorIcon },
+    { kind: "page", path: "/sessions", label: t("会话"), icon: activityIcon },
+    { kind: "page", path: "/plugins", label: t("插件配置"), icon: providerIcon },
     { kind: "page", path: "/diagnostics", label: t("诊断报告"), icon: flatColorBarChartIcon },
     { kind: "page", path: "/settings", label: t("系统设置"), icon: flatColorSettingsIcon },
   ];
@@ -51,8 +49,8 @@ export function AppLayout() {
         <VirtualList
           items={menuItems}
           itemKey={(item) => item.kind === "group" ? `group-${item.label}` : item.path}
-          estimatedItemHeight={36}
-          itemGap={3}
+          estimatedItemHeight={32}
+          itemGap={1}
           className={`${styles.navigationList} scroll-shadow-bottom`}
         >
           {(item) => item.kind === "group"

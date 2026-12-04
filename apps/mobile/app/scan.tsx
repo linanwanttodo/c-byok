@@ -11,17 +11,24 @@ export default function ScanScreen() {
   const t = useT();
   const [permission, requestPermission] = useCameraPermissions();
   const [busy, setBusy] = useState(false);
+  const [scanning, setScanning] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const scanned = useRef(false);
+  const invalidAt = useRef(0);
 
   const handleScan = async (data: string) => {
-    if (scanned.current || busy) return;
+    if (scanned.current || busy || !scanning) return;
     const pairing = parsePairingUrl(data);
     if (!pairing) {
-      setError(t("这不是 Grok Build 的配对码，请扫描电脑端「移动端」页的二维码"));
+      // 二维码留在取景框里会每一帧都回调；限流避免错误提示闪烁。
+      const now = Date.now();
+      if (now - invalidAt.current < 1500) return;
+      invalidAt.current = now;
+      setError(t("这不是 Agent Control 的配对码，请扫描电脑端「移动端」页的二维码"));
       return;
     }
     scanned.current = true;
+    setScanning(false);
     setBusy(true);
     setError(null);
     try {
@@ -30,11 +37,16 @@ export default function ScanScreen() {
       await savePairing(pairing);
       router.replace("/");
     } catch (cause) {
-      scanned.current = false;
       setError(cause instanceof Error ? cause.message : String(cause));
     } finally {
       setBusy(false);
     }
+  };
+
+  const rescan = () => {
+    scanned.current = false;
+    setError(null);
+    setScanning(true);
   };
 
   if (!permission) {
@@ -66,13 +78,18 @@ export default function ScanScreen() {
         style={StyleSheet.absoluteFill}
         facing="back"
         barcodeScannerSettings={{ barcodeTypes: ["qr"] }}
-        onBarcodeScanned={busy ? undefined : (result) => void handleScan(result.data)}
+        onBarcodeScanned={busy || !scanning ? undefined : (result) => void handleScan(result.data)}
       />
       <View style={styles.overlay} pointerEvents="box-none">
         <View style={styles.frame} />
         <Text style={styles.caption}>{t("将电脑端「移动端」页的二维码放入框内")}</Text>
         {busy && <ActivityIndicator color="#fff" />}
         {error && <Text style={styles.error}>{t(error)}</Text>}
+        {!busy && !scanning && (
+          <Pressable onPress={rescan}>
+            <Text style={styles.retry}>{t("重新扫描")}</Text>
+          </Pressable>
+        )}
         <Pressable onPress={() => router.back()} disabled={busy}>
           <Text style={styles.cancel}>{t("取消")}</Text>
         </Pressable>
@@ -111,5 +128,6 @@ const styles = StyleSheet.create({
   },
   caption: { color: "#fff", fontSize: 14, textAlign: "center" },
   error: { color: "#ff6b6b", fontSize: 13, textAlign: "center" },
+  retry: { color: "#2f6fed", fontSize: 14, fontWeight: "600" },
   cancel: { color: "#fff", fontSize: 15, marginTop: 8 },
 });

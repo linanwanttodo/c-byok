@@ -8,6 +8,7 @@ use serde::Serialize;
 use serde_json::Value;
 
 use super::catalog::{self, LaunchSpec, CATALOG};
+use super::custom::CustomAgent;
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct DetectedAgent {
@@ -16,9 +17,11 @@ pub struct DetectedAgent {
     pub command: String,
     pub args: Vec<String>,
     pub env: BTreeMap<String, String>,
-    /// `PATH`、`JetBrains Air`、`Zed` 等来源。
+    /// `PATH`、`JetBrains Air`、`Zed`、`Custom` 等来源。
     pub source: String,
     pub available: bool,
+    /// 是否由用户手动添加（可编辑、删除）。
+    pub custom: bool,
 }
 
 impl DetectedAgent {
@@ -65,6 +68,23 @@ pub fn detect() -> Vec<DetectedAgent> {
     entries
 }
 
+/// 自动检测结果与自定义 Agent 合并后的完整列表。
+pub fn detect_all(custom: Vec<CustomAgent>) -> Vec<DetectedAgent> {
+    let dirs = catalog::search_path();
+    let custom_ids: HashSet<&str> = custom.iter().map(|agent| agent.id.as_str()).collect();
+    let mut entries = detect();
+    // 自定义配置优先：同 id 的自动检测项被替换，避免列表出现两份。
+    entries.retain(|entry| !custom_ids.contains(entry.id.as_str()));
+    entries.extend(custom.iter().map(|agent| agent.detected(&dirs)));
+    entries.sort_by(|left, right| {
+        right
+            .available
+            .cmp(&left.available)
+            .then_with(|| left.label.to_lowercase().cmp(&right.label.to_lowercase()))
+    });
+    entries
+}
+
 fn catalog_agents(dirs: &[PathBuf]) -> Vec<DetectedAgent> {
     CATALOG
         .iter()
@@ -90,6 +110,7 @@ fn catalog_agent(spec: &LaunchSpec, dirs: &[PathBuf]) -> Option<DetectedAgent> {
             .collect(),
         source: "PATH".into(),
         available: true,
+        custom: false,
     })
 }
 
@@ -188,6 +209,7 @@ fn server_agent(source: &str, name: &str, server: &Value) -> Option<DetectedAgen
         env,
         source: source.to_string(),
         available: false,
+        custom: false,
     })
 }
 
@@ -224,6 +246,7 @@ mod tests {
             env: BTreeMap::from([("MODE".into(), "acp".into())]),
             source: "PATH".into(),
             available: true,
+            custom: false,
         };
         assert_eq!(
             agent.command_line(),

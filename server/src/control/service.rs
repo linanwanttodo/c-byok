@@ -1,7 +1,7 @@
 //! Implements control API routing and shared state.
 use std::{
     collections::{BTreeMap, BTreeSet},
-    sync::{Arc, Mutex},
+    sync::{Arc, Mutex, OnceLock},
     time::Instant,
 };
 
@@ -13,6 +13,7 @@ use tokio_util::sync::CancellationToken;
 use url::Url;
 
 use crate::{
+    cursor::TransportRegistry,
     diagnostics::DiagnosticsHub,
     local_app::CursorHarness,
     model::{
@@ -45,6 +46,7 @@ pub struct ControlService {
     /// Attached after construction so existing constructor call sites keep
     /// compiling and diagnostics stay optional.
     diagnostics: Arc<std::sync::OnceLock<Arc<DiagnosticsHub>>>,
+    transport_registry: Arc<OnceLock<TransportRegistry>>,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -140,7 +142,17 @@ impl ControlService {
             clients,
             model_tests: Arc::new(Mutex::new(BTreeMap::new())),
             diagnostics: Arc::new(std::sync::OnceLock::new()),
+            transport_registry: Arc::new(OnceLock::new()),
         })
+    }
+
+    /// Attaches the Cursor transport registry used by the mobile gateway.
+    pub(crate) fn set_transport_registry(&self, registry: TransportRegistry) {
+        let _ = self.transport_registry.set(registry);
+    }
+
+    pub(crate) fn transport_registry(&self) -> Option<&TransportRegistry> {
+        self.transport_registry.get()
     }
 
     /// Attaches the process-wide diagnostics hub after construction.

@@ -4,6 +4,7 @@ mod aliases;
 mod app_api;
 mod calls;
 mod diagnostics;
+mod grok;
 mod harness;
 mod mobile;
 mod models;
@@ -11,6 +12,7 @@ mod overview;
 mod plugins;
 mod redact;
 mod service;
+mod sessions;
 mod settings;
 mod terminal;
 
@@ -160,18 +162,19 @@ pub fn api_router(service: ControlService) -> Router {
             "/__byok-api__/api/mobile/pairing-info",
             post(mobile::api_regenerate_pairing),
         )
+        .route("/__byok-api__/api/sessions", get(sessions::list))
         .route(
-            "/__byok-api__/api/mobile/sessions",
-            get(mobile::api_sessions),
+            "/__byok-api__/api/sessions/{id}",
+            axum::routing::delete(sessions::remove),
         )
-        .route("/__byok-api__/api/acp/agents", get(acp::api::list_agents))
         .route(
-            "/__byok-api__/api/acp/selection",
-            put(acp::api::select_agent),
+            "/__byok-api__/api/acp/agents",
+            get(acp::api::list_agents).post(acp::api::save_agent),
         )
-        .route("/__byok-api__/api/acp/start", post(acp::api::start))
-        .route("/__byok-api__/api/acp/stop", post(acp::api::stop))
-        .route("/__byok-api__/api/acp/status", get(acp::api::status))
+        .route(
+            "/__byok-api__/api/acp/agents/{id}",
+            axum::routing::delete(acp::api::delete_agent),
+        )
         .route(
             "/__byok-api__/api/redact",
             get(redact::get).put(redact::update),

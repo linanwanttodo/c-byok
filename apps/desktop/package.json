@@ -1,7 +1,7 @@
 {
   "name": "cursor-byok-desktop",
   "version": "0.0.1",
-  "description": "Grok Build BYOK desktop management application",
+  "description": "Agent Control desktop management application",
   "type": "module",
   "scripts": {
     "start": "vite",
