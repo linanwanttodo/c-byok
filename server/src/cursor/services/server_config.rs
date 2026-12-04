@@ -1,11 +1,9 @@
 //! Serves the server-config snapshot Cursor reads at startup.
 //!
-//! Speech-to-text and agent runs share one HTTP/2 transport. That transport
-//! does not use `http.proxy`, so while the local agent listener is up its
-//! origin is advertised as `agentn_url` and HTTP/2 is left to the client
-//! setting. Without a listener, HTTP/2 is forced off: an agent run that
-//! reached Cursor with a BYOK model id fails as an unknown model, and HTTP/1.1
-//! keeps those runs on the proxy.
+//! Cursor's HTTP/2 agent transport calls the bidi `RunInference` RPC, which the
+//! local server does not implement. Forcing HTTP/2 off makes the agent host
+//! rewrite that call to the server-streaming `RunInferenceSSE` route, which is
+//! served locally with the same BYOK model routing.
 use std::sync::Mutex;
 
 use axum::{
@@ -16,12 +14,10 @@ use prost::Message;
 
 use crate::Result;
 
-const HTTP2_CONFIG_UNSPECIFIED: i32 = 0;
 const HTTP2_CONFIG_FORCE_ALL_DISABLED: i32 = 1;
 
 static AGENT_ORIGIN: Mutex<Option<String>> = Mutex::new(None);
 
-/// Publishes the loopback origin Cursor should use for HTTP/2 agent calls.
 pub fn set_agent_origin(origin: Option<String>) {
     *AGENT_ORIGIN.lock().expect("agent origin lock") = origin;
 }
@@ -56,15 +52,15 @@ pub async fn get() -> Result<Response<Body>> {
 }
 
 fn server_config() -> ServerConfigResponse {
-    let agentn_url = AGENT_ORIGIN.lock().expect("agent origin lock").clone();
-    let http2_config = match agentn_url {
-        Some(_) => HTTP2_CONFIG_UNSPECIFIED,
-        None => HTTP2_CONFIG_FORCE_ALL_DISABLED,
-    };
+    // Cursor's HTTP/2 agent transport calls the bidi `RunInference` RPC, which
+    // the local server does not implement. Forcing HTTP/2 off makes the agent
+    // host rewrite `RunInference` to `RunInferenceSSE`, which the local server
+    // serves. Advertising the HTTP/2 listener here would take that rewrite away
+    // and send BYOK turns to the official backend as an unknown model.
     ServerConfigResponse {
         config_version: "cursor_byok_local_agent_v1".into(),
-        http2_config,
-        agent_url_config: agentn_url.map(|agentn_url| AgentUrlConfig { agentn_url }),
+        http2_config: HTTP2_CONFIG_FORCE_ALL_DISABLED,
+        agent_url_config: None,
         cli_sandbox_default_enabled: Some(true),
     }
 }
@@ -73,16 +69,12 @@ fn server_config() -> ServerConfigResponse {
 mod tests {
     use super::*;
 
-    // The origin is process-global, so one test walks both states.
     #[test]
-    fn advertises_the_listener_and_falls_back_to_http1_without_one() {
+    fn forces_http1_so_agent_runs_use_the_local_sse_route() {
         set_agent_origin(Some("https://127.0.0.1:47321".into()));
         let config = server_config();
-        assert_eq!(config.http2_config, HTTP2_CONFIG_UNSPECIFIED);
-        assert_eq!(
-            config.agent_url_config.map(|config| config.agentn_url),
-            Some("https://127.0.0.1:47321".into())
-        );
+        assert_eq!(config.http2_config, HTTP2_CONFIG_FORCE_ALL_DISABLED);
+        assert!(config.agent_url_config.is_none());
         assert_eq!(config.cli_sandbox_default_enabled, Some(true));
 
         set_agent_origin(None);
