@@ -73,7 +73,7 @@ jobs:
 
       - name: Install protoc
         run: |
-          curl -sSLo /tmp/protoc.zip https://github.com/protocolbuffers/protobuf/releases/download/v3.21.12/protoc-3.21.12-linux-x86_64.zip
+          curl -sSLo /tmp/protoc.zip https://github.com/protocolbuffers/protobuf/releases/download/v21.12/protoc-21.12-linux-x86_64.zip
           sudo unzip -oq /tmp/protoc.zip -d /usr/local
           protoc --version
 
