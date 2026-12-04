@@ -282,9 +282,7 @@ fn patch_cursor_creds(root: &mut Map<String, Value>, service_url: &str) {
     }
     creds.insert("backendUrl".into(), service_url.into());
     for key in ["agentBackendUrlNonPrivacy", "agentBackendUrlPrivacy"] {
-        let entry = creds
-            .entry(key)
-            .or_insert_with(|| json!({}));
+        let entry = creds.entry(key).or_insert_with(|| json!({}));
         if let Some(entry) = entry.as_object_mut() {
             entry.insert("default".into(), service_url.into());
         }
